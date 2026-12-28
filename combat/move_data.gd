@@ -8,6 +8,9 @@ extends Resource
 ## Frames the move lasts. The fighter can act again on frame [code]total_frames + 1[/code].
 @export var total_frames := 30
 @export var hitboxes: Array[HitboxData] = []
+## The move is meant to miss opponents standing on the ground next to the
+## fighter. The move-reach test fails any other grounded move that misses one.
+@export var anti_air_only := false
 
 @export_group("Aerial")
 ## Landing lag when landing during the move (aerials, specials).

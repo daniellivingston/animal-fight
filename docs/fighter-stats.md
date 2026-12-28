@@ -83,10 +83,17 @@ Each `MoveData` follows ultimateframedata conventions:
 
 - `total_frames`: the move's length; the fighter acts again on `total_frames + 1`.
 - `hitboxes`: `HitboxData` spheres with `start_frame`/`end_frame`, `offset` (units from the feet; +x is forward), `radius`, `damage`, `angle` (361 = Sakurai), `base_knockback`, `knockback_growth`, optional `set_knockback`, `reverse` (send backward), `hitlag_multiplier`, `sdi_multiplier`, `shield_damage` and `shieldstun_multiplier`.
+- `anti_air_only`: marks a grounded attack that is meant to miss standing opponents. No move uses it yet.
 - **Aerials**: `landing_lag`, `autocancel_before` and `autocancel_after`.
 - **Smash attacks**: `charge_frame`.
 - **Movement**: `motion_start`/`motion_end`, `motion_velocity`, `motion_steer` and `gravity_during_motion`.
 - **Recovery**: `ends_in_helpless`, `ledge_grab_frame` and `reverse_frame` (B-reverse).
+
+Grounded attacks have to work for every body that shares the moveset, against every body in the roster.
+The hurtboxes of the small dogs top out at 10–11 units, so an overhead hitbox alone passes over them.
+The shared up tilts and up smashes therefore have two hitboxes: the overhead one (id 0) and a low one in front of the body (id 1) with the same damage and knockback.
+Bear's dash attack also has a second hitbox over the body, so it doesn't slide past a target it starts next to.
+The move-reach test fires every grounded attack from every fighter at every other one standing at resting distance (hurtboxes touching), and fails if one misses without being flagged `anti_air_only`. Specials are exempt.
 
 ## Adding a character
 
@@ -96,4 +103,4 @@ Each `MoveData` follows ultimateframedata conventions:
    - A rigged glTF: use `AnimatedFighterModel` and instance the glTF under `Pivot`, rotated and scaled to fit. Set the animation names in the inspector if they aren't the Quaternius ones.
 3. Edit the stats and moves in the inspector, using ultimateframedata for reference values. To share a moveset, point `moveset` at an existing `<name>_moveset.tres`; to give the character its own, make it unique.
 4. Add the `.tres` to `Match.roster` in `match/match.tscn`. It then shows up in the pause menu.
-5. Run the tests. They find every `<name>/<name>.tres` in the roster folder. For each one they check that it's listed in `match.tscn`, that its model has every animation it names, and that its jump heights, speeds and fall speeds match its stats.
+5. Run the tests. They find every `<name>/<name>.tres` in the roster folder. For each one they check that it's listed in `match.tscn`, that its model has every animation it names, and that its jump heights, speeds and fall speeds match its stats. The move-reach test then checks its grounded attacks against the whole roster, and the whole roster's against it.
