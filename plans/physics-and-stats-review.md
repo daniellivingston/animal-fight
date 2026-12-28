@@ -374,7 +374,7 @@ Turn the raw stats into a few **derived indices** and give each archetype an all
 - Up tilt and up smash have a second, low hitbox in front of the body, with the same damage, knockback and frames as the overhead one. Its forward reach stays inside the jab's.
 - No move is flagged `anti_air_only`.
 - The test also caught Bear's dash attack (Body Slam) sliding past small targets at resting distance. It got a second hitbox over the attacker's body.
-- Specials are exempt from the test, because the only ones are recoveries. Skyward Pounce (Cat moveset up special) still misses the four small dogs at resting distance.
+- Specials are exempt from the test, because the only ones are recoveries. Up specials still miss the small dogs (Fox, Husky, Shiba Inu, Wolf) from some attackers at resting distance: Skyward Pounce from every Cat-moveset fighter (from Cat itself, only one of the four), and Spinning Heave from Bull and Cow.
 
 The rest of this section describes the problem as reviewed.
 
