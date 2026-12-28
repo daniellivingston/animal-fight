@@ -39,9 +39,9 @@ Fighters share two movesets: the Cat moveset and the Bear moveset.
 | 1  | P1  | Grounded hitstun slide ignores traction                      | S      | High (feel, correctness) | todo |
 | 2  | P2  | Low-angle tumble landings bounce and refund resources        | S      | High (feel, correctness) | todo |
 | 3  | P5  | Double stick deadzone (gamepad and touch)                    | S      | High (controls)          | todo |
-| 4  | S4  | Shared up tilt / up smash miss most of the roster            | S–M    | High (balance)           | todo |
+| 4  | S4  | Shared up tilt / up smash miss most of the roster            | S–M    | High (balance)           | done |
 | 5  | S1  | Archetype base resources; freeze `FighterStats` defaults     | M      | High (roster scaling)    | todo |
-| 6  | S2  | Balance harness tests (KO % bands, move reach, index bands)  | M      | High (roster scaling)    | todo |
+| 6  | S2  | Balance harness tests (KO % bands, move reach, index bands)  | M      | High (roster scaling)    | partial (move reach done) |
 | 7  | S3  | Heavies out-run and out-dodge lighter fighters               | S      | High (balance)           | todo |
 | 8  | P4  | Hit feedback tied to hitlag (flash, shake, camera)           | M      | High (feel)              | todo |
 | 9  | P9  | Attack animation contact frame ≠ hitbox start frame          | M      | High (feel)              | todo |
@@ -54,7 +54,7 @@ Fighters share two movesets: the Cat moveset and the Bear moveset.
 | 16 | S7  | Fox walk speed outside documented Ultimate range             | S      | Low                      | todo |
 | 17 | P8  | Polish: turn rate, edge stops, buffer during hitlag, shieldstun check | S each | Low–Medium   | todo |
 
-P1, P2 and P5 are small, contained fixes with an outsized effect on feel. Do them first. S4 makes seven characters lack a grounded anti-air against standing targets, so fix it early.
+P1, P2 and P5 are small, contained fixes with an outsized effect on feel. Do them first.
 
 S1 and S2 should land **before** more characters are added. Retrofitting archetypes onto 14 `.tres` files is already harder than it was at 2. It only gets worse.
 
@@ -307,7 +307,7 @@ Turn the raw stats into a few **derived indices** and give each archetype an all
    - Hit from stage center, uncharged, testing the side and top blast zones.
    - Assert the KO % falls inside the character's archetype band.
    - Target: under ~25% spread between the lightest and heaviest characters.
-2. **Move reach:**
+2. **Move reach** (done: `_test_move_reach`):
    - Fire every grounded move from every fighter at every other fighter, at resting spacing (`_separate_fighters` distance).
    - Fail unless the move connects or is explicitly flagged `anti_air_only`.
 3. **Index bands and ordering rules:**
@@ -369,6 +369,14 @@ Turn the raw stats into a few **derived indices** and give each archetype an all
 **Done when** every fighter is inside its archetype bands, and the S2 ordering rules pass.
 
 ### S4. Shared up tilt / up smash miss most of the roster
+
+**Status: done.** Both shared movesets now extend these moves downward:
+- Up tilt and up smash have a second, low hitbox in front of the body, with the same damage, knockback and frames as the overhead one. Its forward reach stays inside the jab's.
+- No move is flagged `anti_air_only`.
+- The test also caught Bear's dash attack (Body Slam) sliding past small targets at resting distance. It got a second hitbox over the attacker's body.
+- Specials are exempt from the test, because the only ones are recoveries. Up specials still miss the small dogs (Fox, Husky, Shiba Inu, Wolf) from some attackers at resting distance: Skyward Pounce from every Cat-moveset fighter (from Cat itself, only one of the four), and Spinning Heave from Bull and Cow.
+
+The rest of this section describes the problem as reviewed.
 
 **Files:** `fighters/roster/bear/bear_moveset.tres` (lines 243, 286), `fighters/roster/cat/cat_moveset.tres` (lines 266, 319)
 

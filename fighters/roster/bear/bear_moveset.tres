@@ -34,11 +34,23 @@ angle = 45
 base_knockback = 60.0
 knockback_growth = 75.0
 
+[sub_resource type="Resource" id="Resource_dat1b"]
+script = ExtResource("1_8h0ka")
+id = 1
+start_frame = 9
+end_frame = 12
+offset = Vector2(2, 9)
+radius = 6.0
+damage = 12.0
+angle = 45
+base_knockback = 60.0
+knockback_growth = 75.0
+
 [sub_resource type="Resource" id="Resource_ybrpp"]
 script = ExtResource("2_iv0ed")
 display_name = "Body Slam"
 total_frames = 45
-hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_d7ok4")])
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_d7ok4"), SubResource("Resource_dat1b")])
 motion_start = 1
 motion_end = 14
 motion_velocity = Vector2(1.7, 0)
@@ -247,11 +259,23 @@ angle = 88
 base_knockback = 35.0
 knockback_growth = 97.0
 
+[sub_resource type="Resource" id="Resource_usm1b"]
+script = ExtResource("1_8h0ka")
+id = 1
+start_frame = 12
+end_frame = 15
+offset = Vector2(7, 9)
+radius = 5.0
+damage = 19.0
+angle = 88
+base_knockback = 35.0
+knockback_growth = 97.0
+
 [sub_resource type="Resource" id="Resource_mo4yo"]
 script = ExtResource("2_iv0ed")
 display_name = "Bear Hug Lift"
 total_frames = 52
-hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_6cx4a")])
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_6cx4a"), SubResource("Resource_usm1b")])
 charge_frame = 7
 
 [sub_resource type="Resource" id="Resource_a7cp2"]
@@ -290,11 +314,23 @@ angle = 88
 base_knockback = 35.0
 knockback_growth = 105.0
 
+[sub_resource type="Resource" id="Resource_utl1b"]
+script = ExtResource("1_8h0ka")
+id = 1
+start_frame = 9
+end_frame = 14
+offset = Vector2(7, 9)
+radius = 5.0
+damage = 10.0
+angle = 88
+base_knockback = 35.0
+knockback_growth = 105.0
+
 [sub_resource type="Resource" id="Resource_pkn6r"]
 script = ExtResource("2_iv0ed")
 display_name = "Overhead Swat"
 total_frames = 38
-hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_bpn6l")])
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_bpn6l"), SubResource("Resource_utl1b")])
 
 [resource]
 script = ExtResource("3_da0do")
