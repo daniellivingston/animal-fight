@@ -17,8 +17,8 @@ Everything runs in Ultimate's own units, so you can copy community data without 
 Physics runs at a fixed 60 Hz (`physics/common/physics_ticks_per_second`), and one tick is one Smash frame.
 Physics interpolation is on, so rendering stays smooth at any refresh rate. Call `reset_physics_interpolation()` whenever you teleport something.
 
-The simulation is **frame-exact and ordered**: `Match._physics_process` ticks every fighter, then calls `HitResolver.resolve`, then separates overlapping fighters, then checks blast zones. Fighters never run their own physics callbacks.
-That keeps hits, trades and hitlag deterministic. It's also the shape you need for rollback netcode later.
+The simulation is **frame-exact and ordered**: `FightSimulation.step()` ticks every fighter, then calls `HitResolver.resolve`, then separates overlapping fighters, then checks blast zones. Fighters never run their own physics callbacks.
+That keeps hits, trades and hitlag deterministic, and lets online play go back and simulate frames again (see [netcode.md](netcode.md)).
 
 ## Movement
 

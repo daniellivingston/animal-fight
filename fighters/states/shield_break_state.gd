@@ -49,3 +49,12 @@ func frames_until_actionable() -> int:
 	if _dizzy_start == 0:
 		return _dizzy_frames
 	return maxi(_dizzy_frames - (frame - _dizzy_start), 0)
+
+
+func save_fields() -> Array:
+	return [_dizzy_frames, _dizzy_start]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	_dizzy_frames = fields[0]
+	_dizzy_start = fields[1]

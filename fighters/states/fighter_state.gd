@@ -81,3 +81,17 @@ func frames_until_actionable() -> int:
 ## intangibility, see [member Fighter.intangible_frames]).
 func intangible_frames_left() -> int:
 	return 0
+
+
+## The state's own fields as plain values (numbers, vectors, names, arrays), for
+## [method Fighter.save_state]. Other fighters are saved as their player slot,
+## moves and hitboxes as their moveset slot and index. States with fields
+## override this and [method load_fields]; [member frame] is saved for them.
+func save_fields() -> Array:
+	return []
+
+
+## Restores what [method save_fields] returned. [param fighters] is everyone in
+## the match, in player order. Must not touch the fighter: it has its own save.
+func load_fields(_fields: Array, _fighters: Array[Fighter]) -> void:
+	pass

@@ -29,3 +29,7 @@ func update() -> void:
 
 func frames_until_actionable() -> int:
 	return maxi(move.total_frames - frame, 0) + fighter.hitlag_frames
+
+
+func _hit() -> HitboxData:
+	return move.hitboxes[0]

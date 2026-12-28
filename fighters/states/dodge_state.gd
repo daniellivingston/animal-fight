@@ -53,3 +53,15 @@ func frames_until_actionable() -> int:
 
 func intangible_frames_left() -> int:
 	return maxi(_intangible.y - frame, 0)
+
+
+func save_fields() -> Array:
+	return [_name, _duration, _intangible, _distance, _turn_after]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	_name = fields[0]
+	_duration = fields[1]
+	_intangible = fields[2]
+	_distance = fields[3]
+	_turn_after = fields[4]

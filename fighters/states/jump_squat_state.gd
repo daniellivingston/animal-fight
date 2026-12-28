@@ -41,3 +41,12 @@ func stops_at_edges() -> bool:
 
 func frames_until_actionable() -> int:
 	return maxi(fighter.stats.jumpsquat_frames + 1 - frame, 0)
+
+
+func save_fields() -> Array:
+	return [_tap_jump, _short_hop]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	_tap_jump = fields[0]
+	_short_hop = fields[1]

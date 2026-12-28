@@ -31,3 +31,13 @@ func push(move_id: StringName, on_shield: bool = false) -> void:
 func clear() -> void:
 	_moves.clear()
 	_weights.clear()
+
+
+## The queue as plain values, for [method Fighter.save_state].
+func save_state() -> Array:
+	return [_moves.duplicate(), _weights.duplicate()]
+
+
+func load_state(data: Array) -> void:
+	_moves.assign(data[0])
+	_weights.assign(data[1])

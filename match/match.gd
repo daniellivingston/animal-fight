@@ -3,13 +3,15 @@ extends Node
 ## A training match: the stage, two fighters, the camera and the UI.
 ##
 ## The match owns the simulation loop. Each physics tick (one Smash frame) it
-## advances every fighter, resolves hits between them, separates overlapping
-## fighters, checks blast zones, records what CPUs will see ([AiWorld]) and
-## then updates visuals. Fighters never run their own physics callbacks, so
-## the order is fixed and frame-exact.
+## runs one step of the [FightSimulation], records what CPUs will see
+## ([AiWorld]) and then updates visuals. Fighters never run their own physics
+## callbacks, so the order is fixed and frame-exact.
+##
+## Online ([OnlineSession]), the [RollbackSession] steps the simulation instead,
+## sometimes several frames or none in a tick, and the game can't pause.
 
-## Push between overlapping grounded fighters, units/frame.
-const _SEPARATION_SPEED := 0.4
+## Corrections of the other player's position beyond this (meters) jump instead of gliding.
+const _MAX_GLIDE := 3.0
 ## Where the slot settings (human or CPU, level, mode) are kept between runs.
 const SETTINGS_PATH := "user://settings.cfg"
 
@@ -24,20 +26,29 @@ var slots: Array[PlayerSlot] = []
 var match_seed := 0
 var stage: Stage
 var fighters: Array[Fighter] = []
+## The rules of the fight, shared with online play.
+var simulation: FightSimulation
+var online := OnlineSession.new()
 ## What CPUs see: snapshots of every fighter, captured at the end of each frame.
 var ai_world: AiWorld
+
+## Whoever plays online uses the controls of player 1, on either side.
+var _local_controls := PlayerController.new(1)
 
 @onready var _fighters_root: Node3D = %Fighters
 @onready var _camera: FightCamera = %FightCamera
 @onready var _hud: Hud = %HUD
 @onready var _training_info: TrainingInfo = %TrainingInfo
 @onready var _pause_menu: PauseMenu = %PauseMenu
+@onready var _online_menu: OnlineMenu = %OnlineMenu
+@onready var _online_banner: OnlineBanner = %OnlineBanner
 
 
 func _ready() -> void:
 	stage = stage_scene.instantiate() as Stage
 	add_child(stage)
 	move_child(stage, 0)
+	simulation = FightSimulation.new(stage, fighters)
 	ai_world = AiWorld.new(stage, fighters)
 	var ai_debug := AiDebugDraw.new()
 	add_child(ai_debug)
@@ -45,7 +56,14 @@ func _ready() -> void:
 	_default_slots()
 	load_settings()
 	_pause_menu.setup(self)
+	online.fingerprint = GameFingerprint.of(roster)
+	online.start_round = _start_online_round
+	online.ended.connect(_on_online_ended)
+	add_child(online)
+	_online_menu.setup(self)
+	_online_banner.setup(online)
 	start()
+	_online_menu.open_room_link()
 
 
 ## P1 is a human. P2 is the stand dummy, or a level 3 CPU on touch devices,
@@ -56,28 +74,44 @@ func _default_slots() -> void:
 		slots[1].cpu_mode = CpuController.Mode.STAND
 
 
+## Whether an online fight is on (also while its connection is interrupted).
+func is_online() -> bool:
+	return online.rollback != null
+
+
 ## (Re)creates every fighter from [member slots] at their spawn points.
 func start() -> void:
+	_create_fighters(slots)
+	reset()
+	_camera.setup(stage, fighters)
+
+
+func _create_fighters(players: Array[PlayerSlot]) -> void:
 	for fighter in fighters:
 		fighter.queue_free()
 	fighters.clear()
-	for i in slots.size():
+	for i in players.size():
 		var fighter := fighter_scene.instantiate() as Fighter
-		fighter.data = roster[slots[i].character]
+		fighter.data = roster[players[i].character]
 		fighter.player_slot = i + 1
 		fighter.stage = stage
 		fighter.name = "P%d" % (i + 1)
 		_fighters_root.add_child(fighter)
 		fighters.append(fighter)
-	_hud.setup(fighters, slots)
+		fighter.knocked_out.connect(_burst)
+	_hud.setup(fighters, players)
 	_training_info.setup(self)
-	reset()
-	_camera.setup(stage, fighters)
 
 
 ## Puts every fighter back at its spawn point with 0% and no KOs, and starts
 ## the CPUs over with a new seed.
 func reset() -> void:
+	_place_fighters()
+	match_seed = randi()
+	apply_controllers()
+
+
+func _place_fighters() -> void:
 	for i in fighters.size():
 		var fighter := fighters[i]
 		fighter.spawn(stage.spawn_point(i))
@@ -85,8 +119,6 @@ func reset() -> void:
 		fighter.kos = 0
 		fighter.falls = 0
 		fighter.sync_visuals()
-	match_seed = randi()
-	apply_controllers()
 
 
 ## Gives each fighter the controller its slot asks for. Humans take the Input
@@ -126,22 +158,57 @@ func load_settings() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if is_online():
+		_tick_online()
+		return
+	simulation.step()
 	for fighter in fighters:
-		fighter.tick()
-	var damage_ratio := SmashFormulas.ONE_ON_ONE_DAMAGE if fighters.size() == 2 else 1.0
-	HitResolver.resolve(fighters, damage_ratio)
-	_separate_fighters()
-	for fighter in fighters:
-		if not fighter.state is KOState and fighter.is_outside_blast_zone(stage.blast_zone):
-			_burst(fighter)
-			fighter.knock_out()
 		fighter.sync_visuals()
 	ai_world.capture()
 
 
+#region Online
+
+## Creates the fighters for an online round, for [member OnlineSession.start_round].
+func _start_online_round(characters: Array[int], local_index: int) -> FightSimulation:
+	var players: Array[PlayerSlot] = []
+	for i in characters.size():
+		var kind := PlayerSlot.Kind.HUMAN if i == local_index else PlayerSlot.Kind.REMOTE
+		var player := PlayerSlot.new(kind, clampi(characters[i], 0, roster.size() - 1))
+		player.tag = "You" if i == local_index else "Online"
+		players.append(player)
+	_create_fighters(players)
+	for fighter in fighters:
+		fighter.controller = NetController.new()
+	_place_fighters()
+	_camera.setup(stage, fighters)
+	_pause_menu.close()
+	return simulation
+
+
+## Back to training, unless that went on while waiting for the other player.
+func _on_online_ended(_reason: String) -> void:
+	if fighters[0].controller is NetController:
+		start()
+
+
+func _tick_online() -> void:
+	var rollback := online.rollback
+	var input := InputFrame.new() if _online_menu.visible else _local_controls.poll(null)
+	var advanced := rollback.tick(InputCodec.pack(input), Time.get_ticks_msec())
+	var corrections := rollback.take_corrections()
+	for i in fighters.size():
+		var glide := fighters[i].visual_offset + corrections[i]
+		fighters[i].visual_offset = glide if glide.length() < _MAX_GLIDE else Vector3.ZERO
+		if advanced or corrections[i] != Vector3.ZERO:
+			fighters[i].sync_visuals()
+
+#endregion
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(InputActions.PAUSE):
-		_pause_menu.open()
+		_open_menu()
 	elif event.is_action_pressed(InputActions.TOGGLE_HITBOXES):
 		DebugSettings.show_hitboxes = not DebugSettings.show_hitboxes
 	elif event.is_action_pressed(InputActions.TOGGLE_TRAINING_INFO):
@@ -151,7 +218,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if DebugSettings.show_ai_debug:
 			DebugSettings.show_training_info = true
 	elif event.is_action_pressed(InputActions.RESET_MATCH):
-		reset()
+		if not is_online():
+			reset()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -160,26 +228,22 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	# Phones and browser tabs going to the background pause the game.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and (OS.has_feature("mobile") or OS.has_feature("web")):
-		if is_node_ready():
-			_pause_menu.open()
+		if is_node_ready() and not is_online():
+			_open_menu()
 
 
-## Grounded fighters standing in each other slowly push apart, as in Smash.
-func _separate_fighters() -> void:
-	for i in fighters.size():
-		for j in range(i + 1, fighters.size()):
-			var a := fighters[i]
-			var b := fighters[j]
-			if not a.grounded or not b.grounded or not a.visible or not b.visible:
-				continue
-			var dx := Units.to_units(b.global_position.x - a.global_position.x)
-			var dy := Units.to_units(absf(b.global_position.y - a.global_position.y))
-			var overlap := a.stats.radius + b.stats.radius - absf(dx)
-			if overlap <= 0.0 or dy > a.stats.height * 0.5:
-				continue
-			var direction := signf(dx) if dx != 0.0 else 1.0
-			a.velocity_push.x -= direction * _SEPARATION_SPEED
-			b.velocity_push.x += direction * _SEPARATION_SPEED
+## The pause menu, or the online menu (which doesn't pause) in an online match.
+func _open_menu() -> void:
+	if is_online():
+		_online_menu.open()
+	elif not _online_menu.visible:
+		_pause_menu.open()
+
+
+## From the pause menu.
+func open_online_menu() -> void:
+	_pause_menu.close()
+	_online_menu.open(slots[0].character)
 
 
 func _burst(fighter: Fighter) -> void:

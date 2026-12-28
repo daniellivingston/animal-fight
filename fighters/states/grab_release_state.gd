@@ -54,3 +54,11 @@ func stops_at_edges() -> bool:
 
 func frames_until_actionable() -> int:
 	return maxi(SmashFormulas.GRAB_RELEASE_FRAMES - frame, 0) + fighter.hitlag_frames
+
+
+func save_fields() -> Array:
+	return [_away]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	_away = fields[0]

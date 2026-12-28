@@ -71,3 +71,11 @@ func frames_until_actionable() -> int:
 
 func intangible_frames_left() -> int:
 	return maxi(fighter.stats.air_dodge_intangible.y - frame, 0)
+
+
+func save_fields() -> Array:
+	return [_direction]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	_direction = fields[0]

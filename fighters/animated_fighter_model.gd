@@ -33,7 +33,8 @@ const LAND_SPEED := 2.5
 @export var ko := &"Death"
 
 var _player: AnimationPlayer
-var _state: FighterState
+var _state_script: Script
+var _state_entered := -1
 var _hurt_index := 0
 
 
@@ -50,8 +51,10 @@ func _ready() -> void:
 
 func _pose(fighter: Fighter) -> void:
 	var state := fighter.state
-	var entered := state != _state
-	_state = state
+	var script := state.get_script() as Script
+	var entered := fighter.state_entered != _state_entered or script != _state_script
+	_state_script = script
+	_state_entered = fighter.state_entered
 
 	var anim := idle
 	var once := false
@@ -103,6 +106,10 @@ func _pose(fighter: Fighter) -> void:
 		_player.stop()
 	if restart or _player.assigned_animation != anim:
 		_player.play(anim, BLEND)
+		# Online, another player's action is often first seen some frames in.
+		var missed := state.frame - 2
+		if once and missed > 0:
+			_player.advance(FRAME * speed * missed)
 	# Frozen during hitlag; advancing by 0 still applies a newly started animation.
 	_player.advance(FRAME * speed if fighter.hitlag_frames == 0 else 0.0)
 

@@ -27,3 +27,11 @@ func stops_at_edges() -> bool:
 
 func frames_until_actionable() -> int:
 	return maxi(duration - frame, 0)
+
+
+func save_fields() -> Array:
+	return [duration]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	duration = fields[0]

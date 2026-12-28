@@ -87,3 +87,16 @@ func frames_until_actionable() -> int:
 
 func intangible_frames_left() -> int:
 	return maxi(_intangible_until - frame, 0)
+
+
+func save_fields() -> Array:
+	return [kind, fighter.stage.ledges.find(_ledge), _start, _end, _duration, _intangible_until]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	kind = fields[0]
+	_ledge = fighter.stage.ledges[fields[1]]
+	_start = fields[2]
+	_end = fields[3]
+	_duration = fields[4]
+	_intangible_until = fields[5]

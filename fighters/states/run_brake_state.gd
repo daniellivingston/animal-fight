@@ -44,3 +44,11 @@ func stops_at_edges() -> bool:
 
 func frames_until_actionable() -> int:
 	return maxi(fighter.stats.run_turn_frames - frame, 0) if turning else 0
+
+
+func save_fields() -> Array:
+	return [turning]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	turning = fields[0]

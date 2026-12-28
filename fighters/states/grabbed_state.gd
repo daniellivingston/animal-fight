@@ -80,3 +80,14 @@ func _mash() -> void:
 	_mash_age = 0
 	_last_mash = action
 	time_left -= SmashFormulas.MASH_STICK_FRAMES if action == InputTracker.STICK_MASH else SmashFormulas.MASH_BUTTON_FRAMES
+
+
+func save_fields() -> Array:
+	return [grabber.player_slot if grabber else 0, time_left, _last_mash, _mash_age]
+
+
+func load_fields(fields: Array, fighters: Array[Fighter]) -> void:
+	grabber = Fighter.in_slot(fighters, fields[0])
+	time_left = fields[1]
+	_last_mash = fields[2]
+	_mash_age = fields[3]

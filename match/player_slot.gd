@@ -2,7 +2,8 @@ class_name PlayerSlot
 extends RefCounted
 ## Who controls one fighter in a match, and with which character.
 
-enum Kind { HUMAN, CPU }
+## REMOTE is the other player of an online match, on their own device.
+enum Kind { HUMAN, CPU, REMOTE }
 
 var kind := Kind.HUMAN
 ## Index into Match.roster.
@@ -16,6 +17,8 @@ var cpu_level := CpuController.DEFAULT_LEVEL
 var cpu_mode := CpuController.Mode.FIGHT
 ## DI of the training modes (STAND, SHIELD, JUMP).
 var dummy_di := AiDi.Mode.NONE
+## Shown in the HUD instead of the usual label ("You" and "Online" in online matches).
+var tag := ""
 
 
 func _init(p_kind: Kind = Kind.HUMAN, p_character: int = 0) -> void:
@@ -27,10 +30,10 @@ func is_cpu() -> bool:
 	return kind == Kind.CPU
 
 
-## "CPU 3", "Dummy" or "" for humans, for the HUD.
+## "CPU 3", "Dummy" or "" for local humans, for the HUD.
 func label() -> String:
-	if kind == Kind.HUMAN:
-		return ""
+	if not tag.is_empty() or kind != Kind.CPU:
+		return tag
 	if cpu_mode != CpuController.Mode.FIGHT:
 		return "Dummy"
 	return "CPU %d" % cpu_level
@@ -43,7 +46,7 @@ static func level_color(level: int) -> Color:
 
 
 func color() -> Color:
-	if kind == Kind.HUMAN or cpu_mode != CpuController.Mode.FIGHT:
+	if kind != Kind.CPU or cpu_mode != CpuController.Mode.FIGHT:
 		return Color(0.75, 0.78, 0.85)
 	return level_color(cpu_level)
 
@@ -58,7 +61,7 @@ func save(config: ConfigFile, section: String) -> void:
 func load_from(config: ConfigFile, section: String) -> void:
 	if not config.has_section(section):
 		return
-	kind = clampi(config.get_value(section, "kind", kind), 0, Kind.size() - 1) as Kind
+	kind = clampi(config.get_value(section, "kind", kind), 0, Kind.CPU) as Kind
 	cpu_level = clampi(config.get_value(section, "cpu_level", cpu_level), 1, CpuController.DEBUG_LEVEL)
 	cpu_mode = clampi(config.get_value(section, "cpu_mode", cpu_mode), 0, CpuController.Mode.size() - 1) as CpuController.Mode
 	dummy_di = clampi(config.get_value(section, "dummy_di", dummy_di), 0, AiDi.Mode.size() - 1) as AiDi.Mode

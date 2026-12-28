@@ -58,3 +58,12 @@ func _throw_slot(direction: Vector2i) -> StringName:
 	if direction.x != 0:
 		return Moveset.FORWARD_THROW if direction.x == fighter.facing else Moveset.BACK_THROW
 	return Moveset.UP_THROW if direction.y > 0 else Moveset.DOWN_THROW
+
+
+func save_fields() -> Array:
+	return super() + [_pull_frames]
+
+
+func load_fields(fields: Array, fighters: Array[Fighter]) -> void:
+	super(fields, fighters)
+	_pull_frames = fields[4]

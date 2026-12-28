@@ -141,3 +141,32 @@ func frames_until_actionable() -> int:
 	if move.ends_in_helpless and not fighter.grounded:
 		left += move.landing_lag + 1
 	return left
+
+
+func save_fields() -> Array:
+	var victims: Array = []
+	for victim: Fighter in _victims:
+		victims.append(victim.player_slot)
+	var active: Array = []
+	for hitbox in active_hitboxes:
+		active.append_array([move.hitboxes.find(hitbox.data), hitbox.from, hitbox.to])
+	var centers: Array = []
+	for hitbox: HitboxData in _previous_centers:
+		centers.append_array([move.hitboxes.find(hitbox), _previous_centers[hitbox]])
+	return [slot, _charge_frames, _charging, _started_in_air, victims, active, centers]
+
+
+func load_fields(fields: Array, fighters: Array[Fighter]) -> void:
+	slot = fields[0]
+	move = fighter.moveset.get_move(slot)
+	_charge_frames = fields[1]
+	_charging = fields[2]
+	_started_in_air = fields[3]
+	for victim_slot: int in fields[4]:
+		_victims[Fighter.in_slot(fighters, victim_slot)] = true
+	var active: Array = fields[5]
+	for i in range(0, active.size(), 3):
+		active_hitboxes.append(ActiveHitbox.new(move.hitboxes[active[i]], active[i + 1], active[i + 2]))
+	var centers: Array = fields[6]
+	for i in range(0, centers.size(), 2):
+		_previous_centers[move.hitboxes[centers[i]]] = centers[i + 1]

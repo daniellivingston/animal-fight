@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless tests for the fighter simulation. Run with:
 ##   Godot --headless --path . --script res://tests/run_tests.gd
-## Exits with code 1 if any check fails.
+## Exits with code 1 if any check fails. The tests don't depend on each other:
+## [code]-- --shard=1/4[/code] to [code]--shard=4/4[/code] split them over four processes.
 ##
 ## Fighters are driven by scripted inputs on the real stage, so these tests
 ## check that stats produce the motion they describe (jump heights, speeds,
@@ -11,6 +12,7 @@ const CAT := preload("res://fighters/roster/cat/cat.tres")
 const BEAR := preload("res://fighters/roster/bear/bear.tres")
 const HORSE := preload("res://fighters/roster/horse/horse.tres")
 const BULL := preload("res://fighters/roster/bull/bull.tres")
+const BadNetwork := preload("res://tests/bad_network.gd")
 const ROSTER_DIR := "res://fighters/roster/"
 const STAGE := preload("res://stages/meadow/meadow.tscn")
 const FIGHTER := preload("res://fighters/fighter.tscn")
@@ -70,51 +72,177 @@ class ReachWorld extends Node3D:
 					hit_frames[i] = attack.frame
 
 
+## Two devices playing each other online through a [BadNetwork], each with its own
+## copy of the fight, on a virtual clock.
+class OnlinePair extends RefCounted:
+	var network: BadNetwork
+	var sessions: Array[RollbackSession] = []
+	var inputs: Array[PackedInt32Array] = []
+	var ticks := [0, 0]
+	var now := 0.0
+	## Per device: ticks that didn't advance the fight, frames replayed and the longest rollback.
+	var waits := [0, 0]
+	var replayed := [0, 0]
+	var longest := [0, 0]
+
+	func _init(p_network: BadNetwork, simulations: Array[FightSimulation], p_inputs: Array[PackedInt32Array]) -> void:
+		network = p_network
+		inputs = p_inputs
+		for i in 2:
+			sessions.append(RollbackSession.new(simulations[i], i, 1, func(packet: PackedByteArray) -> void:
+				network.send(1 - i, packet, now)))
+
+	## One tick on the devices in [param awake] (0, 1 or both).
+	func run(awake: Array = [0, 1]) -> void:
+		now += RollbackSession.FRAME_MS
+		for i: int in awake:
+			var session := sessions[i]
+			for packet in network.take(i, now):
+				session.receive(packet, int(now))
+			var before := session.rollbacks
+			var at: int = ticks[i]
+			ticks[i] += 1
+			if not session.tick(inputs[i][at % inputs[i].size()], int(now)):
+				waits[i] += 1
+			if session.rollbacks > before:
+				replayed[i] += session.last_rollback
+				longest[i] = maxi(longest[i], session.last_rollback)
+
+	## Whether both devices have the same fight, on the newest frame final on both.
+	func agree() -> bool:
+		var at := mini(sessions[0].confirmed_frame(), sessions[1].confirmed_frame())
+		return sessions[0].snapshot(at) == sessions[1].snapshot(at)
+
+
+## Two [OnlineSession]s on this machine, connected by real WebRTC in real time.
+class SessionPair extends RefCounted:
+	var tree: SceneTree
+	var broker := TinyBroker.new()
+	var sessions: Array[OnlineSession] = []
+	## Per device: rounds started and why matches ended.
+	var rounds := [0, 0]
+	var ends: Array[String] = ["-", "-"]
+
+	func _init(p_tree: SceneTree, make_simulation: Callable) -> void:
+		tree = p_tree
+		NetConfig.test_broker = broker.url
+		for i in 2:
+			var session := OnlineSession.new()
+			session.start_round = func(_characters: Array[int], _local: int) -> FightSimulation:
+				rounds[i] += 1
+				return make_simulation.call(i)
+			session.ended.connect(func(reason: String) -> void: ends[i] = reason)
+			sessions.append(session)
+			tree.root.add_child(session)
+
+	## Runs both at 60 ticks per second until [param done] returns true. Returns
+	## whether it did within [param seconds]. Devices in [param asleep] stand still.
+	func run_until(done: Callable, seconds: float, asleep: Array = []) -> bool:
+		for i in 2:
+			sessions[i].set_physics_process(not asleep.has(i))
+		var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+		while Time.get_ticks_msec() < until:
+			var next := Time.get_ticks_usec() + 16667
+			broker.poll()
+			await tree.physics_frame
+			for i in 2:
+				if sessions[i].rollback and not asleep.has(i):
+					var input := InputFrame.new()
+					input.stick = Vector2(sin(sessions[i].rollback.frame * 0.05 + i), 0.0)
+					sessions[i].rollback.tick(InputCodec.pack(input), Time.get_ticks_msec())
+			if done.call():
+				return true
+			OS.delay_usec(maxi(next - Time.get_ticks_usec(), 0))
+		return false
+
+	func both(status: OnlineSession.Status) -> bool:
+		return sessions[0].status == status and sessions[1].status == status
+
+	func frames() -> int:
+		return mini(sessions[0].rollback.confirmed_frame(), sessions[1].rollback.confirmed_frame()) \
+				if sessions[0].rollback and sessions[1].rollback else -1
+
+	func close() -> void:
+		for session in sessions:
+			session.leave()
+			session.start_round = Callable()
+			session.queue_free()
+		broker.stop()
+		NetConfig.test_broker = ""
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
 
+## Which share of the tests to run, as (index from 1, count): [code]-- --shard=2/4[/code]
+## runs every fourth test, starting with the second. All of them by default.
+func _shard() -> Vector2i:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shard="):
+			var parts := arg.trim_prefix("--shard=").split("/")
+			var count := maxi(parts[1].to_int(), 1) if parts.size() == 2 else 1
+			return Vector2i(clampi(parts[0].to_int(), 1, count), count)
+	return Vector2i(1, 1)
+
+
 func _run() -> void:
-	_test_formulas()
-	_test_stale_queue()
-	_test_input_tracker()
-	_test_stick_thresholds()
-	_test_stick_sources()
-	await _test_roster()
-	await _test_short_hop_airtime()
-	await _test_soft_platforms()
-	await _test_ledge_grab()
-	await _test_knockback_and_weight()
-	await _test_grounded_slide()
-	await _test_tumble_landings()
-	await _test_move_reach()
-	await _test_shield()
-	await _test_grab_beats_shield()
-	await _test_grab_inputs()
-	await _test_grab_priority()
-	await _test_throws()
-	await _test_mash_out()
-	await _test_grab_interrupted()
-	await _test_ko_and_respawn()
-	await _test_dummy()
-	await _test_random_inputs()
-	await _test_cpu_perception_delay()
-	await _test_cpu_walks_toward_opponent()
-	await _test_cpu_macros()
-	_test_move_profiles()
-	await _test_predict_trajectory()
-	await _test_predict_ground_contact()
-	await _test_hit_query_agreement()
-	await _test_cpu_determinism_and_inputs()
-	await _test_cpu_reaction()
-	await _test_cpu_punish()
-	await _test_cpu_no_self_destructs()
-	await _test_cpu_recovery_grid()
-	await _test_recovery_fidelity()
-	await _test_cpu_di()
-	await _test_cpu_grabs_shields()
-	await _test_cpu_mash_out()
-	await _test_cpu_answers_grabs()
+	var tests: Array[Callable] = [
+		_test_formulas,
+		_test_stale_queue,
+		_test_input_tracker,
+		_test_stick_thresholds,
+		_test_stick_sources,
+		_test_roster,
+		_test_short_hop_airtime,
+		_test_soft_platforms,
+		_test_ledge_grab,
+		_test_knockback_and_weight,
+		_test_grounded_slide,
+		_test_tumble_landings,
+		_test_move_reach,
+		_test_shield,
+		_test_grab_beats_shield,
+		_test_grab_inputs,
+		_test_grab_priority,
+		_test_throws,
+		_test_mash_out,
+		_test_grab_interrupted,
+		_test_ko_and_respawn,
+		_test_dummy,
+		_test_random_inputs,
+		_test_input_codec,
+		_test_rollback_restores_everything,
+		_test_online_connections,
+		_test_online_interruptions,
+		_test_online_repairs_desync,
+		_test_connection_codes,
+		_test_room_codes,
+		_test_game_fingerprint,
+		_test_online_session,
+		_test_cpu_perception_delay,
+		_test_cpu_walks_toward_opponent,
+		_test_cpu_macros,
+		_test_move_profiles,
+		_test_predict_trajectory,
+		_test_predict_ground_contact,
+		_test_hit_query_agreement,
+		_test_cpu_determinism_and_inputs,
+		_test_cpu_reaction,
+		_test_cpu_punish,
+		_test_cpu_no_self_destructs,
+		_test_cpu_recovery_grid,
+		_test_recovery_fidelity,
+		_test_cpu_di,
+		_test_cpu_grabs_shields,
+		_test_cpu_mash_out,
+		_test_cpu_answers_grabs,
+	]
+	var shard := _shard()
+	for i in tests.size():
+		if i % shard.y == shard.x - 1:
+			@warning_ignore("redundant_await")
+			await tests[i].call()
 
 	print("\n%d checks, %d failed" % [_checks, _failures.size()])
 	for failure in _failures:
@@ -1192,6 +1320,450 @@ func _visited_states(fighter: Fighter, frames: int) -> PackedStringArray:
 		if visited.is_empty() or visited[visited.size() - 1] != name:
 			visited.append(name)
 	return visited
+
+
+#region Online play
+
+## Packing keeps what the gameplay thresholds see, and packing twice changes nothing.
+## From a room code to a fight, through a new round, a sleeping device, a guest
+## that restarted the game, and leaving. Needs WebRTC (tools/get_webrtc_native.sh).
+func _test_online_session() -> void:
+	if not RtcLink.is_supported():
+		print("Skipped the online session test: the WebRTC extension isn't installed.")
+		return
+	var worlds: Array[SubViewport] = []
+	var pair := SessionPair.new(self, func(device: int) -> FightSimulation:
+		for child in worlds[device].get_children():
+			child.queue_free()
+		var simulation := _simulation(CAT, BEAR)
+		simulation.stage.reparent(worlds[device])
+		return simulation)
+	for i in 2:
+		worlds.append(SubViewport.new())
+		worlds[i].own_world_3d = true
+		root.add_child(worlds[i])
+	var host := pair.sessions[0]
+	var guest := pair.sessions[1]
+
+	var code := host.host_room(3)
+	guest.join_room(code.to_lower(), 5)
+	_check(await pair.run_until(func() -> bool: return pair.frames() > 60, 10.0), "a room code starts a fight")
+	_check(host.characters == [3, 5] and guest.characters == [3, 5], "both know both characters")
+	_check(pair.rounds == [1, 1], "one round started on each device: %s" % str(pair.rounds))
+
+	guest.request_round(7)
+	_check(await pair.run_until(func() -> bool: return pair.rounds == [2, 2] and pair.frames() > 30, 5.0), "the guest can ask for a new round")
+	_check(host.characters == [3, 7] and guest.characters == [3, 7], "with another character")
+	host.request_round(1)
+	_check(await pair.run_until(func() -> bool: return pair.rounds == [3, 3] and pair.frames() > 30, 5.0), "so can the host")
+	_check(host.characters == [1, 7] and guest.characters == [1, 7], "with another character")
+
+	# A phone sleeps for four seconds.
+	var before := pair.frames()
+	await pair.run_until(func() -> bool: return false, 4.0, [1])
+	_check(host.status == OnlineSession.Status.RECONNECTING, "the host notices the silence")
+	_check(await pair.run_until(func() -> bool: return pair.both(OnlineSession.Status.PLAYING) and pair.frames() > before + 60, 10.0), "the fight goes on after it wakes up")
+	_check(pair.rounds == [3, 3], "in the same round")
+
+	# The connection breaks for good on one side, as when a phone changes networks.
+	before = pair.frames()
+	guest._link.close()
+	_check(await pair.run_until(func() -> bool: return pair.both(OnlineSession.Status.PLAYING) and pair.frames() > before + 60, 15.0), "a broken connection is replaced")
+	_check(pair.rounds == [3, 3], "and the round continues")
+	_check(host.rollback.desyncs == 0, "without differences (%d)" % host.rollback.desyncs)
+
+	# The guest's browser drops the page, and it comes back as a new guest.
+	guest._link.close()
+	guest._link = null
+	guest.join_room(code, 2)
+	_check(await pair.run_until(func() -> bool: return pair.frames() > 30 and pair.rounds == [4, 4], 15.0), "a guest that restarted gets back in: %s" % str(pair.rounds))
+	# The same happens to the host.
+	host._link.close()
+	host._link = null
+	_check(host.host_room(6, code) == code, "the host can open the same room again")
+	_check(await pair.run_until(func() -> bool: return pair.frames() > 30 and pair.rounds == [5, 5], 20.0), "a host that restarted gets its guest back: %s" % str(pair.rounds))
+	_check(host.characters == [6, 2] and guest.characters == [6, 2], "both know the characters")
+
+	pair.ends = ["-", "-"]
+	guest.leave()
+	_check(await pair.run_until(func() -> bool: return pair.ends[0] != "-", 5.0), "leaving ends the match")
+	_check(pair.ends == [OnlineSession.REASON_LEFT, ""], "and the other player hears why: %s" % str(pair.ends))
+
+	# Two versions of the game.
+	guest.fingerprint = 1
+	guest.join_room(host.host_room(0), 0)
+	pair.ends = ["-", "-"]
+	_check(await pair.run_until(func() -> bool: return not pair.ends.has("-"), 10.0), "different versions don't play")
+	_check(pair.ends == [OnlineSession.REASON_VERSION, OnlineSession.REASON_VERSION], "and say so: %s" % str(pair.ends))
+	guest.fingerprint = 0
+
+	# Without any server.
+	pair.broker.stop()
+	host.host_by_invite(4)
+	_check(await pair.run_until(func() -> bool: return not host.get_code().is_empty(), 8.0), "makes an invite code")
+	_check(not guest.join_by_invite("nonsense", 8), "refuses other text")
+	_check(not guest.join_by_invite(host.get_code().left(-5), 8), "refuses half a code")
+	_check(guest.join_by_invite(host.get_code(), 8), "takes the invite code")
+	_check(await pair.run_until(func() -> bool: return not guest.get_code().is_empty(), 8.0), "makes a reply code")
+	_check(not host.accept_reply(host.get_code()), "the host refuses its own code")
+	_check(host.accept_reply(guest.get_code()), "takes the reply code")
+	_check(await pair.run_until(func() -> bool: return pair.frames() > 60, 10.0), "invite codes start a fight")
+	_check(host.characters == [4, 8] and guest.characters == [4, 8], "both know both characters")
+	pair.close()
+	for i in 20:
+		await physics_frame
+	for world in worlds:
+		world.free()
+
+
+## Descriptions as Chromium, Firefox and webrtc-native make them survive being
+## turned into a code and back.
+func _test_connection_codes() -> void:
+	var print_bytes := PackedByteArray(range(100, 132))
+	var pairs: PackedStringArray = []
+	for byte in print_bytes:
+		pairs.append("%02X" % byte)
+	var candidates: Array[String] = [
+		"candidate:1 1 udp 2113937151 0ac8b42e-6f1f-4d5a-9c57-1c6e6a0c9b11.local 51234 typ host generation 0 ufrag x network-cost 999",
+		"candidate:2 1 UDP 1677729535 203.0.113.77 61000 typ srflx raddr 0.0.0.0 rport 0",
+		"candidate:3 1 UDP 2122187007 2001:db8::8:800:200c:417a 50001 typ host",
+	]
+	var skipped: Array[String] = [
+		candidates[1],
+		"candidate:4 1 tcp 1518280447 192.168.1.5 9 typ host tcptype active",
+		"candidate:5 1 udp 2122187007 fe80::1 50001 typ host",
+		"candidate:6 1 udp 2122187007 300.1.1.1 50001 typ host",
+		"",
+	]
+	# ICE name and password lengths differ: Chromium, Firefox, webrtc-native.
+	for credentials: Array in [["aB3+", "x/9".repeat(8)], ["1a2b3c4d", "0123456789abcdef".repeat(2)], ["Zk4q", "Ab0+/".repeat(4) + "qR"]]:
+		var sdp := "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=ice-ufrag:%s\r\na=ice-pwd:%s\r\na=fingerprint:sha-256 %s\r\na=setup:active\r\n" % [
+				credentials[0], credentials[1], ":".join(pairs)]
+		var info := ConnectionInfo.from_sdp("answer", sdp)
+		for line in candidates:
+			_check(info.add_candidate(line), "usable candidate: " + line)
+		for line in skipped:
+			_check(not info.add_candidate(line), "candidate to skip: " + line)
+		var text := info.to_text()
+		_check(text.length() < 220, "a code is short (%d characters)" % text.length())
+		# Chats break lines and people add spaces.
+		var copy := ConnectionInfo.from_text(" " + text.to_lower().insert(20, "\n").insert(50, " ") + "\n")
+		_check(copy != null, "a pasted code can be read")
+		if not copy:
+			continue
+		_check(not copy.is_offer and copy.type_name() == "answer", "keeps the type")
+		_check(copy.to_sdp().contains("a=ice-ufrag:%s\r\na=ice-pwd:%s\r\n" % credentials), "keeps the ICE credentials")
+		_check(copy.to_sdp().contains(":".join(pairs)) and copy.to_sdp().contains("a=setup:active\r\n"), "keeps the fingerprint and role")
+		_check(copy.candidates.size() == 3, "keeps every candidate (%d)" % copy.candidates.size())
+		_check(copy.candidate_line(0).contains(" 0ac8b42e-6f1f-4d5a-9c57-1c6e6a0c9b11.local 51234 typ host"), "mDNS name: " + copy.candidate_line(0))
+		_check(copy.candidate_line(1).contains(" 203.0.113.77 61000 typ srflx raddr "), "IPv4: " + copy.candidate_line(1))
+		_check(copy.candidate_line(2).contains(" 2001:db8:0:0:8:800:200c:417a 50001 typ host"), "IPv6: " + copy.candidate_line(2))
+		_check(ConnectionInfo.from_text(text.left(-3)) == null, "refuses half a code")
+		_check(ConnectionInfo.from_text(text.left(30) + text.substr(31)) == null, "refuses a code with a missing letter")
+	for text: String in ["", "hello", "7KQF-M2XA", "https://example.com/#room=7KQFM2XA"]:
+		_check(ConnectionInfo.from_text(text) == null, "not a connection code: " + text)
+	# Whatever arrives from outside may be refused but must not break.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for i in 300:
+		var junk := PackedByteArray([0x10 | (rng.randi() & 15)])
+		for j in rng.randi_range(0, 120):
+			junk.append(rng.randi() & 0xff)
+		var info := ConnectionInfo.from_bytes(junk)
+		if info:
+			info.to_sdp()
+			for j in info.candidates.size():
+				info.candidate_line(j)
+
+
+func _test_room_codes() -> void:
+	var code := RoomCode.generate()
+	_check(code.length() == RoomCode.LENGTH and RoomCode.is_valid(code), "makes a valid code: " + code)
+	_check(RoomCode.generate() != code, "codes differ")
+	_check(RoomCode.format("7kqfm2xa") == "7KQF-M2XA", "formats codes")
+	var room := RoomCode.new("7KQF-M2X0")
+	var same := RoomCode.new(" 7kqf m2xo")
+	var other := RoomCode.new("7KQF-M2X1")
+	_check(room.topic == same.topic and room.topic != other.topic, "however it's typed, a code is the same room")
+	_check(not room.topic.contains("7KQF"), "the topic doesn't tell the code")
+	for size in [0, 1, 15, 16, 17, 300]:
+		var message := PackedByteArray()
+		message.resize(size)
+		message.fill(7)
+		var sealed := room.seal(message)
+		_check(same.open(sealed) == message, "opens a sealed message of %d bytes" % size)
+		_check(other.open(sealed).is_empty(), "another code can't open it")
+		_check(sealed != room.seal(message), "the same message looks different each time")
+		for at in [0, 20, sealed.size() - 1]:
+			var changed := sealed.duplicate()
+			changed[at] ^= 1
+			_check(room.open(changed).is_empty(), "refuses a changed message")
+		_check(room.open(sealed.slice(0, -1)).is_empty(), "refuses a shortened message")
+	_check(room.open(PackedByteArray()).is_empty(), "refuses an empty message")
+
+
+func _test_game_fingerprint() -> void:
+	var roster: Array[FighterData] = [CAT, BEAR]
+	var fingerprint := GameFingerprint.of(roster)
+	_check(fingerprint == GameFingerprint.of(roster), "the fingerprint is stable")
+	var changed := CAT.duplicate() as FighterData
+	changed.stats = CAT.stats.duplicate() as FighterStats
+	changed.stats.weight += 1.0
+	_check(GameFingerprint.of([changed, BEAR]) != fingerprint, "changed stats change it")
+	changed.stats = CAT.stats
+	changed.moveset = CAT.moveset.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as Moveset
+	_check(GameFingerprint.of([changed, BEAR]) == fingerprint, "an equal copy doesn't")
+	changed.moveset.jab.hitboxes[0].damage += 0.1
+	_check(GameFingerprint.of([changed, BEAR]) != fingerprint, "a changed move does")
+
+
+func _test_input_codec() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 200:
+		var bits := _random_packed(rng)
+		_check(InputCodec.pack(InputCodec.unpack(bits)) == bits, "input %06x survives a round trip" % bits)
+	_check(InputCodec.pack(InputFrame.new()) & ~(1 << 23) == InputCodec.NEUTRAL, "an empty frame packs to neutral")
+	for tilt: Array in [[0.81, true], [0.79, false]]:
+		var frame := InputCodec.unpack(InputCodec.pack(_input(Vector2(tilt[0], 0.0))))
+		_check((frame.stick.x >= InputTracker.FLICK_TO) == tilt[1], "a packed stick at %.2f stays on its side of the flick threshold" % tilt[0])
+
+
+## Plausible fighting: held directions, flicks and a fair share of buttons.
+func _random_packed(rng: RandomNumberGenerator) -> int:
+	var input := InputFrame.new()
+	if rng.randf() < 0.75:
+		input.stick = Vector2.from_angle(rng.randi_range(0, 15) * TAU / 16.0) * (1.0 if rng.randf() < 0.7 else rng.randf())
+	input.attack = rng.randf() < 0.3
+	input.special = rng.randf() < 0.08
+	input.jump = rng.randf() < 0.15
+	input.shield = rng.randf() < 0.2
+	input.grab = rng.randf() < 0.15
+	input.smash = rng.randf() < 0.05
+	input.tap_jump = rng.randf() < 0.5
+	if rng.randf() < 0.05:
+		input.cstick = Vector2.from_angle(rng.randf() * TAU)
+	return InputCodec.pack(input)
+
+
+## Holds shield most of the time ([param defend]), or mostly grabs and holds on.
+## Stands still if [param still], so that holds run out instead of ending in throws.
+func _grabby_packed(rng: RandomNumberGenerator, defend: bool, still: bool) -> int:
+	var input := InputFrame.new()
+	input.tap_jump = false
+	input.shield = defend and rng.randf() < 0.9
+	input.grab = not defend and rng.randf() < 0.3
+	input.attack = not defend and rng.randf() < 0.1
+	if not still and rng.randf() < 0.15:
+		input.stick.x = 1.0 if rng.randf() < 0.5 else -1.0
+	return InputCodec.pack(input)
+
+
+## A held-for-a-few-frames random input per frame, [param frames] long.
+## [param grabby]: 0 for an all-round fight, 1 to grab a lot, 2 to shield a lot.
+func _random_inputs(seed: int, frames: int, grabby: int = 0) -> PackedInt32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var inputs := PackedInt32Array()
+	while inputs.size() < frames:
+		var bits := _random_packed(rng) if grabby == 0 else _grabby_packed(rng, grabby == 2, inputs.size() % 600 < 400)
+		for i in rng.randi_range(1, 14):
+			inputs.append(bits)
+	return inputs
+
+
+## A two-player simulation driven by [NetController]s, face to face if [param close].
+func _simulation(first: FighterData, second: FighterData, close: bool = false) -> FightSimulation:
+	var stage := STAGE.instantiate() as Stage
+	root.add_child(stage)
+	var fighters: Array[Fighter] = []
+	for data: FighterData in [first, second]:
+		var fighter := FIGHTER.instantiate() as Fighter
+		fighter.data = data
+		fighter.stage = stage
+		fighter.player_slot = fighters.size() + 1
+		stage.add_child(fighter)
+		fighter.spawn(stage.spawn_point(fighters.size()) * (0.15 if close else 1.0))
+		fighter.facing = 1 if fighters.is_empty() else -1
+		fighter.controller = NetController.new()
+		fighters.append(fighter)
+	return FightSimulation.new(stage, fighters)
+
+
+func _step(simulation: FightSimulation, first: int, second: int) -> void:
+	(simulation.fighters[0].controller as NetController).packed = first
+	(simulation.fighters[1].controller as NetController).packed = second
+	simulation.step()
+
+
+## Plays a fight straight through, and again while constantly guessing wrong
+## inputs, going back and correcting them. Every frame has to come out exactly
+## the same, or online players would see different fights.
+func _test_rollback_restores_everything() -> void:
+	var roster := _load_roster()
+	var seen: Dictionary[int, bool] = {}
+	for run in 8:
+		var first := roster[run * 2 % roster.size()]
+		var second := roster[(run * 3 + 1) % roster.size()]
+		var frames := 2400
+		var a := _random_inputs(100 + run, frames, 1 if run >= 6 else 0)
+		var b := _random_inputs(200 + run, frames, 2 if run >= 6 else 0)
+		await physics_frame
+		var straight := _simulation(first, second, run >= 6)
+		var expected: Array[Array] = []
+		for frame in frames:
+			expected.append(straight.save_state())
+			_step(straight, a[frame], b[frame])
+		straight.stage.free()
+
+		var rolled := _simulation(first, second, run >= 6)
+		var wrong := _random_inputs(300 + run, frames + 16)
+		var difference := ""
+		for frame in frames:
+			var state := rolled.save_state()
+			if state != expected[frame]:
+				difference = "frame %d: %s" % [frame, _first_difference(expected[frame], state)]
+				break
+			for fighter_state: Array in state:
+				seen[fighter_state[0]] = true
+			if frame % 5 == 0:
+				for i in 3 + frame % 10:
+					_step(rolled, wrong[frame + i], wrong[(frame * 7 + i) % frames])
+				# As if it came over the network.
+				rolled.load_state(bytes_to_var(var_to_bytes(state)))
+			_step(rolled, a[frame], b[frame])
+		rolled.stage.free()
+		_check(difference.is_empty(), "rollback, %s vs %s: %s" % [first.display_name, second.display_name, difference])
+	for kind: String in FighterStateCodec.Kind:
+		_check(seen.has(FighterStateCodec.Kind[kind]), "the rollback test went through the %s state" % kind)
+
+
+## Two devices with a fight each, in separate physics worlds.
+func _online_pair(network: BadNetwork, first: FighterData, second: FighterData, seed: int) -> OnlinePair:
+	var simulations: Array[FightSimulation] = []
+	for i in 2:
+		var world := SubViewport.new()
+		world.own_world_3d = true
+		root.add_child(world)
+		var simulation := _simulation(first, second)
+		simulation.stage.reparent(world)
+		simulations.append(simulation)
+	await physics_frame
+	return OnlinePair.new(network, simulations, [_random_inputs(seed, 1500), _random_inputs(seed + 1, 1700)])
+
+
+func _free_pair(pair: OnlinePair) -> void:
+	for session in pair.sessions:
+		session.simulation.stage.get_parent().free()
+		session.send = Callable()
+
+
+## Plays over connections from good to terrible: both devices have to see the
+## same fight without ever repairing it, at close to full speed.
+func _test_online_connections() -> void:
+	var roster := _load_roster()
+	# Name, one-way latency, jitter, loss, burst loss, lowest acceptable speed.
+	var cases: Array[Array] = [
+		["Wi-Fi", 15.0, 5.0, 0.0, 0.0, 0.98],
+		["4G", 45.0, 30.0, 0.02, 0.3, 0.97],
+		["bad mobile", 100.0, 60.0, 0.06, 0.5, 0.95],
+		["awful mobile", 160.0, 90.0, 0.12, 0.6, 0.85],
+		["satellite", 250.0, 20.0, 0.02, 0.3, 0.6],
+	]
+	for i in cases.size():
+		var case := cases[i]
+		var network := BadNetwork.new(i + 1)
+		network.latency = case[1]
+		network.jitter = case[2]
+		network.loss = case[3]
+		network.burst = case[4]
+		network.duplicates = 0.02
+		var pair := await _online_pair(network, roster[i * 2], roster[(i * 5 + 3) % roster.size()], 40 + i * 10)
+		var frames := 1800
+		var disagreed := 0
+		for frame in frames:
+			pair.run()
+			if frame % 10 == 9 and not pair.agree():
+				disagreed += 1
+		var a := pair.sessions[0]
+		var b := pair.sessions[1]
+		var speed := float(mini(a.frame, b.frame)) / frames
+		print("%s: rtt %d ms, speed %.1f%%, delay %d/%d, rollback avg %.1f max %d, %d frames apart, %.1f kB/s" % [
+				case[0], a.rtt, speed * 100.0, a.input_delay, b.input_delay,
+				float(pair.replayed[0]) / maxi(a.rollbacks, 1), pair.longest[0], absi(a.frame - b.frame),
+				network.bytes_sent / 2.0 / (frames / 60.0) / 1000.0])
+		_check(disagreed == 0, "%s: both devices see the same fight (%d disagreements)" % [case[0], disagreed])
+		_check(a.desyncs == 0, "%s: nothing to repair (%d)" % [case[0], a.desyncs])
+		_check(speed >= case[5], "%s: runs at %.0f%% speed or more (%.1f%%)" % [case[0], case[5] * 100.0, speed * 100.0])
+		_check(absi(a.frame - b.frame) <= 4, "%s: the devices stay together (%d frames apart)" % [case[0], absi(a.frame - b.frame)])
+		_free_pair(pair)
+
+
+## A cut connection or a sleeping device pauses the fight on both, and it goes
+## on where it was.
+func _test_online_interruptions() -> void:
+	var network := BadNetwork.new(9)
+	network.loss = 0.05
+	var pair := await _online_pair(network, CAT, BEAR, 900)
+	for i in 600:
+		pair.run()
+	network.cut = true
+	for i in 300:
+		pair.run()
+	_check(pair.sessions[0].stalled and pair.sessions[1].stalled, "a cut connection pauses the fight")
+	var paused := pair.sessions[0].frame
+	network.cut = false
+	for i in 300:
+		pair.run()
+	_check(pair.sessions[0].frame > paused + 250, "the fight goes on after the cut (%d frames)" % (pair.sessions[0].frame - paused))
+	_check(pair.agree(), "both devices agree after the cut")
+
+	paused = pair.sessions[0].frame
+	for i in 600:
+		pair.run([0])
+	_check(pair.sessions[0].frame <= paused + RollbackSession.MAX_PREDICTION + RollbackSession.MAX_DELAY + 4,
+			"the fight waits for a sleeping device (%d frames ahead)" % (pair.sessions[0].frame - paused))
+	for i in 300:
+		pair.run()
+	_check(absi(pair.sessions[0].frame - pair.sessions[1].frame) <= 4 and pair.agree(), "a device that wakes up catches up")
+	_check(pair.sessions[0].desyncs == 0, "interruptions don't desync")
+	_free_pair(pair)
+
+
+## If the guest's copy differs, the host's state replaces it, even on a lossy connection.
+func _test_online_repairs_desync() -> void:
+	var network := BadNetwork.new(11)
+	network.latency = 80.0
+	network.loss = 0.2
+	var pair := await _online_pair(network, CAT, HORSE, 950)
+	for i in 300:
+		pair.run()
+	for round in 3:
+		# In its history too, or its next rollback would undo the difference.
+		var guest := pair.sessions[1]
+		guest.simulation.fighters[0].percent += 40.0
+		for age in RollbackSession.HISTORY:
+			guest.snapshot(guest.frame + age)[0][14] += 40.0
+		var frames := 0
+		pair.run()
+		while frames < 200 and (frames < 40 or not pair.agree()):
+			pair.run()
+			frames += 1
+		_check(pair.agree(), "the host repairs a different copy (round %d, after %d frames)" % [round + 1, frames])
+	_check(pair.sessions[0].desyncs >= 3, "the host noticed (%d)" % pair.sessions[0].desyncs)
+	_check(pair.sessions[1].desyncs == 0, "the guest never sends its state")
+	_free_pair(pair)
+
+
+func _first_difference(expected: Array, actual: Array) -> String:
+	for i in expected.size():
+		for j in (expected[i] as Array).size():
+			if expected[i][j] != actual[i][j]:
+				return "P%d field %d is %s, not %s (state %s)" % [i + 1, j, actual[i][j], expected[i][j],
+						FighterStateCodec.Kind.find_key(expected[i][0])]
+	return "same"
+
+#endregion
 
 
 ## The CPU sees its opponent [member CpuDifficulty.Params.reaction_frames] late

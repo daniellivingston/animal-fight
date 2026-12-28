@@ -3,7 +3,8 @@ extends CanvasLayer
 ## Training overlay (F2): each fighter's state and frame, frames until it can
 ## act (frame advantage), velocities and the numbers behind the last hit it
 ## took. With AI debug on (F3), each CPU's level, situation, tactic, plan,
-## reaction delay and seed. The match seed reproduces the CPUs' choices.
+## reaction delay and seed. The match seed reproduces the CPUs' choices. Online,
+## the state of the connection.
 
 var _match: Match
 
@@ -19,7 +20,10 @@ func _process(_delta: float) -> void:
 	if not visible or not _match:
 		return
 	var lines: PackedStringArray = []
-	lines.append("seed %d" % _match.match_seed)
+	if _match.is_online():
+		lines.append(_match.online.rollback.debug_line())
+	else:
+		lines.append("seed %d" % _match.match_seed)
 	var fighters := _match.fighters
 	for fighter in fighters:
 		if not is_instance_valid(fighter):

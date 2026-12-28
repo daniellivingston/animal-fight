@@ -73,3 +73,12 @@ func frames_until_actionable() -> int:
 	if _drop_frame > 0:
 		return maxi(SmashFormulas.SHIELD_DROP_FRAMES - _drop_frame, 0)
 	return fighter.hitlag_frames
+
+
+func save_fields() -> Array:
+	return [_stun, _drop_frame]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	_stun = fields[0]
+	_drop_frame = fields[1]

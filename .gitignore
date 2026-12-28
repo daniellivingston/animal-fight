@@ -12,3 +12,6 @@ Thumbs.db
 
 # Netlify CLI site link
 /.netlify/
+
+# WebRTC GDExtension, downloaded by tools/get_webrtc_native.sh
+/addons/webrtc_native/

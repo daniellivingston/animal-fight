@@ -2,7 +2,7 @@
 
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
-> Current state: the foundation. One stage (Meadow: a main platform with two soft platforms above it), 14 selectable characters, Smash Ultimate physics and combat, CPU opponents at levels 1-9, training tools, and desktop, gamepad and touch controls.
+> Current state: the foundation. One stage (Meadow: a main platform with two soft platforms above it), 14 selectable characters, Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
 > Cat and Bear are primitive placeholders with their own movesets. The other 12 (Fox, Wolf, Husky, Shiba Inu, Deer, Stag, Alpaca, Donkey, Horse, White Horse, Cow, Bull) are rigged, animated low-poly models with their own stats; for now they share Cat's or Bear's moveset (see [docs/fighter-stats.md](docs/fighter-stats.md#the-animal-roster)).
 
 ## Running
@@ -10,7 +10,7 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 - **Editor:** open the folder in Godot 4.7 and press <kbd>F5</kbd>.
 - **CLI:** `/Applications/Godot.app/Contents/MacOS/Godot --path .`
 - **Touch controls on desktop:** `Godot --path . -- --touch` (the mouse acts as one finger).
-- **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about 20 s; exits with 1 on failure).
+- **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about half a minute; exits with 1 on failure). Append `-- --shard=1/4` to `4/4` to split it over four processes.
 - **CPU ladder and benchmark** (slow, by hand): `Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20` plays CPU levels against each other; `-- --bench` times the CPUs (see [docs/ai.md](docs/ai.md)).
 - **Smoke check:** `Godot --headless --path . --quit-after 120` should print only the version banner.
 
@@ -43,6 +43,17 @@ Tap jump (jumping by flicking up) is off on keyboards by default and on for game
 Five buttons sit on the right: Attack, Special, Jump, Shield, Grab. Pause is top-right. Multi-touch works, so you can move and press buttons at the same time.
 Phones in portrait get a "turn your device" hint.
 
+## Online play
+
+Pause → **Online**. One player opens a room and shares its link or 8-character code, and the other joins. The devices then connect directly over WebRTC, without a game server. The netcode is rollback, built for slow and lossy mobile connections.
+
+- The code only finds the other device, through free public MQTT brokers that see nothing but encrypted messages. If none answers, **invite codes** work without them: each player sends the other one long code through any chat.
+- A dropped connection comes back by itself, in the same round, for up to a minute. Pausing isn't possible online.
+- Some pairs of networks, mostly strict mobile carriers, don't allow direct connections. Wi-Fi on one side usually helps. The complete fix is a TURN relay, which this project doesn't have (see `NetConfig.ICE_SERVERS`).
+- The Web version works as it is. **Other builds, and the editor, need the WebRTC extension once:** run `tools/get_webrtc_native.sh`, then restart the editor.
+
+[docs/netcode.md](docs/netcode.md) explains how it works, with diagrams and measurements.
+
 ## Training tools
 
 The pause menu (Esc, Start, or the touch pause button) has the playtest settings:
@@ -70,7 +81,7 @@ combat/          SmashFormulas (all ported constants and formulas), HitboxData, 
                  HitResolver (hit detection), StaleMoveQueue, HitInfo
 core/            Units (Smash units <-> meters), PhysicsLayers, DebugSettings
 docs/            physics.md (what's ported and how), fighter-stats.md (every stat, ranges),
-                 ai.md (how the CPUs work, their levels and tuning)
+                 ai.md (how the CPUs work, their levels and tuning), netcode.md (online play)
 fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
                  FighterModel (placeholder posing), AnimatedFighterModel (rigged glTF models)
   states/        One FighterState per Smash action (idle, dash, jumpsquat, hitstun, ledge, ...)
@@ -78,34 +89,40 @@ fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
                  animals, <name>.gltf. cat/ and bear/ also hold the shared <name>_moveset.tres.
     _licenses/   Licenses of third-party models
 input/           GameInput autoload (device tracking), InputTracker (buffer, flicks),
-                 PlayerController, InputActions
+                 PlayerController, InputActions, InputCodec (an input as 24 bits)
   touch/         TouchStick, VirtualButton, touch controls scene
-match/           Match: owns the simulation loop, fighters, camera and UI; PlayerSlot (who plays each fighter)
+match/           Match: owns the simulation loop, fighters, camera and UI; FightSimulation (the rules of a
+                 fight, frame by frame); PlayerSlot (who plays each fighter)
+net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
+                 room and invite codes, NetConfig (brokers, STUN servers, protocol version)
 stages/          Stage base, SoftPlatform, StageLedge
   meadow/        The first stage
 tests/           Headless test suite (run_tests.gd), CPU ladder and benchmark (ai_ladder.gd)
-ui/              HUD (damage meters), training overlay, pause menu, theme, SafeArea
+tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-Web builds
+ui/              HUD (damage meters), training overlay, pause and online menus, theme, SafeArea
 ```
 
 ## Architecture
 
 ### Simulation loop
 
-`Match._physics_process` runs once per Smash frame (physics is fixed at 60 Hz):
+`Match._physics_process` runs once per Smash frame (physics is fixed at 60 Hz). Steps 1-3 and the blast-zone check are `FightSimulation.step()`:
 
 1. `Fighter.tick()` for each fighter: poll the controller → `InputTracker` → hitlag or state update → move.
 2. `HitResolver.resolve()` detects every hit for the frame, then applies them all, so simultaneous hits trade. Grabs come after hits (a hit beats a grab), then pummels, throws and escapes.
 3. Overlapping grounded fighters are pushed apart.
 4. Blast-zone check, then `AiWorld.capture()` (what CPUs will see) and `Fighter.sync_visuals()`.
 
-Fighters never run their own `_physics_process`. The order is fixed and deterministic, which is also what rollback netcode would need.
+Fighters never run their own `_physics_process`. The order is fixed and deterministic.
+
+Online, `RollbackSession` steps the simulation instead. It saves a snapshot every frame, and when the other player's real input differs from its guess, it goes back and plays those frames again before `sync_visuals()`.
 
 ### Key principles
 
 - **Smash units everywhere.** Stats, moves and formulas use Ultimate's units and frame timing, so community frame data copies over directly. `Units` converts at the boundary (10 units = 1 m).
 - **Data-driven characters.** A character is a `FighterData` resource with a model scene, `FighterStats` and a `Moveset` of `MoveData` / `HitboxData`. No character-specific code; add one in the inspector.
 - **States as small classes.** `FighterState` subclasses (`fighters/states/`) hold behaviour. `Fighter` holds physical state and shared helpers (`try_jump`, `try_ground_attack`, `apply_air_drift`, ...). States can't drift apart in how they handle a jump or an aerial.
-- **Controllers drive fighters.** `FighterController.poll()` returns an `InputFrame`. `PlayerController` reads the Input Map (keyboard, gamepad and touch all press the same `p1_*` actions). `CpuController` is a computer player (and the training dummy, as a CPU mode): it plays through the same inputs and sees other fighters only through delayed snapshots (see [docs/ai.md](docs/ai.md)). A network peer would be another controller.
+- **Controllers drive fighters.** `FighterController.poll()` returns an `InputFrame`. `PlayerController` reads the Input Map (keyboard, gamepad and touch all press the same `p1_*` actions). `CpuController` is a computer player (and the training dummy, as a CPU mode): it plays through the same inputs and sees other fighters only through delayed snapshots (see [docs/ai.md](docs/ai.md)). Online, `NetController` plays the inputs `RollbackSession` hands it.
 - **Visuals are separate from gameplay.** `FighterModel.sync()` poses the model from the fighter's state each frame: facing, tumble spin, hit flash, intangibility tint, and squash/lean for the placeholder models.
   `AnimatedFighterModel` instead picks an animation per state and steps the glTF's `AnimationPlayer` manually, one simulation frame at a time, so animations freeze in hitlag and attacks stretch to the move's length.
 
@@ -153,7 +170,7 @@ Other presets (Windows, macOS, Linux, Android, iOS) are set up with bundle ids. 
 - Ultimate's balloon knockback and parry (see [docs/physics.md](docs/physics.md#not-ported-yet)).
 - A character select screen and match rules (stocks, timer, results).
 - Per-animal movesets for the 12 animated animals, and hurtboxes that fit four-legged bodies (today's vertical capsule covers the torso; heads and tails stick out).
-- Rollback netcode: the simulation is already frame-stepped and ordered. It would need state snapshots and fixed-point or verified-deterministic math.
+- A TURN relay for players whose networks refuse direct connections.
 
 ## Credits
 

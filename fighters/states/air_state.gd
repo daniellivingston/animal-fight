@@ -54,3 +54,13 @@ func can_grab_ledge() -> bool:
 ## Helpless fighters can't act until they land and finish the landing lag.
 func frames_until_actionable() -> int:
 	return helpless_landing_lag + 1 if helpless else 0
+
+
+func save_fields() -> Array:
+	return [tumbling, helpless, helpless_landing_lag]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	tumbling = fields[0]
+	helpless = fields[1]
+	helpless_landing_lag = fields[2]

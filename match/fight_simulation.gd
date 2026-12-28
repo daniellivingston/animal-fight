@@ -1,0 +1,77 @@
+class_name FightSimulation
+extends RefCounted
+## The rules of a fight, one frame at a time: advances every fighter, resolves
+## hits between them, pushes overlapping fighters apart and KOs those outside
+## the blast zone. No visuals, no input devices.
+##
+## The whole state can be saved and loaded, so online play ([RollbackSession])
+## can go back a few frames and play them again with the right inputs.
+
+## Push between overlapping grounded fighters, units/frame.
+const SEPARATION_SPEED := 0.4
+
+var stage: Stage
+## Everyone fighting, in player order ([member Fighter.player_slot] is the index plus 1).
+var fighters: Array[Fighter] = []
+
+
+func _init(p_stage: Stage, p_fighters: Array[Fighter]) -> void:
+	stage = p_stage
+	fighters = p_fighters
+
+
+## Simulates one Smash frame. Fighters read their controllers.
+func step() -> void:
+	for fighter in fighters:
+		fighter.tick()
+	var damage_ratio := SmashFormulas.ONE_ON_ONE_DAMAGE if fighters.size() == 2 else 1.0
+	HitResolver.resolve(fighters, damage_ratio)
+	_separate_fighters()
+	for fighter in fighters:
+		if not fighter.state is KOState and fighter.is_outside_blast_zone(stage.blast_zone):
+			fighter.knock_out()
+
+
+## A snapshot of every fighter, as plain values.
+func save_state() -> Array:
+	var state: Array = []
+	for fighter in fighters:
+		state.append(fighter.save_state())
+	return state
+
+
+func load_state(state: Array) -> void:
+	for i in fighters.size():
+		fighters[i].load_state(state[i], fighters)
+
+
+## A number that two copies of a match agree on while their snapshots do.
+## Positions and speeds are rounded to 1/100 unit: devices can differ in a
+## float's last digit, which doesn't matter until it adds up.
+static func checksum(state: Array) -> int:
+	var values: Array[int] = []
+	for fighter: Array in state:
+		var position: Vector3 = fighter[4]
+		var speed: Vector2 = fighter[7] + fighter[8]
+		values.append_array([fighter[0], fighter[1], fighter[6], fighter[12], fighter[16], fighter[17],
+				fighter[20], fighter[21], roundi(position.x * 1000.0), roundi(position.y * 1000.0),
+				roundi(speed.x * 100.0), roundi(speed.y * 100.0), roundi(fighter[14] * 100.0), roundi(fighter[15] * 100.0)])
+	return hash(values) & 0xffffffff
+
+
+## Grounded fighters standing in each other slowly push apart, as in Smash.
+func _separate_fighters() -> void:
+	for i in fighters.size():
+		for j in range(i + 1, fighters.size()):
+			var a := fighters[i]
+			var b := fighters[j]
+			if not a.grounded or not b.grounded or not a.visible or not b.visible:
+				continue
+			var dx := Units.to_units(b.global_position.x - a.global_position.x)
+			var dy := Units.to_units(absf(b.global_position.y - a.global_position.y))
+			var overlap := a.stats.radius + b.stats.radius - absf(dx)
+			if overlap <= 0.0 or dy > a.stats.height * 0.5:
+				continue
+			var direction := signf(dx) if dx != 0.0 else 1.0
+			a.velocity_push.x -= direction * SEPARATION_SPEED
+			b.velocity_push.x += direction * SEPARATION_SPEED

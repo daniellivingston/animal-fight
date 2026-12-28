@@ -33,6 +33,8 @@ const GROUND_BOUNCE_SPEED := 1.5
 const BOUNCE_DAMPING := 0.8
 ## Soft platforms within this distance below the feet still count as underfoot (meters).
 const PLATFORM_TOLERANCE := 0.1
+## Share of [member visual_offset] left after each frame.
+const VISUAL_CATCH_UP := 0.8
 
 @export var data: FighterData
 
@@ -44,6 +46,9 @@ var stats: FighterStats
 var moveset: Moveset
 var input := InputTracker.new()
 var state: FighterState
+## [member frame_count] when [member state] was entered. With the state's class
+## it tells two visits to a state apart, also after a rollback rebuilt the state.
+var state_entered := 0
 
 ## 1 when facing right, -1 when facing left.
 var facing := 1
@@ -76,6 +81,9 @@ var ledge: StageLedge
 var spawn_point := Vector3.ZERO
 
 var model: FighterModel
+## How far (meters) the model is drawn from where the fighter is. Online, a
+## corrected prediction moves the fighter at once and the model catches up.
+var visual_offset := Vector3.ZERO
 
 var _hitlag_victim := false
 var _has_pending_launch := false
@@ -91,6 +99,10 @@ var _drop_platform: SoftPlatform
 var _ignored_platforms: Dictionary[SoftPlatform, bool] = {}
 var _tech_window_until := -1
 var _tech_lockout_until := -1
+# Latest frames whose hit and KO were announced. A rollback replays frames, and
+# mustn't flash, shake or burst for them again. Not part of the saved state.
+var _hit_announced := -1
+var _ko_announced := -1
 
 @onready var _collision: CollisionShape3D = %CollisionShape
 @onready var _model_root: Node3D = %Model
@@ -160,12 +172,14 @@ func tick() -> void:
 
 ## Updates the model, shield bubble and debug shapes. Called after hits resolve.
 func sync_visuals() -> void:
+	visual_offset = visual_offset * VISUAL_CATCH_UP if visual_offset.length_squared() > 0.0001 else Vector3.ZERO
+	_model_root.position = visual_offset
 	var shielding := is_shielding()
 	_shield_bubble.visible = shielding
 	if shielding:
 		var radius := Units.to_meters(stats.shield_radius * SmashFormulas.shield_scale(shield_hp))
 		_shield_bubble.scale = Vector3.ONE * radius
-		_shield_bubble.position = Vector3(0.0, Units.to_meters(stats.height) * 0.5, 0.0)
+		_shield_bubble.position = visual_offset + Vector3(0.0, Units.to_meters(stats.height) * 0.5, 0.0)
 	_respawn_platform.visible = state is RespawnState
 	if model:
 		model.sync(self)
@@ -176,6 +190,7 @@ func change_state(new_state: FighterState) -> void:
 	if state:
 		state.exit()
 	state = new_state
+	state_entered = frame_count
 	state.enter()
 	state_changed.emit(state.state_name())
 
@@ -609,11 +624,9 @@ func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 	hitlag_frames = info.hitlag
 	_hitlag_victim = true
 	change_state(HitstunState.new(self, info.hitstun, info.tumble))
-	if model:
-		model.flash()
 	if hitlag_frames == 0:
 		_launch()
-	hit_taken.emit(info)
+	_announce_hit(info, true)
 
 
 ## Called by [HitResolver] when a hit lands on this fighter's shield.
@@ -632,7 +645,7 @@ func receive_shield_hit(info: HitInfo, hitbox: HitboxData, damage: float, attack
 		(state as ShieldState).take_hit(stun, away * SmashFormulas.shield_pushback(stun))
 	if shield_hp <= 0.0:
 		break_shield()
-	hit_taken.emit(info)
+	_announce_hit(info, false)
 
 
 ## Called by [HitResolver] when this fighter's grab catches [param victim].
@@ -648,7 +661,15 @@ func receive_pummel(info: HitInfo, attacker: Fighter) -> void:
 	last_attacker = attacker
 	percent = minf(percent + info.damage, 999.0)
 	enter_hitlag(info.hitlag)
-	if model:
+	_announce_hit(info, true)
+
+
+## Shows a hit, once: replaying the frame after a rollback doesn't repeat it.
+func _announce_hit(info: HitInfo, flash: bool) -> void:
+	if frame_count <= _hit_announced:
+		return
+	_hit_announced = frame_count
+	if flash and model:
 		model.flash()
 	hit_taken.emit(info)
 
@@ -848,7 +869,9 @@ func knock_out() -> void:
 		last_attacker.kos += 1
 	release_ledge()
 	change_state(KOState.new(self))
-	knocked_out.emit(self)
+	if frame_count > _ko_announced:
+		_ko_announced = frame_count
+		knocked_out.emit(self)
 
 
 ## Brings the fighter back on the revival platform at the top of the stage.
@@ -867,7 +890,7 @@ func leave_respawn_platform() -> void:
 
 
 func set_body_enabled(enabled: bool) -> void:
-	_collision.set_deferred(&"disabled", not enabled)
+	_collision.disabled = not enabled
 	visible = enabled
 
 
@@ -889,5 +912,110 @@ func _reset_body() -> void:
 	stale_queue.clear()
 	last_attacker = null
 	input.clear_buffer()
+
+#endregion
+
+
+#region Snapshots (rollback and online play)
+
+## The fighter in player slot [param slot] (from 1), or null for 0. Snapshots
+## refer to other fighters this way.
+static func in_slot(fighters: Array[Fighter], slot: int) -> Fighter:
+	return fighters[slot - 1] if slot > 0 else null
+
+
+## Everything that affects how this fighter plays on, as plain values that
+## [method @GlobalScope.var_to_bytes] can send. [method load_state] reads them in
+## the same order: a gameplay variable missing here desyncs online matches (the
+## rollback test catches it).
+func save_state() -> Array:
+	var ignored := 0
+	for i in stage.soft_platforms.size():
+		if _ignored_platforms.has(stage.soft_platforms[i]):
+			ignored |= 1 << i
+	return [
+		FighterStateCodec.kind_of(state), state.frame, state_entered, state.save_fields(),
+		global_position, is_on_floor(), facing, velocity_self, velocity_knockback, velocity_push,
+		grounded, fast_falling, jumps_used, air_dodge_used, percent, shield_hp,
+		hitlag_frames, intangible_frames, grab_immune_frames,
+		last_attacker.player_slot if last_attacker else 0, kos, falls, frame_count,
+		stage.ledges.find(ledge), _hitlag_victim, _has_pending_launch, _pending_knockback,
+		_pending_angle, _pending_tumble, _sdi_multiplier, _landing_speed,
+		_ledge_cooldown, _ledge_grabs_in_air, stage.soft_platforms.find(_floor_platform),
+		stage.soft_platforms.find(_drop_platform), ignored, _tech_window_until, _tech_lockout_until,
+		input.save_state(), stale_queue.save_state(),
+	]
+
+
+## Puts the fighter back as [method save_state] found it, without running any
+## state's enter or exit. [param fighters] is everyone in player order; load
+## them all, since they refer to each other.
+func load_state(data: Array, fighters: Array[Fighter]) -> void:
+	facing = data[6]
+	velocity_self = data[7]
+	velocity_knockback = data[8]
+	velocity_push = data[9]
+	grounded = data[10]
+	fast_falling = data[11]
+	jumps_used = data[12]
+	air_dodge_used = data[13]
+	percent = data[14]
+	shield_hp = data[15]
+	hitlag_frames = data[16]
+	intangible_frames = data[17]
+	grab_immune_frames = data[18]
+	last_attacker = in_slot(fighters, data[19])
+	kos = data[20]
+	falls = data[21]
+	frame_count = data[22]
+	if ledge and ledge.occupant == self:
+		ledge.occupant = null
+	ledge = stage.ledges[data[23]] if data[23] >= 0 else null
+	if ledge:
+		ledge.occupant = self
+	_hitlag_victim = data[24]
+	_has_pending_launch = data[25]
+	_pending_knockback = data[26]
+	_pending_angle = data[27]
+	_pending_tumble = data[28]
+	_sdi_multiplier = data[29]
+	_landing_speed = data[30]
+	_ledge_cooldown = data[31]
+	_ledge_grabs_in_air = data[32]
+	_floor_platform = stage.soft_platforms[data[33]] if data[33] >= 0 else null
+	_drop_platform = stage.soft_platforms[data[34]] if data[34] >= 0 else null
+	for i in stage.soft_platforms.size():
+		_set_platform_ignored(stage.soft_platforms[i], data[35] & (1 << i) != 0)
+	_tech_window_until = data[36]
+	_tech_lockout_until = data[37]
+	input.load_state(data[38])
+	stale_queue.load_state(data[39])
+
+	var kind: FighterStateCodec.Kind = data[0]
+	state = FighterStateCodec.create(kind, self)
+	state.frame = data[1]
+	state_entered = data[2]
+	state.load_fields(data[3], fighters)
+
+	set_body_enabled(kind != FighterStateCodec.Kind.KO)
+	_restore_floor_contact(data[5])
+	global_position = data[4]
+
+
+## Makes [method CharacterBody3D.is_on_floor] return [param on_floor]. It carries
+## over into the next move (floor snapping), but Godot has no setter for it, so
+## this touches the ground at the spawn point, or moves while touching nothing.
+func _restore_floor_contact(on_floor: bool) -> void:
+	if is_on_floor() == on_floor:
+		return
+	var mask := collision_mask
+	if on_floor:
+		global_position = stage.spawn_point(0)
+		velocity = Units.velocity_to_godot(Vector2(0.0, GROUND_STICK))
+	else:
+		collision_mask = 0
+		velocity = Vector3.ZERO
+	move_and_slide()
+	collision_mask = mask
 
 #endregion

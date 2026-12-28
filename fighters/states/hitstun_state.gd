@@ -53,3 +53,12 @@ func on_left_ground() -> void:
 
 func frames_until_actionable() -> int:
 	return maxi(duration - frame, 0) + fighter.hitlag_frames
+
+
+func save_fields() -> Array:
+	return [duration, tumble]
+
+
+func load_fields(fields: Array, _fighters: Array[Fighter]) -> void:
+	duration = fields[0]
+	tumble = fields[1]

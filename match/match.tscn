@@ -22,6 +22,8 @@
 [ext_resource type="PackedScene" path="res://ui/debug/training_info.tscn" id="8_info"]
 [ext_resource type="PackedScene" path="res://input/touch/touch_controls.tscn" id="9_touch"]
 [ext_resource type="Script" path="res://ui/pause/pause_menu.gd" id="10_pause"]
+[ext_resource type="Script" path="res://ui/online/online_menu.gd" id="11_online"]
+[ext_resource type="Script" path="res://ui/online/online_banner.gd" id="12_banner"]
 
 [node name="Match" type="Node"]
 script = ExtResource("1_match")
@@ -45,6 +47,14 @@ unique_name_in_owner = true
 
 [node name="TouchControls" parent="." instance=ExtResource("9_touch")]
 
+[node name="OnlineBanner" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("12_banner")
+
 [node name="PauseMenu" type="CanvasLayer" parent="."]
 unique_name_in_owner = true
 script = ExtResource("10_pause")
+
+[node name="OnlineMenu" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("11_online")

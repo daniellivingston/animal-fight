@@ -88,6 +88,22 @@ func _track_throw_input() -> void:
 			_throw_direction = direction
 
 
+func save_fields() -> Array:
+	return [victim.player_slot if victim else 0, _pending_hit != null, _stale_direction, _throw_direction]
+
+
+func load_fields(fields: Array, fighters: Array[Fighter]) -> void:
+	victim = Fighter.in_slot(fighters, fields[0])
+	_pending_hit = _hit() if fields[1] else null
+	_stale_direction = fields[2]
+	_throw_direction = fields[3]
+
+
+## The hitbox this state applies to the victim, or null if it doesn't hit.
+func _hit() -> HitboxData:
+	return null
+
+
 static func _direction(input: InputFrame) -> Vector2i:
 	var stick := input.cstick if input.cstick.length() >= InputTracker.PRESS_THRESHOLD else input.stick
 	if stick.length() < InputTracker.PRESS_THRESHOLD:

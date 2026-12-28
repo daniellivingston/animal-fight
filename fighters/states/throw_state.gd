@@ -50,3 +50,17 @@ func frames_until_actionable() -> int:
 
 func intangible_frames_left() -> int:
 	return maxi(release_frame() - frame, 0) if victim else 0
+
+
+func save_fields() -> Array:
+	return super() + [slot]
+
+
+func load_fields(fields: Array, fighters: Array[Fighter]) -> void:
+	slot = fields[4]
+	move = fighter.moveset.get_move(slot)
+	super(fields, fighters)
+
+
+func _hit() -> HitboxData:
+	return move.hitboxes[0]

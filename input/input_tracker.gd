@@ -159,6 +159,30 @@ func mash_action() -> int:
 	return STICK_MASH if direction != Vector2i.ZERO and direction != _octant(previous.stick) else NO_MASH
 
 
+## Everything the tracker remembers as plain values, for [method Fighter.save_state].
+## Inputs are saved packed, so this is only exact for inputs that went through
+## [InputCodec].
+func save_state() -> Array:
+	return [InputCodec.pack(current), InputCodec.pack(previous), attack_stick, attack_is_smash,
+			attack_from_cstick, special_stick, _press_age.duplicate(), _history.duplicate(),
+			_flick_age, _flick_direction, _sdi_age, _sdi_direction]
+
+
+func load_state(data: Array) -> void:
+	current = InputCodec.unpack(data[0])
+	previous = InputCodec.unpack(data[1])
+	attack_stick = data[2]
+	attack_is_smash = data[3]
+	attack_from_cstick = data[4]
+	special_stick = data[5]
+	_press_age = (data[6] as PackedInt32Array).duplicate()
+	_history.assign(data[7])
+	_flick_age = data[8]
+	_flick_direction = data[9]
+	_sdi_age = data[10]
+	_sdi_direction = data[11]
+
+
 func _press_attack(stick: Vector2, is_smash: bool, from_cstick: bool) -> void:
 	attack_stick = stick
 	attack_is_smash = is_smash
