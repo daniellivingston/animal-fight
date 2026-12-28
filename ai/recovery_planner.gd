@@ -255,7 +255,7 @@ static func _step(s: SimState, start: Start, plan: Plan, stage: StageModel) -> i
 	if physics > 0:
 		vy = -stats.fast_fall_speed() if body.fast_falling else maxf(vy - stats.gravity, -stats.fall_speed)
 		var max_speed := stats.air_speed * (Fighter.HELPLESS_DRIFT if physics == 2 else 1.0)
-		if absf(stick_x) < Fighter.MOVE_DEADZONE:
+		if absf(stick_x) < InputTracker.STICK_DEADZONE:
 			vx = move_toward(vx, 0.0, stats.air_friction)
 		else:
 			var target := max_speed * stick_x

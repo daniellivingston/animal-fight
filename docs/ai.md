@@ -51,7 +51,7 @@ Entering a situation about the fighter's own state (Recover, Ledge, GroundedDown
 | `ai/ai_world.gd`, `ai/fighter_snapshot.gd` | Snapshot ring buffer (64 frames) and what a snapshot holds. |
 | `ai/move_profile.gd`, `ai/move_book.gd` | Per-move timing, reach, motion, safety, knockback and KO estimates; the hit query (`moves_hitting`) for each way of starting a move (standing, turning, dashing, short hop, full hop, in the air, out of shield). |
 | `ai/stage_model.gd` | Stage geometry and queries, including `home_direction()`, the recovery drift rule shared by the planner and the inputs. |
-| `ai/predict.gd` | Trajectories with the fighter's own gravity, fall speed, drift and launch decay. |
+| `ai/predict.gd` | Trajectories with the fighter's own gravity, fall speed, drift and launch decay, including the grounded slide (traction) and tumble landings (knockdown or bounce; techs aren't predicted). |
 | `ai/recovery_planner.gd` | Anytime search over recovery plans, frame by frame, with the game's ledge-grab rules. |
 | `ai/input_plan.gd` | Input macros. |
 | `ai/di.gd` | Dummy DI (moved from the old `DummyController`), simulated best DI, SDI direction. |

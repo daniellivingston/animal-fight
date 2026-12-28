@@ -36,9 +36,9 @@ Fighters share two movesets: the Cat moveset and the Bear moveset.
 
 | #  | ID  | Item                                                         | Effort | Impact                   | Status |
 |----|-----|--------------------------------------------------------------|--------|--------------------------|--------|
-| 1  | P1  | Grounded hitstun slide ignores traction                      | S      | High (feel, correctness) | todo |
-| 2  | P2  | Low-angle tumble landings bounce and refund resources        | S      | High (feel, correctness) | todo |
-| 3  | P5  | Double stick deadzone (gamepad and touch)                    | S      | High (controls)          | todo |
+| 1  | P1  | Grounded hitstun slide ignores traction                      | S      | High (feel, correctness) | done |
+| 2  | P2  | Low-angle tumble landings bounce and refund resources        | S      | High (feel, correctness) | done |
+| 3  | P5  | Double stick deadzone (gamepad and touch)                    | S      | High (controls)          | done |
 | 4  | S4  | Shared up tilt / up smash miss most of the roster            | S–M    | High (balance)           | todo |
 | 5  | S1  | Archetype base resources; freeze `FighterStats` defaults     | M      | High (roster scaling)    | todo |
 | 6  | S2  | Balance harness tests (KO % bands, move reach, index bands)  | M      | High (roster scaling)    | todo |

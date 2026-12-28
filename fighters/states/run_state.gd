@@ -18,7 +18,7 @@ func update() -> void:
 	if stick.x * f.facing <= -InputTracker.PRESS_THRESHOLD:
 		f.change_state(RunBrakeState.new(f, true))
 		return
-	if stick.x * f.facing < Fighter.MOVE_DEADZONE:
+	if stick.x * f.facing < InputTracker.STICK_DEADZONE:
 		f.change_state(RunBrakeState.new(f, false))
 		return
 	f.velocity_self.x = move_toward(f.velocity_self.x, f.facing * f.stats.run_speed, f.stats.run_acceleration)

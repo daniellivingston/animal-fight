@@ -26,7 +26,7 @@ func update() -> void:
 	if turning:
 		if frame > f.stats.run_turn_frames:
 			f.facing = -f.facing
-			if stick.x * f.facing >= Fighter.MOVE_DEADZONE:
+			if stick.x * f.facing >= InputTracker.STICK_DEADZONE:
 				f.change_state(RunState.new(f))
 			else:
 				f.change_state(IdleState.new(f))

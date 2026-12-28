@@ -24,6 +24,8 @@ var velocity_knockback := Vector2.ZERO
 var facing := 1
 var grounded := false
 var fast_falling := false
+## Spinning from a strong hit: lands in a knockdown, or bounces.
+var tumbling := false
 var activity := Activity.IDLE
 var state_name := &""
 var state_frame := 0
@@ -65,6 +67,7 @@ func capture(fighter: Fighter, p_index: int, p_frame: int, fighters: Array[Fight
 	facing = fighter.facing
 	grounded = fighter.grounded
 	fast_falling = fighter.fast_falling
+	tumbling = fighter.is_tumbling()
 	activity = activity_of(fighter)
 	state_name = state.state_name()
 	state_frame = state.frame
@@ -104,6 +107,7 @@ func copy_from(other: FighterSnapshot) -> void:
 	facing = other.facing
 	grounded = other.grounded
 	fast_falling = other.fast_falling
+	tumbling = other.tumbling
 	activity = other.activity
 	state_name = other.state_name
 	state_frame = other.state_frame

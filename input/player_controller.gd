@@ -17,10 +17,10 @@ func _init(slot: int) -> void:
 func poll(_fighter: Fighter) -> InputFrame:
 	var frame := InputFrame.new()
 	var a := actions
-	frame.stick = Input.get_vector(a.left, a.right, a.down, a.up)
+	frame.stick = a.read_stick()
 	if Input.is_action_pressed(a.walk):
 		frame.stick = frame.stick.limit_length(WALK_TILT)
-	frame.cstick = Input.get_vector(a.cstick_left, a.cstick_right, a.cstick_down, a.cstick_up)
+	frame.cstick = a.read_cstick()
 	frame.attack = Input.is_action_pressed(a.attack)
 	frame.special = Input.is_action_pressed(a.special)
 	frame.jump = Input.is_action_pressed(a.jump)

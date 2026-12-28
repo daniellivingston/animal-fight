@@ -177,6 +177,13 @@ static func decay_launch(velocity: Vector2) -> Vector2:
 	return velocity * ((speed - LAUNCH_DECAY) / speed)
 
 
+## One frame of launch speed decay while sliding along the ground: the usual
+## decay plus the fighter's [param traction]. An approximation: see
+## docs/physics.md, "Grounded slide".
+static func decay_ground_launch(velocity: Vector2, traction: float) -> Vector2:
+	return Vector2(move_toward(velocity.x, 0.0, LAUNCH_DECAY + traction), 0.0)
+
+
 static func shieldstun_frames(damage: float, multiplier: float = 1.0) -> int:
 	return floori(damage * 0.8 * multiplier + 2.0)
 

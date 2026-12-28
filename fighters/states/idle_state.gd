@@ -20,7 +20,7 @@ func update() -> void:
 	if stick.y <= -InputTracker.PRESS_THRESHOLD:
 		f.change_state(CrouchState.new(f))
 		return
-	if absf(stick.x) >= Fighter.MOVE_DEADZONE:
+	if absf(stick.x) >= InputTracker.STICK_DEADZONE:
 		f.facing = 1 if stick.x > 0.0 else -1
 		f.change_state(WalkState.new(f))
 		return

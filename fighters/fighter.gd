@@ -18,8 +18,6 @@ signal state_changed(state_name: StringName)
 
 ## Landing slower than this fraction of the fall speed is a light landing.
 const SOFT_LANDING_RATIO := 0.5
-## Stick tilt needed to walk or drift.
-const MOVE_DEADZONE := 0.2
 ## How far beyond its body a fighter reaches for a ledge, in units.
 const LEDGE_GRAB_REACH := 6.0
 const LEDGE_REGRAB_COOLDOWN := 30
@@ -29,7 +27,8 @@ const RESPAWN_INVINCIBILITY := 120
 const GROUND_STICK := -1.0
 ## Max air speed multiplier during helpless (special fall).
 const HELPLESS_DRIFT := 0.75
-## Tumbling into the ground faster than this bounces instead of knocking down.
+## Tumbling into the ground with at least this much downward launch speed
+## bounces instead of knocking down.
 const GROUND_BOUNCE_SPEED := 1.5
 const BOUNCE_DAMPING := 0.8
 ## Soft platforms within this distance below the feet still count as underfoot (meters).
@@ -179,9 +178,11 @@ func change_state(new_state: FighterState) -> void:
 
 ## Returns to the neutral state for where the fighter is (idle or airborne) and
 ## runs its first frame right away, so buffered inputs come out on the first
-## actionable frame.
+## actionable frame. On the ground, what's left of a launch ends here: an
+## actionable fighter never slides from knockback.
 func to_neutral() -> void:
 	if grounded:
+		velocity_knockback = Vector2.ZERO
 		change_state(IdleState.new(self))
 	else:
 		change_state(AirState.new(self))
@@ -214,7 +215,10 @@ func _move() -> void:
 	if state.controls_position():
 		return
 	var total := velocity_self + velocity_knockback + velocity_push
-	velocity_knockback = SmashFormulas.decay_launch(velocity_knockback)
+	if grounded:
+		velocity_knockback = SmashFormulas.decay_ground_launch(velocity_knockback, stats.traction)
+	else:
+		velocity_knockback = SmashFormulas.decay_launch(velocity_knockback)
 	var was_grounded := grounded
 	var landing_speed := -total.y
 	if was_grounded and total.y <= 0.0:
@@ -254,11 +258,15 @@ func _move() -> void:
 func _land(speed: float) -> void:
 	velocity_self.y = 0.0
 	_landing_speed = speed
+	fast_falling = false
+	state.on_landed()
+	if not grounded:
+		# Bounced (land_from_tumble): still airborne, so nothing is restored.
+		return
+	velocity_knockback.y = 0.0
 	jumps_used = 0
 	air_dodge_used = false
-	fast_falling = false
 	_ledge_grabs_in_air = 0
-	state.on_landed()
 
 
 ## Soft platforms are solid only while falling onto them from above, and not
@@ -475,6 +483,12 @@ func land() -> void:
 	change_state(LandingState.new(self, stats.soft_landing_frames if light else stats.hard_landing_frames))
 
 
+## Whether a tumbling fighter with [param knockback] velocity bounces off the
+## ground. Only the downward speed counts, so shallow landings never bounce.
+static func bounces_off_ground(knockback: Vector2) -> bool:
+	return -knockback.y >= GROUND_BOUNCE_SPEED
+
+
 ## Landing while tumbling: tech if shield was pressed in time, bounce if
 ## spiked hard into the ground, otherwise get knocked down.
 func land_from_tumble() -> void:
@@ -490,7 +504,7 @@ func land_from_tumble() -> void:
 			change_state(DodgeState.new(self, &"Tech", KnockdownState.TECH_FRAMES,
 					KnockdownState.TECH_INTANGIBLE, 0.0, false))
 		return
-	if velocity_knockback.y < 0.0 and velocity_knockback.length() >= GROUND_BOUNCE_SPEED:
+	if bounces_off_ground(velocity_knockback):
 		velocity_knockback.y = -velocity_knockback.y * BOUNCE_DAMPING
 		grounded = false
 		return
@@ -534,7 +548,7 @@ func apply_air_drift(max_speed_multiplier: float = 1.0, use_friction: bool = tru
 	var x := input.current.stick.x
 	var speed := velocity_self.x
 	var max_speed := stats.air_speed * max_speed_multiplier
-	if absf(x) < MOVE_DEADZONE:
+	if absf(x) < InputTracker.STICK_DEADZONE:
 		if use_friction:
 			velocity_self.x = move_toward(speed, 0.0, stats.air_friction)
 		return

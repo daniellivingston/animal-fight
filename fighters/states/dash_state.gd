@@ -23,7 +23,7 @@ func update() -> void:
 		f.change_state(DashState.new(f))
 		return
 	if frame > f.stats.dash_frames:
-		if f.input.current.stick.x * f.facing >= Fighter.MOVE_DEADZONE:
+		if f.input.current.stick.x * f.facing >= InputTracker.STICK_DEADZONE:
 			f.change_state(RunState.new(f))
 		else:
 			f.change_state(IdleState.new(f))

@@ -33,7 +33,7 @@ Each fighter has three velocities. They're added together each frame and moved w
 | Walk | Speed follows stick tilt: `walk_speed × tilt`, approached at `walk_acceleration`. |
 | Dash | A flick (stick from < 0.3 to ≥ 0.8 within 3 frames) starts a dash at `initial_dash_speed` for `dash_frames`. Flicking back re-dashes (dash dance). |
 | Run | After the dash, accelerates to `run_speed` at `run_acceleration`. Releasing skids to a stop with traction; reversing does a run turnaround (`run_turn_frames`). |
-| Traction | Grounded deceleration of `traction` units/frame². |
+| Traction | Grounded deceleration of `traction` units/frame². Also slows grounded launches (see Knockback). |
 | Jumpsquat | `jumpsquat_frames` (3) on the ground before leaving it. |
 | Short hop / full hop | Releasing jump before jumpsquat ends gives a short hop. So does pressing attack during jumpsquat (short hop aerial). |
 | Jump height | Initial velocity is solved from the height: `v₀ = (−g + √(g² + 8gh)) / 2` (`SmashFormulas.jump_velocity`). Tests check the measured peaks. |
@@ -71,7 +71,9 @@ Then:
 | Angle | Degrees relative to the attacker's facing; `reverse` sends the target backward. **361 (Sakurai angle)**: grounded targets launch at 0° up to 60 KB, then lerp to 38° at 88 KB; aerial targets launch at 38°. |
 | Launch speed | `KB × 0.03` units/frame, decaying by 0.051 per frame along the launch direction. Air friction doesn't apply while launched; gravity does. |
 | Hitstun | `floor(KB × 0.4) − 1` frames. |
+| Grounded slide | On the ground, a launch loses `traction + 0.051` units/frame of speed per frame. What's left is dropped when the fighter can act again, so nobody slides from knockback while actionable. |
 | Tumble | KB ≥ 80. Tumbling fighters spin, bounce off walls and ceilings (× 0.8), and must tech or get knocked down on landing. |
+| Ground bounce | A missed tech bounces (× 0.8) if the *downward* launch speed is at least 1.5 units/frame; shallower landings knock down, however fast they are sideways. A bounce isn't a landing: jumps, air dodge and ledge intangibility aren't restored. |
 | Hitstun cancel | After 40 frames an air dodge can cancel hitstun if launch speed < 2.5; after 45 frames an aerial can if < 2.0. |
 | Grounded launches | A downward launch on a grounded target bounces (× 0.8) if it tumbles, otherwise it slides. |
 | Damage | `damage × charge × staleness × 1.2` (Ultimate's 1v1 multiplier). |
@@ -111,6 +113,7 @@ A move not in the queue gets a 1.05× freshness bonus. Shield hits count 0.85×.
 
 ## Input
 
+- **Stick**: gamepad and touch sticks reach `InputTracker` as raw deflections (0 to 1), and all stick thresholds live there. Below 0.2 the stick reads as centered; above it nothing is rescaled, so walking starts at 0.2 and a flick ends at 0.8 of the physical travel.
 - **Buffer**: presses stay buffered for 9 frames (Ultimate) until a state can use them.
 - **Flicks** (3-frame window) drive dash, smash attacks (attack within 4 frames of a flick), tap jump, spot dodge and platform drops.
 - **Smash attacks** also come from the C-stick (right stick) or the keyboard smash key.
@@ -135,4 +138,6 @@ Listed so nobody assumes they exist:
   But constant gravity gives longer full hops than Ultimate lists, 61 vs 56 frames for Mario's stats (the test suite prints it).
   Ultimate seems to treat full hops differently. Revisit this if full hops feel floaty.
 - Shield break stun, tech/getup timings, air dodge landing lag and directional air dodge speed are approximations; SmashWiki doesn't list exact Ultimate values.
+- **Grounded slide**: SmashWiki says low-traction fighters slide further when hit on the ground, but gives no formula.
+  Adding traction to the launch decay, and cutting the slide off at the end of hitstun, are approximations. So is the ground bounce threshold (1.5).
 - The 1v1 damage multiplier applies to damage dealt (and so to percent), not to the knockback formula's `d`.

@@ -3,11 +3,17 @@ extends RefCounted
 ## Turns raw [InputFrame]s into the signals Smash-style gameplay reacts to:
 ## button presses kept in a 9-frame buffer, stick flicks (dash, smash attacks,
 ## tap jump, fast fall, platform drops) and the stick direction at press time.
+##
+## Every stick threshold lives here and is a physical deflection (0 to 1):
+## controllers pass on the raw stick, without a deadzone or rescaling of their own.
 
 enum Btn { ATTACK, SPECIAL, JUMP, SHIELD }
 
 ## Frames a press stays buffered until a state can use it (Ultimate: 9).
 const BUFFER_FRAMES := 9
+## Stick tilt needed to walk or drift. A stick closer to the center than this
+## reads as centered, so a worn stick doesn't drift. What's above isn't rescaled.
+const STICK_DEADZONE := 0.2
 ## A flick travels from below [constant FLICK_FROM] to past [constant FLICK_TO]
 ## within this many frames. Slower movements are tilts.
 const FLICK_FRAMES := 3
@@ -47,8 +53,11 @@ func _init() -> void:
 	_press_age.fill(_NEVER)
 
 
-## Advances one frame with [param frame] as the new controller state.
+## Advances one frame with [param frame] as the new controller state. Centers
+## the frame's stick if it's inside the deadzone.
 func feed(frame: InputFrame) -> void:
+	if frame.stick.length() < STICK_DEADZONE:
+		frame.stick = Vector2.ZERO
 	previous = current
 	current = frame
 	for i in _press_age.size():

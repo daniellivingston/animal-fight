@@ -49,5 +49,17 @@ func all() -> Array[StringName]:
 			cstick_left, cstick_right, cstick_up, cstick_down]
 
 
+## The control stick's raw deflection, x right and y up, length at most 1. The
+## explicit deadzone of 0 turns off [method Input.get_vector]'s own deadzone and
+## rescaling, so [InputTracker]'s thresholds are physical deflections.
+func read_stick() -> Vector2:
+	return Input.get_vector(left, right, down, up, 0.0)
+
+
+## The C-stick's raw deflection, like [method read_stick].
+func read_cstick() -> Vector2:
+	return Input.get_vector(cstick_left, cstick_right, cstick_down, cstick_up, 0.0)
+
+
 func _name(action: String) -> StringName:
 	return StringName("p%d_%s" % [slot, action])

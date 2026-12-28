@@ -1,7 +1,8 @@
 class_name Predict
 ## Trajectory prediction with a fighter's own stats, mirroring [Fighter]'s
 ## physics frame by frame: gravity, fall and fast fall speed, air drift and
-## friction, launch decay, and landing on solid ground and soft platforms.
+## friction, launch decay in the air and on the ground, and landing on solid
+## ground and soft platforms (with the tumble bounce or knockdown, never a tech).
 ## Used for perception (where is the opponent now), hit queries, recovery
 ## plans, kill estimates and DI. Units and frames throughout.
 
@@ -13,6 +14,7 @@ class Body:
 	var velocity_knockback := Vector2.ZERO
 	var fast_falling := false
 	var grounded := false
+	var tumbling := false
 	var stats: FighterStats
 
 	func _init(p_stats: FighterStats, p_position: Vector2 = Vector2.ZERO,
@@ -26,6 +28,7 @@ class Body:
 		var body := Body.new(stats, position, velocity_self, velocity_knockback)
 		body.fast_falling = fast_falling
 		body.grounded = grounded
+		body.tumbling = tumbling
 		return body
 
 	func velocity() -> Vector2:
@@ -36,6 +39,7 @@ static func body_from(snapshot: FighterSnapshot) -> Body:
 	var body := Body.new(snapshot.stats, snapshot.position, snapshot.velocity_self, snapshot.velocity_knockback)
 	body.grounded = snapshot.grounded
 	body.fast_falling = snapshot.fast_falling
+	body.tumbling = snapshot.tumbling
 	return body
 
 
@@ -52,7 +56,7 @@ static func gravity(body: Body) -> void:
 static func drift(body: Body, stick_x: float, max_speed_multiplier: float = 1.0, use_friction: bool = true) -> void:
 	var stats := body.stats
 	var speed := body.velocity_self.x
-	if absf(stick_x) < Fighter.MOVE_DEADZONE:
+	if absf(stick_x) < InputTracker.STICK_DEADZONE:
 		if use_friction:
 			body.velocity_self.x = move_toward(speed, 0.0, stats.air_friction)
 		return
@@ -66,11 +70,15 @@ static func drift(body: Body, stick_x: float, max_speed_multiplier: float = 1.0,
 ## Moves [param body] by its velocity for one frame and resolves collisions
 ## with [param stage] (null: no ground at all). Soft platforms catch falling
 ## bodies unless [param through_platforms]. Returns 1 on landing, -1 on hitting
-## a ceiling, 2 on hitting a wall, 0 otherwise.
+## a ceiling, 2 on hitting a wall, 0 otherwise. A tumbling body that bounces
+## also returns 1, but stays airborne.
 static func move(body: Body, stage: StageModel, through_platforms: bool = false) -> int:
 	var total := body.velocity_self + body.velocity_knockback
 	if body.velocity_knockback != Vector2.ZERO:
-		body.velocity_knockback = SmashFormulas.decay_launch(body.velocity_knockback)
+		if body.grounded:
+			body.velocity_knockback = SmashFormulas.decay_ground_launch(body.velocity_knockback, body.stats.traction)
+		else:
+			body.velocity_knockback = SmashFormulas.decay_launch(body.velocity_knockback)
 	var previous := body.position
 	body.position += total
 	if not stage:
@@ -93,10 +101,11 @@ static func move(body: Body, stage: StageModel, through_platforms: bool = false)
 		return 0
 	body.position = Vector2(contact.x, contact.y)
 	if contact.z == 1.0:
-		body.grounded = true
 		body.fast_falling = false
 		body.velocity_self.y = 0.0
-		body.velocity_knockback.y = 0.0
+		body.velocity_knockback = _landed_knockback(body.velocity_knockback, body.tumbling)
+		body.grounded = body.velocity_knockback.y <= 0.0
+		body.tumbling = body.tumbling and not body.grounded
 		return 1
 	if contact.z == -1.0:
 		body.velocity_self.y = minf(body.velocity_self.y, 0.0)
@@ -105,6 +114,17 @@ static func move(body: Body, stage: StageModel, through_platforms: bool = false)
 	body.velocity_self.x = 0.0
 	body.velocity_knockback.x = 0.0
 	return 2
+
+
+## Launch velocity left after touching the ground, as [method Fighter._land] and
+## [method Fighter.land_from_tumble] leave it: going up after a bounce, gone
+## after a knockdown, along the ground otherwise.
+static func _landed_knockback(knockback: Vector2, tumbling: bool) -> Vector2:
+	if not tumbling:
+		return Vector2(knockback.x, 0.0)
+	if Fighter.bounces_off_ground(knockback):
+		return Vector2(knockback.x, -knockback.y * Fighter.BOUNCE_DAMPING)
+	return Vector2.ZERO
 
 
 ## One airborne frame with no new actions: gravity, drift, move.
@@ -118,9 +138,10 @@ static func air_frame(body: Body, stage: StageModel, stick_x: float = 0.0, launc
 ## Where the fighter in [param snapshot] will be over the next frames if it
 ## does nothing new. [param out] receives [param frames] + 1 positions (index
 ## 0 is now). Grounded movers keep their speed (up to the edges), everyone else
-## slows down with traction; airborne fighters fall (with launch decay) until
-## they land on a surface. A tight loop without wall or ceiling checks: this
-## runs every frame for perception. Returns the body at the end.
+## slows down with traction, and a grounded launch ends when the fighter can act;
+## airborne fighters fall (with launch decay) until they land on a surface. A
+## tight loop without wall or ceiling checks: this runs every frame for
+## perception. Returns the body at the end.
 static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel, out: PackedVector2Array) -> Body:
 	out.resize(frames + 1)
 	out[0] = snapshot.position
@@ -148,6 +169,9 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 	var vkx := body.velocity_knockback.x
 	var vky := body.velocity_knockback.y
 	var grounded := body.grounded
+	var tumbling := body.tumbling
+	# After this frame a grounded launch is over (Fighter.to_neutral).
+	var slide_end := snapshot.actionable_in if grounded or launched else frames
 	var frozen := snapshot.hitlag
 	var surfaces := stage.surfaces if stage else PackedVector3Array()
 	for i in range(1, frames + 1):
@@ -156,7 +180,10 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 		elif grounded:
 			if not moving:
 				vsx = move_toward(vsx, 0.0, traction)
+			if vkx != 0.0 and i > slide_end:
+				vkx = 0.0
 			px += vsx + vkx
+			vkx = move_toward(vkx, 0.0, SmashFormulas.LAUNCH_DECAY + traction)
 			if stage and absf(py - stage.main_top) < 1.0:
 				px = clampf(px, stage.main_left, stage.main_right)
 		else:
@@ -180,9 +207,13 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 				for surface in surfaces:
 					if px >= surface.x and px <= surface.y and py >= surface.z - 1.0 and ny < surface.z:
 						ny = surface.z
-						grounded = true
 						vsy = 0.0
-						vky = 0.0
+						fast = 0.0
+						var left := _landed_knockback(Vector2(vkx, vky), tumbling)
+						vkx = left.x
+						vky = left.y
+						grounded = vky <= 0.0
+						tumbling = tumbling and not grounded
 						break
 			py = ny
 		out[i] = Vector2(px, py)
@@ -190,6 +221,7 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 	body.velocity_self = Vector2(vsx, vsy)
 	body.velocity_knockback = Vector2(vkx, vky)
 	body.grounded = grounded
+	body.tumbling = tumbling
 	return body
 
 
@@ -203,6 +235,7 @@ static func extrapolate(snapshot: FighterSnapshot, frames: int, stage: StageMode
 	snapshot.velocity_self = body.velocity_self
 	snapshot.velocity_knockback = body.velocity_knockback
 	snapshot.grounded = body.grounded
+	snapshot.tumbling = body.tumbling
 	snapshot.state_frame += maxi(frames - snapshot.hitlag, 0)
 	snapshot.hitlag = maxi(snapshot.hitlag - frames, 0)
 	snapshot.actionable_in = maxi(snapshot.actionable_in - frames, 0)
@@ -220,13 +253,15 @@ static func frames_to_land(body: Body, stage: StageModel, limit: int, launched: 
 
 
 ## [method frames_to_land] for the fighter in [param snapshot], with the
-## perception loop (no wall checks). Cheap enough to call every frame.
+## perception loop (no wall checks). Cheap enough to call every frame. Counts
+## the first contact, including one that bounces, as that's the one to tech.
 static func frames_to_land_fast(snapshot: FighterSnapshot, stage: StageModel, limit: int, scratch: PackedVector2Array) -> int:
 	if snapshot.grounded:
 		return 0
 	trajectory(snapshot, limit, stage, scratch)
-	for i in range(1, limit + 1):
-		if scratch[i].y == scratch[i - 1].y and scratch[i].y < scratch[0].y + 0.001 and _on_surface(scratch[i], stage):
+	for i in range(2, limit + 1):
+		if scratch[i - 1].y < scratch[i - 2].y and scratch[i - 1].y < scratch[0].y + 0.001 \
+				and _on_surface(scratch[i - 1], stage):
 			return i
 	return -1
 
@@ -241,21 +276,21 @@ static func _on_surface(point: Vector2, stage: StageModel) -> bool:
 ## Simulates a launch at [param launch_velocity] for [param hitstun] frames and
 ## then a free fall of up to [param tail] frames. Returns the smallest margin to
 ## the blast zone along the way (negative: KO). The top line only counts while
-## in hitstun, as in Smash.
+## in hitstun, as in Smash. A launch that lands is over unless it bounces.
 static func launch_margin(stats: FighterStats, position: Vector2, launch_velocity: Vector2, hitstun: int,
 		stage: StageModel, tail: int = 30) -> float:
 	var body := Body.new(stats, position, Vector2.ZERO, launch_velocity)
+	body.tumbling = hitstun >= SmashFormulas.hitstun_frames(SmashFormulas.TUMBLE_THRESHOLD)
 	var margin := INF
 	var zone := stage.blast_zone
 	for i in hitstun + tail:
-		if air_frame(body, stage, 0.0, true) == 1 and body.velocity_knockback == Vector2.ZERO:
-			break
+		air_frame(body, stage, 0.0, true)
 		var p := body.position
 		var side := minf(p.x - zone.position.x, zone.end.x - p.x)
 		var bottom := p.y - zone.position.y
 		var top := zone.end.y - p.y if i < hitstun else INF
 		margin = minf(margin, minf(minf(side, bottom), top))
-		if margin < 0.0:
+		if margin < 0.0 or body.grounded:
 			return margin
 	return margin
 

@@ -9,6 +9,8 @@ extends SceneTree
 
 const CAT := preload("res://fighters/roster/cat/cat.tres")
 const BEAR := preload("res://fighters/roster/bear/bear.tres")
+const HORSE := preload("res://fighters/roster/horse/horse.tres")
+const BULL := preload("res://fighters/roster/bull/bull.tres")
 const ROSTER_DIR := "res://fighters/roster/"
 const STAGE := preload("res://stages/meadow/meadow.tscn")
 const FIGHTER := preload("res://fighters/fighter.tscn")
@@ -57,11 +59,15 @@ func _run() -> void:
 	_test_formulas()
 	_test_stale_queue()
 	_test_input_tracker()
+	_test_stick_thresholds()
+	_test_stick_sources()
 	await _test_roster()
 	await _test_short_hop_airtime()
 	await _test_soft_platforms()
 	await _test_ledge_grab()
 	await _test_knockback_and_weight()
+	await _test_grounded_slide()
+	await _test_tumble_landings()
 	await _test_shield()
 	await _test_ko_and_respawn()
 	await _test_dummy()
@@ -71,6 +77,7 @@ func _run() -> void:
 	await _test_cpu_macros()
 	_test_move_profiles()
 	await _test_predict_trajectory()
+	await _test_predict_ground_contact()
 	await _test_hit_query_agreement()
 	await _test_cpu_determinism_and_inputs()
 	await _test_cpu_reaction()
@@ -206,6 +213,65 @@ func _test_input_tracker() -> void:
 	_check(buffered.buffered(InputTracker.Btn.ATTACK), "press is buffered for 9 frames")
 	buffered.feed(_input())
 	_check(not buffered.buffered(InputTracker.Btn.ATTACK), "press expires after the buffer window")
+
+
+## Feeds [param values] as raw horizontal stick deflections, one per frame, and
+## returns the tracker.
+func _feed_stick(values: Array[float]) -> InputTracker:
+	var tracker := InputTracker.new()
+	for x in values:
+		tracker.feed(_input(Vector2(x, 0.0)))
+	return tracker
+
+
+## Thresholds are physical deflections: nothing is rescaled on the way.
+func _test_stick_thresholds() -> void:
+	_check(_feed_stick([0.19]).current.stick == Vector2.ZERO, "a stick at 0.19 reads as centered")
+	_near(_feed_stick([0.21]).current.stick.x, 0.21, 0.0001, "a stick at 0.21 walks, and isn't rescaled")
+	_check(_feed_stick([0.0, 0.81]).flicked_x() == 1, "a one-frame flick to 0.81 registers")
+	_check(_feed_stick([0.0, 0.4, 0.81]).flicked_x() == 1, "a two-frame flick to 0.81 registers")
+	_check(_feed_stick([0.0, 0.3, 0.6, 0.81]).flicked_x() == 1, "a three-frame flick to 0.81 registers")
+	_check(_feed_stick([0.0, 0.79]).flicked_x() == 0, "0.79 is a tilt, not a flick")
+	_check(_feed_stick([0.35, 0.35, 0.35, 0.35, 0.9]).flicked_x() == 0, "a flick has to start near neutral")
+	for tilt: Array in [[0.81, true], [0.79, false]]:
+		var tracker := _feed_stick([0.0])
+		var press := _input(Vector2(tilt[0], 0.0))
+		press.attack = true
+		tracker.feed(press)
+		_check(tracker.attack_is_smash == tilt[1], "stick to %.2f + attack is a %s" % [tilt[0], "smash" if tilt[1] else "tilt"])
+
+
+## The gamepad and touch sticks both deliver the raw deflection to the tracker.
+## (PlayerController can't be loaded here: it needs the GameInput autoload.)
+func _test_stick_sources() -> void:
+	var actions := PlayerActions.new(1)
+	for deflection: float in [0.1, 0.21, 0.5, 0.81, 1.0]:
+		var motion := InputEventJoypadMotion.new()
+		motion.device = 0
+		motion.axis = JOY_AXIS_LEFT_X
+		motion.axis_value = deflection
+		Input.parse_input_event(motion)
+		Input.flush_buffered_events()
+		_near(actions.read_stick().x, deflection, 0.001, "gamepad stick at %.2f" % deflection)
+	var center := InputEventJoypadMotion.new()
+	center.device = 0
+	center.axis = JOY_AXIS_LEFT_X
+	Input.parse_input_event(center)
+	Input.flush_buffered_events()
+
+	var touch_stick := TouchStick.new()
+	root.add_child(touch_stick)
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = Vector2(200.0, 200.0)
+	touch_stick._gui_input(touch)
+	for deflection: float in [0.1, 0.21, 0.5, 0.81, 1.0]:
+		var drag := InputEventScreenDrag.new()
+		drag.position = touch.position + Vector2(0.0, -deflection * touch_stick.radius)
+		touch_stick._gui_input(drag)
+		_near(actions.read_stick().y, deflection, 0.001, "touch stick at %.2f" % deflection)
+	touch_stick.free()
+	_check(actions.read_stick() == Vector2.ZERO, "removing the touch stick releases it")
 
 
 ## Every character in fighters/roster/ (<name>/<name>.tres): complete model, and
@@ -459,6 +525,116 @@ func _test_knockback_and_weight() -> void:
 	var bear_info: HitInfo = on_bear["info"]
 	_check(bear_info.knockback < info.knockback, "Bear (weight %.0f) takes less knockback than Cat (%.0f)" % [BEAR.stats.weight, CAT.stats.weight])
 	_check(on_bear["distance"] < on_cat["distance"], "Bear travels less far (%.2f m vs %.2f m)" % [on_bear["distance"], on_cat["distance"]])
+
+
+## Launches a standing [param data] along the ground at [param speed] for
+## [param hitstun] frames. Returns how far it slid until it could act, and its
+## knockback velocity on that frame.
+func _ground_slide(data: FighterData, speed: float, hitstun: int) -> Dictionary:
+	var world := _world()
+	var fighter := _add_fighter(world, data, Vector3(-4.0, 0.0, 0.0), func(_f: int) -> InputFrame: return _input())
+	await _frames(2)
+	var start_x := fighter.global_position.x
+	fighter.change_state(HitstunState.new(fighter, hitstun, false))
+	fighter.velocity_knockback = Vector2(speed, 0.0)
+	for i in hitstun + 5:
+		await physics_frame
+		if not fighter.state is HitstunState:
+			break
+	var result := {"distance": Units.to_units(fighter.global_position.x - start_x),
+			"left": fighter.velocity_knockback, "state": fighter.state.state_name()}
+	world.free()
+	return result
+
+
+## Cat's forward tilt on a standing [param data] at 40%: the same results as
+## [method _ground_slide], for a real hit.
+func _forward_tilt_slide(data: FighterData) -> Dictionary:
+	var world := _world()
+	var attacker := _add_fighter(world, CAT, Vector3(-0.5, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input(Vector2(0.6 if f == 5 else 0.0, 0.0))
+		input.attack = f == 5
+		return input)
+	var victim := _add_fighter(world, data, Vector3(0.45, 0.0, 0.0), func(_f: int) -> InputFrame: return _input())
+	attacker.facing = 1
+	await _frames(2)
+	victim.percent = 40.0
+	var start_x := victim.global_position.x
+	var was_hit := false
+	for i in 120:
+		await physics_frame
+		was_hit = was_hit or victim.state is HitstunState
+		if was_hit and not victim.state is HitstunState:
+			break
+	var result := {"hit": was_hit, "distance": Units.to_units(victim.global_position.x - start_x),
+			"left": victim.velocity_knockback, "state": victim.state.state_name()}
+	world.free()
+	return result
+
+
+## Traction slows a grounded launch, and none of it is left once the fighter can act.
+func _test_grounded_slide() -> void:
+	var horse := await _ground_slide(HORSE, 1.5, 30)
+	var bull := await _ground_slide(BULL, 1.5, 30)
+	_check(horse["distance"] > bull["distance"] + 0.5, "Horse slides further than Bull from the same launch (%.1f vs %.1f)" % [horse["distance"], bull["distance"]])
+	# Hitstun too short for the slide to stop by itself.
+	var cut := await _ground_slide(HORSE, 2.0, 5)
+	_check(cut["state"] == &"Idle" and cut["left"] == Vector2.ZERO, "no knockback on the first actionable frame (%s, %s)" % [cut["state"], cut["left"]])
+	var slides := {}
+	for data: FighterData in [HORSE, BULL]:
+		var slide := await _forward_tilt_slide(data)
+		_check(slide["hit"] and slide["state"] == &"Idle" and slide["left"] == Vector2.ZERO,
+				"%s has no knockback on its first actionable frame after a forward tilt (%s, %s)" % [data.display_name, slide["state"], slide["left"]])
+		slides[data] = slide["distance"]
+	_check(slides[HORSE] > slides[BULL], "Horse slides further than Bull from a forward tilt (%.1f vs %.1f)" % [slides[HORSE], slides[BULL]])
+
+
+## Drops a tumbling Cat onto the stage with [param knockback], one jump and the
+## air dodge spent. [param shield_at]: frame of a shield press, 0 for none.
+## Returns the fighter on its first ground contact; the caller frees the world.
+func _tumble_contact(world: TestWorld, knockback: Vector2, shield_at: int = 0) -> Fighter:
+	var fighter := _add_fighter(world, CAT, Vector3(-2.0, 1.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.shield = f == shield_at
+		return input)
+	fighter.change_state(HitstunState.new(fighter, 60, true))
+	fighter.velocity_knockback = knockback
+	fighter.jumps_used = 2
+	fighter.air_dodge_used = true
+	for i in 60:
+		var falling := fighter.velocity_self.y
+		await physics_frame
+		# Landing (or bouncing) clears the falling speed.
+		if fighter.grounded or falling < 0.0 and fighter.velocity_self.y == 0.0:
+			break
+	return fighter
+
+
+## Only downward launch speed bounces, and a bounce restores nothing.
+func _test_tumble_landings() -> void:
+	var world := _world()
+	var fighter := await _tumble_contact(world, Vector2(2.6, -0.45))
+	_check(fighter.state is KnockdownState and fighter.grounded and fighter.velocity_knockback == Vector2.ZERO,
+			"a shallow tumble landing knocks down (%s, %s)" % [fighter.state.state_name(), fighter.velocity_knockback])
+	_check(fighter.jumps_used == 0 and not fighter.air_dodge_used, "a knockdown restores jumps and air dodge")
+	world.free()
+
+	world = _world()
+	fighter = await _tumble_contact(world, Vector2(2.6, -0.45), 1)
+	_check(fighter.state.state_name() == &"Tech", "a shallow tumble landing can be teched (%s)" % fighter.state.state_name())
+	world.free()
+
+	world = _world()
+	fighter = await _tumble_contact(world, Vector2(0.5, -3.0))
+	_check(fighter.state is HitstunState and not fighter.grounded and fighter.velocity_knockback.y > 1.0,
+			"a steep tumble landing bounces (%s, %s)" % [fighter.state.state_name(), fighter.velocity_knockback])
+	_check(fighter.jumps_used == 2 and fighter.air_dodge_used, "a bounce doesn't restore jumps or the air dodge (%d, %s)" % [fighter.jumps_used, fighter.air_dodge_used])
+	for i in 90:
+		await physics_frame
+		if fighter.grounded:
+			break
+	_check(fighter.state is KnockdownState and fighter.jumps_used == 0, "the landing after a bounce knocks down (%s)" % fighter.state.state_name())
+	world.free()
 
 
 func _test_shield() -> void:
@@ -871,6 +1047,46 @@ func _test_predict_trajectory() -> void:
 			break
 	_check(absi(frames - land) <= 1, "predicted landing frame matches (%d vs %d)" % [land, frames])
 	world.free()
+
+
+## Predict follows launches through ground contact: the traction slide and its
+## end, a non-tumble landing, a knockdown and a bounce.
+func _test_predict_ground_contact() -> void:
+	# Name, feet height (m), knockback, hitstun, tumble.
+	var cases: Array[Array] = [
+		["ground slide", 0.0, Vector2(1.5, 0.0), 30, false],
+		["slide cut short by the end of hitstun", 0.0, Vector2(2.0, 0.0), 5, false],
+		["landing in hitstun", 0.5, Vector2(1.5, -0.3), 40, false],
+		["shallow tumble landing", 1.0, Vector2(2.6, -0.45), 60, true],
+		["bounce", 1.0, Vector2(0.5, -3.0), 60, true],
+	]
+	for case in cases:
+		var world := _world()
+		var stage := world.ai_world.stage_model
+		var fighter := _add_fighter(world, HORSE, Vector3(-4.0, case[1], 0.0), func(_f: int) -> InputFrame: return _input())
+		await _frames(1)
+		fighter.change_state(HitstunState.new(fighter, case[3], case[4]))
+		fighter.velocity_self = Vector2.ZERO
+		fighter.velocity_knockback = case[2]
+		var snapshot := FighterSnapshot.new()
+		snapshot.capture(fighter, 0, 0, world.fighters)
+		var path := PackedVector2Array()
+		Predict.trajectory(snapshot, 40, stage, path)
+		var land := Predict.frames_to_land(Predict.body_from(snapshot), stage, 40, true)
+		var land_fast := Predict.frames_to_land_fast(snapshot, stage, 40, PackedVector2Array())
+		var worst := 0.0
+		var contact := -1
+		for i in range(1, 41):
+			var falling := fighter.velocity_self.y
+			await physics_frame
+			worst = maxf(worst, path[i].distance_to(Units.point_to_units(fighter.global_position)))
+			if contact < 0 and falling < 0.0 and fighter.velocity_self.y == 0.0:
+				contact = i
+		_check(worst <= 1.0, "predicted %s matches the game for 40 frames (off by %.2f)" % [case[0], worst])
+		if case[1] > 0.0:
+			_check(contact > 0 and absi(land - contact) <= 1 and absi(land_fast - contact) <= 1,
+					"predicted first contact of the %s (%d and %d vs %d)" % [case[0], land, land_fast, contact])
+		world.free()
 
 
 ## The hit query's "will hit" agrees with HitResolver in randomized
