@@ -104,10 +104,11 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	displacement.resize(total + 1)
 	var offset := Vector2.ZERO
 	var velocity := Vector2.ZERO
-	var airborne := move.motion_velocity.y > 0.0
+	var airborne := false
 	for f in range(2, total + 1):
 		if move.is_in_motion(f):
 			velocity = move.motion_velocity
+			airborne = velocity.y > 0.0
 		elif airborne:
 			velocity.x = move_toward(velocity.x, 0.0, defaults.air_friction)
 			velocity.y = maxf(velocity.y - defaults.gravity, -defaults.fall_speed)

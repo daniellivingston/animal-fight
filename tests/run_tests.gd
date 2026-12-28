@@ -49,6 +49,25 @@ class TestWorld extends Node3D:
 		ai_world.capture()
 
 
+## Every ordered pair of [member roster], all standing on the same spot. Pairs
+## tick together but hits resolve per pair, so they never touch each other.
+class ReachWorld extends Node3D:
+	var attackers: Array[Fighter] = []
+	var victims: Array[Fighter] = []
+	## Move frame on which each pair's attack connected (-1 = not yet).
+	var hit_frames: PackedInt32Array = []
+
+	func _physics_process(_delta: float) -> void:
+		for i in attackers.size():
+			attackers[i].tick()
+			victims[i].tick()
+			var attack := attackers[i].current_attack()
+			if attack and hit_frames[i] < 0:
+				HitResolver.resolve([attackers[i], victims[i]], SmashFormulas.ONE_ON_ONE_DAMAGE)
+				if victims[i].last_hit:
+					hit_frames[i] = attack.frame
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -62,6 +81,7 @@ func _run() -> void:
 	await _test_soft_platforms()
 	await _test_ledge_grab()
 	await _test_knockback_and_weight()
+	await _test_move_reach()
 	await _test_shield()
 	await _test_ko_and_respawn()
 	await _test_dummy()
@@ -143,6 +163,16 @@ func _input(stick := Vector2.ZERO) -> InputFrame:
 func _feet_units(fighter: Fighter) -> float:
 	return Units.to_units(fighter.global_position.y)
 
+
+## Every character in fighters/roster/ (<name>/<name>.tres).
+func _load_roster() -> Array[FighterData]:
+	var roster: Array[FighterData] = []
+	for dir in DirAccess.get_directories_at(ROSTER_DIR):
+		var path := ROSTER_DIR + "%s/%s.tres" % [dir, dir]
+		if ResourceLoader.exists(path):
+			roster.append(load(path) as FighterData)
+	return roster
+
 #endregion
 
 
@@ -213,12 +243,9 @@ func _test_input_tracker() -> void:
 ## the GameInput autoload, which --script runs don't load.)
 func _test_roster() -> void:
 	var match_text := FileAccess.get_file_as_string("res://match/match.tscn")
-	var roster: Array[FighterData] = []
-	for dir in DirAccess.get_directories_at(ROSTER_DIR):
-		var path := ROSTER_DIR + "%s/%s.tres" % [dir, dir]
-		if ResourceLoader.exists(path):
-			roster.append(load(path) as FighterData)
-			_check(match_text.contains('path="%s"' % path), "%s is selectable (listed in match.tscn)" % dir)
+	var roster := _load_roster()
+	for data in roster:
+		_check(match_text.contains('path="%s"' % data.resource_path), "%s is selectable (listed in match.tscn)" % data.display_name)
 	_check(roster.size() >= 2, "found %d roster characters" % roster.size())
 	for data in roster:
 		_test_model(data)
@@ -459,6 +486,79 @@ func _test_knockback_and_weight() -> void:
 	var bear_info: HitInfo = on_bear["info"]
 	_check(bear_info.knockback < info.knockback, "Bear (weight %.0f) takes less knockback than Cat (%.0f)" % [BEAR.stats.weight, CAT.stats.weight])
 	_check(on_bear["distance"] < on_cat["distance"], "Bear travels less far (%.2f m vs %.2f m)" % [on_bear["distance"], on_cat["distance"]])
+
+
+## Every grounded attack of every fighter hits every other fighter standing at
+## resting distance (hurtboxes touching, where Match._separate_fighters leaves
+## them), unless the move is flagged anti_air_only. Specials are exempt: the
+## only ones so far are recoveries. At that distance and a bit closer and
+## further, the CPU's reach data predicts the exact frame each move connects.
+func _test_move_reach() -> void:
+	var roster := _load_roster()
+	var world := ReachWorld.new()
+	var stage := STAGE.instantiate() as Stage
+	world.add_child(stage)
+	root.add_child(world)
+	for attacker_data in roster:
+		for victim_data in roster:
+			world.attackers.append(_add_reach_fighter(world, stage, attacker_data))
+			world.victims.append(_add_reach_fighter(world, stage, victim_data))
+	world.hit_frames.resize(world.attackers.size())
+
+	var slots := MoveBook.GROUND_SLOTS + ([Moveset.DASH_ATTACK] as Array[StringName])
+	for spacing: float in [1.0, 0.7, 1.3]:
+		for slot in slots:
+			var frames := 0
+			for i in world.attackers.size():
+				var attacker := world.attackers[i]
+				var victim := world.victims[i]
+				var gap := (attacker.stats.radius + victim.stats.radius) * spacing
+				attacker.spawn(Vector3.ZERO)
+				victim.spawn(Vector3(Units.to_meters(gap), 0.0, 0.0))
+				attacker.facing = 1
+				victim.facing = -1
+				victim.last_hit = null
+				world.hit_frames[i] = -1
+				var move := attacker.moveset.get_move(slot)
+				if move:
+					attacker.start_attack(slot, move)
+					frames = maxi(frames, MoveBook.of(attacker.moveset).get_profile(slot).active_end)
+			if frames == 0:
+				continue
+			await _frames(frames + 1)
+			for i in world.attackers.size():
+				var attacker := world.attackers[i]
+				var move := attacker.moveset.get_move(slot)
+				if move:
+					_check_reach(attacker, world.victims[i], slot, move, spacing, world.hit_frames[i])
+	world.free()
+
+
+func _check_reach(attacker: Fighter, victim: Fighter, slot: StringName, move: MoveData, spacing: float, hit_frame: int) -> void:
+	var label := "%s %s (%s) on standing %s at %.1f× resting distance" % [attacker.data.display_name, slot,
+			move.display_name, victim.data.display_name, spacing]
+	if spacing == 1.0 and not move.anti_air_only and not MoveProfile.SPECIAL_SLOTS.has(slot):
+		_check(hit_frame > 0, "%s connects" % label)
+	var gap := (attacker.stats.radius + victim.stats.radius) * spacing
+	var profile := MoveBook.of(attacker.moveset).get_profile(slot)
+	var target_path := PackedVector2Array()
+	target_path.resize(profile.active_end + 1)
+	target_path.fill(Vector2(gap, 0.0))
+	var predicted := profile.first_contact(Vector2.ZERO, PackedVector2Array(), 1, 0, target_path,
+			victim.stats.height, victim.stats.radius)
+	_check(predicted == hit_frame, "%s: CPU reach data predicts frame %d, HitResolver hit on %d" % [label, predicted, hit_frame])
+	_check(hit_frame < 0 or profile.max_extent >= gap - victim.stats.radius,
+			"%s: within the CPU's max_extent" % label)
+
+
+## A fighter without its model (hundreds of them stand in for the roster).
+func _add_reach_fighter(world: ReachWorld, stage: Stage, data: FighterData) -> Fighter:
+	var fighter := FIGHTER.instantiate() as Fighter
+	fighter.data = data.duplicate() as FighterData
+	fighter.data.model_scene = null
+	fighter.stage = stage
+	world.add_child(fighter)
+	return fighter
 
 
 func _test_shield() -> void:

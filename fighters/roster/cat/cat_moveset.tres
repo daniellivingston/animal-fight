@@ -270,11 +270,22 @@ angle = 89
 base_knockback = 32.0
 knockback_growth = 97.0
 
+[sub_resource type="Resource" id="Resource_usm1b"]
+script = ExtResource("1_qaduw")
+id = 1
+start_frame = 9
+end_frame = 12
+offset = Vector2(5, 8)
+damage = 14.0
+angle = 89
+base_knockback = 32.0
+knockback_growth = 97.0
+
 [sub_resource type="Resource" id="Resource_7bltr"]
 script = ExtResource("2_4piba")
 display_name = "Headbutt"
 total_frames = 44
-hitboxes = Array[ExtResource("1_qaduw")]([SubResource("Resource_c23ql")])
+hitboxes = Array[ExtResource("1_qaduw")]([SubResource("Resource_c23ql"), SubResource("Resource_usm1b")])
 charge_frame = 5
 
 [sub_resource type="Resource" id="Resource_m2vum"]
@@ -323,10 +334,21 @@ angle = 96
 base_knockback = 30.0
 knockback_growth = 120.0
 
+[sub_resource type="Resource" id="Resource_utl1b"]
+script = ExtResource("1_qaduw")
+id = 1
+start_frame = 5
+end_frame = 11
+offset = Vector2(5, 8)
+damage = 5.5
+angle = 96
+base_knockback = 30.0
+knockback_growth = 120.0
+
 [sub_resource type="Resource" id="Resource_df7bj"]
 script = ExtResource("2_4piba")
 display_name = "Ear Flick"
-hitboxes = Array[ExtResource("1_qaduw")]([SubResource("Resource_f54sf")])
+hitboxes = Array[ExtResource("1_qaduw")]([SubResource("Resource_f54sf"), SubResource("Resource_utl1b")])
 
 [resource]
 script = ExtResource("3_34fpd")
