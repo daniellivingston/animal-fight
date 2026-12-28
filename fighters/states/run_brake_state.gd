@@ -19,7 +19,7 @@ func state_name() -> StringName:
 
 func update() -> void:
 	var f := fighter
-	if f.try_jump() or f.try_special() or f.try_ground_attack() or f.try_shield():
+	if f.try_jump() or f.try_special() or f.try_grab() or f.try_ground_attack() or f.try_shield():
 		return
 	f.apply_traction()
 	var stick := f.input.current.stick

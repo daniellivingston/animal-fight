@@ -49,71 +49,77 @@ _data = [Vector2(0, 0), 0.0, 0.6666667, 1, 1, Vector2(0.15, 0.1), 0.6666667, 1.6
 point_count = 9
 
 [sub_resource type="Curve" id="Curve_3monh"]
+_limits = [0.0, 99.0, 0.0, 1.0]
+_data = [Vector2(0, 99), 0.0, 0.0, 1, 1, Vector2(0.15, 99), 0.0, -1433.3336, 1, 1, Vector2(0.21, 13), -1433.3336, -19.999998, 1, 1, Vector2(0.31, 11), -19.999998, -18.181822, 1, 1, Vector2(0.42, 9), -18.181822, -25.0, 1, 1, Vector2(0.48, 7.5), -25.0, -12.499996, 1, 1, Vector2(0.6, 6), -12.499996, -10.000002, 1, 1, Vector2(0.75, 4.5), -10.000002, -6.0, 1, 1, Vector2(1, 3), -6.0, 0.0, 1, 1]
+point_count = 9
+
+[sub_resource type="Curve" id="Curve_enawx"]
 _limits = [0.0, 8.0, 0.0, 1.0]
 _data = [Vector2(0, 0), 0.0, 6.666666, 1, 1, Vector2(0.15, 1), 6.666666, 16.66667, 1, 1, Vector2(0.21, 2), 16.66667, 9.999999, 1, 1, Vector2(0.31, 3), 9.999999, 9.090911, 1, 1, Vector2(0.42, 4), 9.090911, 16.666666, 1, 1, Vector2(0.48, 5), 16.666666, 8.33333, 1, 1, Vector2(0.6, 6), 8.33333, 6.6666675, 1, 1, Vector2(0.75, 7), 6.6666675, 4.0, 1, 1, Vector2(1, 8), 4.0, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_enawx"]
+[sub_resource type="Curve" id="Curve_xmvb7"]
 _data = [Vector2(0, 0.05), 0.0, 0.4666666, 1, 1, Vector2(0.15, 0.12), 0.4666666, 1.6666671, 1, 1, Vector2(0.21, 0.22), 1.6666671, 0.5999999, 1, 1, Vector2(0.31, 0.28), 0.5999999, 0.90909094, 1, 1, Vector2(0.42, 0.38), 0.90909094, 2.0, 1, 1, Vector2(0.48, 0.5), 2.0, 0.8333333, 1, 1, Vector2(0.6, 0.6), 0.8333333, 1.1999998, 1, 1, Vector2(0.75, 0.78), 1.1999998, 0.68000007, 1, 1, Vector2(1, 0.95), 0.68000007, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_xmvb7"]
+[sub_resource type="Curve" id="Curve_qymeq"]
 _limits = [0.0, 40.0, 0.0, 1.0]
 _data = [Vector2(0, 40), 0.0, -26.666664, 1, 1, Vector2(0.15, 36), -26.666664, -66.66668, 1, 1, Vector2(0.21, 32), -66.66668, -19.999998, 1, 1, Vector2(0.31, 30), -19.999998, -27.272732, 1, 1, Vector2(0.42, 27), -27.272732, -33.333332, 1, 1, Vector2(0.48, 25), -33.333332, -24.999992, 1, 1, Vector2(0.6, 22), -24.999992, -26.66667, 1, 1, Vector2(0.75, 18), -26.66667, -32.0, 1, 1, Vector2(1, 10), -32.0, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_qymeq"]
+[sub_resource type="Curve" id="Curve_xd7xe"]
 _limits = [0.0, 8.0, 0.0, 1.0]
 _data = [Vector2(0, 8), 0.0, -6.666666, 1, 1, Vector2(0.15, 7), -6.666666, 0.0, 1, 1, Vector2(0.21, 7), 0.0, -9.999999, 1, 1, Vector2(0.31, 6), -9.999999, -9.090911, 1, 1, Vector2(0.42, 5), -9.090911, 0.0, 1, 1, Vector2(0.48, 5), 0.0, -8.33333, 1, 1, Vector2(0.6, 4), -8.33333, -6.6666675, 1, 1, Vector2(0.75, 3), -6.6666675, -4.0, 1, 1, Vector2(1, 2), -4.0, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_xd7xe"]
+[sub_resource type="Curve" id="Curve_wf2uu"]
 _limits = [0.0, 8.0, 0.0, 1.0]
 _data = [Vector2(0, 0), 0.0, 6.666666, 1, 1, Vector2(0.15, 1), 6.666666, 16.66667, 1, 1, Vector2(0.21, 2), 16.66667, 9.999999, 1, 1, Vector2(0.31, 3), 9.999999, 9.090911, 1, 1, Vector2(0.42, 4), 9.090911, 16.666666, 1, 1, Vector2(0.48, 5), 16.666666, 8.33333, 1, 1, Vector2(0.6, 6), 8.33333, 6.6666675, 1, 1, Vector2(0.75, 7), 6.6666675, 4.0, 1, 1, Vector2(1, 8), 4.0, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_wf2uu"]
+[sub_resource type="Curve" id="Curve_stle6"]
 _data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(0.15, 0), 0.0, 0.0, 1, 1, Vector2(0.21, 0), 0.0, 0.0, 1, 1, Vector2(0.31, 0), 0.0, 4.545455, 1, 1, Vector2(0.42, 0.5), 4.545455, 1.6666671, 1, 1, Vector2(0.48, 0.6), 1.6666671, 1.2499994, 1, 1, Vector2(0.6, 0.75), 1.2499994, 1.0, 1, 1, Vector2(0.75, 0.9), 1.0, 0.4000001, 1, 1, Vector2(1, 1), 0.4000001, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_stle6"]
+[sub_resource type="Curve" id="Curve_5odxm"]
 _limits = [0.0, 8.0, 0.0, 1.0]
 _data = [Vector2(0, 8), 0.0, -6.666666, 1, 1, Vector2(0.15, 7), -6.666666, -16.66667, 1, 1, Vector2(0.21, 6), -16.66667, -9.999999, 1, 1, Vector2(0.31, 5), -9.999999, -9.090911, 1, 1, Vector2(0.42, 4), -9.090911, -8.333333, 1, 1, Vector2(0.48, 3.5), -8.333333, -8.33333, 1, 1, Vector2(0.6, 2.5), -8.33333, -6.6666675, 1, 1, Vector2(0.75, 1.5), -6.6666675, -4.0, 1, 1, Vector2(1, 0.5), -4.0, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_5odxm"]
+[sub_resource type="Curve" id="Curve_5mk7k"]
 _data = [Vector2(0, 0), 0.0, 0.3333333, 1, 1, Vector2(0.15, 0.05), 0.3333333, 0.83333355, 1, 1, Vector2(0.21, 0.1), 0.83333355, 0.99999994, 1, 1, Vector2(0.31, 0.2), 0.99999994, 1.3636364, 1, 1, Vector2(0.42, 0.35), 1.3636364, 1.6666664, 1, 1, Vector2(0.48, 0.45), 1.6666664, 1.25, 1, 1, Vector2(0.6, 0.6), 1.25, 1.0, 1, 1, Vector2(0.75, 0.75), 1.0, 0.5999999, 1, 1, Vector2(1, 0.9), 0.5999999, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_5mk7k"]
+[sub_resource type="Curve" id="Curve_3qk0w"]
 _data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(0.15, 0), 0.0, 1.6666671, 1, 1, Vector2(0.21, 0.1), 1.6666671, 0.99999994, 1, 1, Vector2(0.31, 0.2), 0.99999994, 1.3636364, 1, 1, Vector2(0.42, 0.35), 1.3636364, 2.5, 1, 1, Vector2(0.48, 0.5), 2.5, 1.666666, 1, 1, Vector2(0.6, 0.7), 1.666666, 1.0000005, 1, 1, Vector2(0.75, 0.85), 1.0000005, 0.5999999, 1, 1, Vector2(1, 1), 0.5999999, 0.0, 1, 1]
 point_count = 9
 
-[sub_resource type="Curve" id="Curve_3qk0w"]
+[sub_resource type="Curve" id="Curve_a2p8d"]
 _limits = [0.0, 6.0, 0.0, 1.0]
 _data = [Vector2(0, 6), 0.0, -6.666666, 1, 1, Vector2(0.15, 5), -6.666666, 0.0, 1, 1, Vector2(0.21, 5), 0.0, -9.999999, 1, 1, Vector2(0.31, 4), -9.999999, -9.090911, 1, 1, Vector2(0.42, 3), -9.090911, 0.0, 1, 1, Vector2(0.48, 3), 0.0, -8.33333, 1, 1, Vector2(0.6, 2), -8.33333, -6.6666675, 1, 1, Vector2(0.75, 1), -6.6666675, -2.0, 1, 1, Vector2(1, 0.5), -2.0, 0.0, 1, 1]
 point_count = 9
 
 [resource]
 script = ExtResource("1_wldln")
-reaction_frames = SubResource("Curve_xmvb7")
-reaction_jitter = SubResource("Curve_qymeq")
+reaction_frames = SubResource("Curve_qymeq")
+reaction_jitter = SubResource("Curve_xd7xe")
 extrapolation = SubResource("Curve_skx7g")
 decision_interval = SubResource("Curve_15scg")
 follow_through = SubResource("Curve_0pp83")
 defend_chance = SubResource("Curve_alhuo")
 defend_quality = SubResource("Curve_3qywd")
-punish_chance = SubResource("Curve_enawx")
+punish_chance = SubResource("Curve_xmvb7")
 combo_depth = SubResource("Curve_1jpm1")
-spacing_error = SubResource("Curve_stle6")
-timing_error = SubResource("Curve_3qk0w")
-move_pool = SubResource("Curve_3monh")
-smash_charge = SubResource("Curve_wf2uu")
-tech_chance = SubResource("Curve_5odxm")
-tech_mixup = SubResource("Curve_5mk7k")
+spacing_error = SubResource("Curve_5odxm")
+timing_error = SubResource("Curve_a2p8d")
+move_pool = SubResource("Curve_enawx")
+smash_charge = SubResource("Curve_stle6")
+tech_chance = SubResource("Curve_5mk7k")
+tech_mixup = SubResource("Curve_3qk0w")
 di_quality = SubResource("Curve_tckyw")
-recovery_options = SubResource("Curve_xd7xe")
+recovery_options = SubResource("Curve_wf2uu")
 edgeguard_appetite = SubResource("Curve_3nypj")
 ledge_mixup = SubResource("Curve_75fs2")
 anticipation = SubResource("Curve_8mh1h")
 adaptation = SubResource("Curve_kuc5l")
+mash_interval = SubResource("Curve_3monh")

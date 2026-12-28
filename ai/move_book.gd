@@ -2,11 +2,11 @@ class_name MoveBook
 extends RefCounted
 ## The [MoveProfile]s of one [Moveset], built on first use and cached per
 ## moveset resource. Answers "which of my moves reach there, and how fast".
-## Moves added to a moveset later (specials, grabs) are picked up automatically.
+## Moves added to a moveset later (specials) are picked up automatically.
 
 const GROUND_SLOTS: Array[StringName] = [Moveset.JAB, Moveset.FORWARD_TILT, Moveset.UP_TILT,
 		Moveset.DOWN_TILT, Moveset.FORWARD_SMASH, Moveset.UP_SMASH, Moveset.DOWN_SMASH,
-		Moveset.NEUTRAL_SPECIAL, Moveset.SIDE_SPECIAL, Moveset.UP_SPECIAL, Moveset.DOWN_SPECIAL]
+		Moveset.NEUTRAL_SPECIAL, Moveset.SIDE_SPECIAL, Moveset.UP_SPECIAL, Moveset.DOWN_SPECIAL, Moveset.GRAB]
 const AIR_SLOTS: Array[StringName] = [Moveset.NEUTRAL_AIR, Moveset.FORWARD_AIR, Moveset.BACK_AIR,
 		Moveset.UP_AIR, Moveset.DOWN_AIR, Moveset.NEUTRAL_SPECIAL, Moveset.SIDE_SPECIAL,
 		Moveset.UP_SPECIAL, Moveset.DOWN_SPECIAL]
@@ -41,13 +41,16 @@ static var _cache: Dictionary[Moveset, MoveBook] = {}
 
 var moveset: Moveset
 var profiles: Array[MoveProfile] = []
-## Moves that start from the ground (tilts, smashes, jab, specials). Dash attack is separate.
+## Moves that start from the ground (tilts, smashes, jab, specials, grab). Dash attack and dash grab are separate.
 var ground: Array[MoveProfile] = []
 ## Moves that start in the air (aerials, specials).
 var air: Array[MoveProfile] = []
 var dash_attack: MoveProfile
+var dash_grab: MoveProfile
+## The throws this moveset has. Not in [member profiles]: they need a grab first.
+var throws: Array[MoveProfile] = []
 var up_special: MoveProfile
-## Startup of the fastest grounded move with a hitbox.
+## Startup of the fastest grounded attack (grabs don't count).
 var fastest_startup := 99
 
 var _by_slot: Dictionary[StringName, MoveProfile] = {}
@@ -65,7 +68,7 @@ static func of(p_moveset: Moveset) -> MoveBook:
 
 func _init(p_moveset: Moveset) -> void:
 	moveset = p_moveset
-	for slot: StringName in GROUND_SLOTS + [Moveset.DASH_ATTACK] + AIR_SLOTS:
+	for slot: StringName in GROUND_SLOTS + [Moveset.DASH_ATTACK, Moveset.DASH_GRAB] + AIR_SLOTS:
 		if _by_slot.has(slot):
 			continue
 		var move := moveset.get_move(slot)
@@ -77,12 +80,23 @@ func _init(p_moveset: Moveset) -> void:
 	for slot in GROUND_SLOTS:
 		if _by_slot.has(slot):
 			ground.append(_by_slot[slot])
-			if _by_slot[slot].has_hitboxes():
+			if _by_slot[slot].has_hitboxes() and not _by_slot[slot].is_grab:
 				fastest_startup = mini(fastest_startup, _by_slot[slot].startup)
 	for slot in AIR_SLOTS:
 		if _by_slot.has(slot):
 			air.append(_by_slot[slot])
 	dash_attack = _by_slot.get(Moveset.DASH_ATTACK)
+	dash_grab = _by_slot.get(Moveset.DASH_GRAB)
+	var throw_damage := 0.0
+	for slot in MoveProfile.THROW_SLOTS:
+		if moveset.get_move(slot):
+			var throw_profile := MoveProfile.new(slot, moveset.get_move(slot))
+			_by_slot[slot] = throw_profile
+			throws.append(throw_profile)
+			throw_damage = maxf(throw_damage, throw_profile.damage)
+	for profile in profiles:
+		if profile.is_grab:
+			profile.damage = throw_damage
 	up_special = _by_slot.get(Moveset.UP_SPECIAL)
 	for profile in air:
 		_air_extent = maxf(_air_extent, profile.max_extent)
@@ -92,14 +106,14 @@ func get_profile(slot: StringName) -> MoveProfile:
 	return _by_slot.get(slot)
 
 
-## Forward reach (units past the feet) of the grounded moves that come out
+## Forward reach (units past the feet) of the grounded attacks that come out
 ## within [param max_startup] frames. How far this fighter threatens.
 func quick_reach(max_startup: int) -> float:
 	if _reach_by_startup.has(max_startup):
 		return _reach_by_startup[max_startup]
 	var best := 0.0
 	for profile in ground:
-		if profile.has_hitboxes() and profile.startup <= max_startup and not profile.ends_in_helpless:
+		if profile.has_hitboxes() and not profile.is_grab and profile.startup <= max_startup and not profile.ends_in_helpless:
 			best = maxf(best, profile.reach.end.x)
 	_reach_by_startup[max_startup] = best
 	return best
@@ -146,10 +160,10 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 			if profile.max_extent < min_gap or not allowed.call(profile):
 				continue
 			if shielding:
-				# Out of shield: up special straight away, jump-cancelled up smash
+				# Out of shield: up special or grab straight away, jump-cancelled up smash
 				# one frame later. Anything else needs the shield dropped first.
 				var delay := -1
-				if profile.slot == Moveset.UP_SPECIAL:
+				if profile.slot == Moveset.UP_SPECIAL or profile.is_grab:
 					delay = 0
 				elif profile.slot == Moveset.UP_SMASH:
 					delay = 1
@@ -168,14 +182,16 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 				if t >= 0 and t <= horizon:
 					result.append(Option.new(profile, Approach.TURN, toward, t, 1))
 
-	if approaches & (1 << Approach.DASH) and dash_attack and dash_attack.max_extent + stats.initial_dash_speed * 2.0 >= min_gap \
-			and allowed.call(dash_attack):
-		# A neutral frame, the dash frame, then the attack's first frame at dash speed.
-		var origin := me.position + Vector2(toward * stats.initial_dash_speed * 2.0, 0.0)
-		origin.x = clampf(origin.x, left, right)
-		var t := dash_attack.first_contact(origin, no_path, toward, 2, target_path, height, radius, left, right)
-		if t >= 0 and t <= horizon:
-			result.append(Option.new(dash_attack, Approach.DASH, toward, t, 2))
+	if approaches & (1 << Approach.DASH):
+		for profile: MoveProfile in [dash_attack, dash_grab]:
+			if not profile or profile.max_extent + stats.initial_dash_speed * 2.0 < min_gap or not allowed.call(profile):
+				continue
+			# A neutral frame, the dash frame, then the attack's first frame at dash speed.
+			var origin := me.position + Vector2(toward * stats.initial_dash_speed * 2.0, 0.0)
+			origin.x = clampf(origin.x, left, right)
+			var t := profile.first_contact(origin, no_path, toward, 2, target_path, height, radius, left, right)
+			if t >= 0 and t <= horizon:
+				result.append(Option.new(profile, Approach.DASH, toward, t, 2))
 
 	if approaches & (1 << Approach.SHORT_HOP | 1 << Approach.FULL_HOP | 1 << Approach.OUT_OF_SHIELD) \
 			and _air_extent + air_travel >= min_gap:

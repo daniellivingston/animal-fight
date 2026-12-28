@@ -6,7 +6,8 @@ extends CpuSituation
 ## per threat, then picks an answer that actually covers the threat's frames:
 ## shield, spot dodge, roll away, jump away, hitting first, or in the air an
 ## air dodge, drifting or jumping away. Shield HP and dodge frame data are
-## costs (rule R4); rolls never go off the stage.
+## costs (rule R4); rolls never go off the stage. Shields don't stop grabs, so
+## against one the choices are leaving (also out of shield) or hitting first.
 
 var _handled := -1
 var _hold_until := 0
@@ -73,14 +74,15 @@ func _react(cpu: CpuController) -> void:
 	var threat := cpu.target_book.get_profile(cpu.target.move_slot)
 	var away := -cpu.toward_target()
 
+	var grab := threat != null and threat.is_grab
 	if cpu.fighter.grounded:
 		var shield_cost := SmashFormulas.shield_damage(threat.damage, threat.strongest.shield_damage) if threat else 10.0
-		if cpu.fighter.shield_hp > shield_cost + 8.0:
+		if cpu.fighter.shield_hp > shield_cost + 8.0 and not grab:
 			var unsafe := threat != null and -threat.shield_advantage > cpu.book.fastest_startup
 			var hold := until + 4
 			tactics.append(Tactic.new(&"shield", 2.0 - style * 0.8 + (0.8 if unsafe else 0.0)
 					- shield_cost / cpu.fighter.shield_hp, func(p: InputPlan) -> void: p.shield(hold)))
-		if not cpu.is_shielding():
+		if grab or not cpu.is_shielding():
 			# Shield, then the dodge starts on the next frame.
 			var spot := stats.spot_dodge_intangible
 			if t >= spot.x + 1 and until <= spot.y + 1:
@@ -109,7 +111,7 @@ func _react(cpu: CpuController) -> void:
 				tactics.append(Tactic.new(&"beat it out", 2.3 + option.profile.damage * 0.1,
 						func(p: InputPlan) -> void: cpu.build_attack(p, option), false, option))
 	if tactics.is_empty():
-		if cpu.fighter.grounded and cpu.fighter.shield_hp > 10.0:
+		if cpu.fighter.grounded and cpu.fighter.shield_hp > 10.0 and not grab:
 			tactics.append(Tactic.new(&"shield", 1.0, func(p: InputPlan) -> void: p.shield(until + 4)))
 		else:
 			return

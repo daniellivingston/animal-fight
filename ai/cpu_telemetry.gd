@@ -12,6 +12,9 @@ var punish_attempts := 0
 var recoveries := 0
 var edgeguards := 0
 var techs := 0
+## Fighters caught, and grabs escaped from.
+var catches := 0
+var escapes := 0
 ## Uses per moveset slot.
 var moves: Dictionary[StringName, int] = {}
 
@@ -39,5 +42,7 @@ func merge(other: CpuTelemetry) -> void:
 	recoveries += other.recoveries
 	edgeguards += other.edgeguards
 	techs += other.techs
+	catches += other.catches
+	escapes += other.escapes
 	for slot in other.moves:
 		moves[slot] = moves.get(slot, 0) + other.moves[slot]

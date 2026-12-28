@@ -88,6 +88,11 @@ Each `MoveData` follows ultimateframedata conventions:
 - **Smash attacks**: `charge_frame`.
 - **Movement**: `motion_start`/`motion_end`, `motion_velocity`, `motion_steer` and `gravity_during_motion`.
 - **Recovery**: `ends_in_helpless`, `ledge_grab_frame` and `reverse_frame` (B-reverse).
+- **Grabs** (`grab`, `dash_grab`): hitboxes with `grab` on; only their timing and shape matter.
+- **Pummel and throws**: one hitbox each. `start_frame` is when it hits or releases, `reverse` makes a back throw, and the shape is unused.
+
+Cat's grabs, pummel and throws use Mario's frame data and knockback. Bear's use Bowser's, except up and down throw, which are Donkey Kong's because Bowser's are long multi-hits.
+Dash grab motion is our own (about 1.3 units/frame until the grab comes out).
 
 Grounded attacks have to work for every body that shares the moveset, against every body in the roster.
 The hurtboxes of the small dogs top out at 10–11 units, so an overhead hitbox alone passes over them.

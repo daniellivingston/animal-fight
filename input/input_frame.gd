@@ -12,6 +12,7 @@ var attack := false
 var special := false
 var jump := false
 var shield := false
+var grab := false
 ## Keyboard "smash" button: attack as a smash attack in the stick direction.
 var smash := false
 ## Whether flicking the stick up jumps. Usually off on keyboards.

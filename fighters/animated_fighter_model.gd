@@ -22,7 +22,7 @@ const LAND_SPEED := 2.5
 @export var run := &"Gallop"
 @export var jump := &"Gallop_Jump"
 @export var land := &"Jump_toIdle"
-## Crouch, shield, jumpsquat and ledge hang.
+## Crouch, shield, jumpsquat, ledge hang and holding a grabbed fighter.
 @export var crouch := &"Idle_Headlow"
 ## Hitstun picks the next one each time the fighter is hit.
 @export var hurt: Array[StringName] = [&"Idle_HitReact1", &"Idle_HitReact2"]
@@ -65,6 +65,13 @@ func _pose(fighter: Fighter) -> void:
 		speed = _length(anim) / (attack_state.move.total_frames * FRAME)
 		if attack_state.is_charging():
 			speed = 0.0
+	elif state is PummelState or state is ThrowState:
+		var holding_move: MoveData = (state as ThrowState).move if state is ThrowState else (state as PummelState).move
+		anim = attack
+		if holding_move == fighter.moveset.back_throw and not back_attack.is_empty():
+			anim = back_attack
+		once = true
+		speed = _length(anim) / (holding_move.total_frames * FRAME)
 	elif state is WalkState:
 		anim = walk
 		speed = clampf(absf(fighter.velocity_self.x) / fighter.stats.walk_speed, 0.4, 1.5)
@@ -73,13 +80,14 @@ func _pose(fighter: Fighter) -> void:
 	elif state is AirState or state is AirDodgeState:
 		anim = jump
 		once = true
-	elif state is LandingState or state is RunBrakeState:
+	elif state is LandingState or state is RunBrakeState or state is GrabReleaseState:
 		anim = land
 		once = true
 		speed = LAND_SPEED
-	elif state is CrouchState or state is ShieldState or state is JumpSquatState or state is LedgeHangState:
+	elif state is CrouchState or state is ShieldState or state is JumpSquatState or state is LedgeHangState \
+			or state is GrabHoldState:
 		anim = crouch
-	elif state is HitstunState or state is ShieldBreakState:
+	elif state is HitstunState or state is ShieldBreakState or state is GrabbedState:
 		if entered and not hurt.is_empty():
 			_hurt_index = (_hurt_index + 1) % hurt.size()
 		anim = hurt[_hurt_index] if not hurt.is_empty() else idle

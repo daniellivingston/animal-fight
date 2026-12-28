@@ -30,6 +30,11 @@ const REPEAT_DECAY := 0.993
 const PERSONALITY_VARIATION := 0.15
 ## Frames followed after an aerial starts, for the R3 check (longest aerial plus its delay).
 const AFTER_FRAMES := 80
+## Move pool tiers that unlock standing grabs and dash grabs (docs/ai.md "Move tiers").
+const GRAB_TIER := 2
+const DASH_GRAB_TIER := 4
+## Extra value of grabbing a target seen shielding, and of not shield-poking it.
+const GRAB_SHIELD_BONUS := 2.5
 ## Simulated frames the R3 checks may spend per poll (see [method recoverable_after]).
 const R3_BUDGET := 600
 
@@ -380,6 +385,14 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 			# Specials as attacks only out of shield (helpless risk), from tier 5.
 			if tier < 5 or not is_shielding():
 				return false
+		MoveProfile.Category.GRAB:
+			# Out of shield needs tier 5 like everything else (approaches_now).
+			if tier < (DASH_GRAB_TIER if move_profile.slot == Moveset.DASH_GRAB else GRAB_TIER):
+				return false
+			if target.grab_immune or not target.grounded:
+				return false
+		MoveProfile.Category.THROW:
+			return false
 	# A helpless move near the edge can carry the fighter off for good.
 	if move_profile.ends_in_helpless and stage and stage.edge_distance(me.position.x) < 45.0:
 		return false
@@ -524,12 +537,16 @@ func option_value(option: MoveBook.Option, kill_bonus: float = 6.0) -> float:
 	var value := move_profile.damage * 0.35 - option.frames * 0.04
 	var kill_key := Vector2i(move_profile.get_instance_id(), option.facing)
 	if not _kills.has(kill_key):
-		_kills[kill_key] = move_profile.kills(target, option.facing, stage)
+		_kills[kill_key] = throw_kills(option.facing) if move_profile.is_grab \
+				else move_profile.kills(target, option.facing, stage)
 	if _kills[kill_key]:
 		value += kill_bonus
 		if profile and profile.kill_moves.has(move_profile.slot):
 			value += 1.0
-	if target.is_shielding():
+	if move_profile.is_grab:
+		# The answer to a shield; otherwise a slower, riskier hit.
+		value += GRAB_SHIELD_BONUS if target.is_shielding() else -1.0 - maxf(move_profile.whiff_lag - 15, 0) * 0.03
+	elif target.is_shielding():
 		var deficit := -move_profile.shield_advantage - target_book.fastest_startup
 		value -= maxf(deficit, 0.0) * 0.15 + move_profile.damage * 0.25
 	else:
@@ -543,6 +560,14 @@ func option_value(option: MoveBook.Option, kill_bonus: float = 6.0) -> float:
 	if profile:
 		value += profile.move_bias(move_profile.slot)
 	return value
+
+
+## Whether any throw would KO the target from where it is.
+func throw_kills(facing: int) -> bool:
+	for throw_profile in book.throws:
+		if throw_profile.kills(target, facing, stage):
+			return true
+	return false
 
 
 ## Picks a tactic with a softmax over utility minus a penalty for recent use
@@ -632,6 +657,8 @@ func build_attack(target_plan: InputPlan, option: MoveBook.Option, charge: int =
 			if option.approach == MoveBook.Approach.TURN:
 				target_plan.turn(facing)
 			_build_ground_move(target_plan, move_profile, facing, charge)
+		MoveBook.Approach.DASH when move_profile.is_grab:
+			target_plan.dash_grab(facing)
 		MoveBook.Approach.DASH:
 			target_plan.hold(1)
 			target_plan.hold(1, Vector2(facing, 0.0))
@@ -648,7 +675,9 @@ func build_attack(target_plan: InputPlan, option: MoveBook.Option, charge: int =
 			target_plan.aerial(slot, me.facing, option.drift, option.frames)
 			target_plan.hold_until(InputPlan.Until.GROUNDED, move_profile.total)
 		MoveBook.Approach.OUT_OF_SHIELD:
-			if slot == Moveset.UP_SPECIAL:
+			if move_profile.is_grab:
+				target_plan.grab(true)
+			elif slot == Moveset.UP_SPECIAL:
 				target_plan.special(Vector2(0.0, 1.0), option.drift, move_profile.total)
 			elif slot == Moveset.UP_SMASH:
 				target_plan.hold(1, Vector2.ZERO, InputPlan.JUMP | InputPlan.SHIELD)
@@ -664,6 +693,8 @@ func _build_ground_move(target_plan: InputPlan, move_profile: MoveProfile, facin
 	var slot := move_profile.slot
 	if move_profile.is_smash:
 		target_plan.smash_attack(slot, facing, charge, move_profile.move.charge_frame)
+	elif move_profile.is_grab:
+		target_plan.grab()
 	elif move_profile.is_special:
 		target_plan.special(InputPlan.special_stick(slot, facing))
 	else:
@@ -698,7 +729,7 @@ func _pick_situation() -> CpuSituation:
 
 
 func _build_situations() -> void:
-	_situations = [HitReactionSituation.new(), RecoverSituation.new(), LedgeSituation.new(),
+	_situations = [GrabbedSituation.new(), HoldSituation.new(), HitReactionSituation.new(), RecoverSituation.new(), LedgeSituation.new(),
 			GroundedDownSituation.new(), RespawnSituation.new()]
 	if mode == Mode.FIGHT:
 		_situations.append_array([DefendSituation.new(), PunishSituation.new(), AdvantageSituation.new(),

@@ -27,6 +27,8 @@ CPU players in docs/ai.md.
   (never their live state, inputs or controllers). `RecoveryPlanner`/`Predict` mirror the fighter physics frame
   by frame: when movement, air dodge, up special or ledge-grab rules change, update them too (the recovery
   fidelity test catches drift). docs/ai.md has the rules (R0-R7) and the level table.
+- A grab is a pair of states (`HoldingState` on the holder, `GrabbedState` on the victim). Start and end it only through
+  `Fighter.catch_fighter()`, `hand_over()`, `release()` and `let_go()`, so both sides always agree.
 - y is up in all gameplay math. `Vector2.UP` is `(0, -1)` in Godot, so write `Vector2(0, 1)`.
 - New combat constants and formulas go in `SmashFormulas` with a source comment; record what's
   ported (or approximated) in docs/physics.md.

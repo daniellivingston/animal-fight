@@ -36,6 +36,7 @@ const STARTING_VALUES := {
 	"edgeguard_appetite": [0.0, 0.0, 0.0, 0.1, 0.25, 0.35, 0.5, 0.7, 0.9],
 	"ledge_mixup": [0.0, 0.1, 0.2, 0.3, 0.45, 0.55, 0.7, 0.85, 1.0],
 	"anticipation": [0.0, 0.0, 0.0, 0.0, 0.1, 0.2, 0.35, 0.5, 0.7],
+	"mash_interval": [99.0, 99.0, 13.0, 11.0, 9.0, 7.5, 6.0, 4.5, 3.0],
 	"adaptation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.5, 0.7, 1.0],
 }
 
@@ -82,6 +83,9 @@ const STARTING_VALUES := {
 @export var anticipation: Curve
 ## Strength (0-1) of the opponent habit model.
 @export var adaptation: Curve
+## Frames between mashed inputs while grabbed (Smash 4 and Ultimate: levels 1-2
+## don't mash, level 3 every 12-13 frames, level 9 every 2-3).
+@export var mash_interval: Curve
 
 
 ## Every parameter at one skill value, as plain numbers.
@@ -108,6 +112,7 @@ class Params:
 	var ledge_mixup := 0.0
 	var anticipation := 0.0
 	var adaptation := 0.0
+	var mash_interval := 99.0
 	## Softmax temperature for tactic choice: noisy at low skill, near-greedy at high.
 	var temperature := 2.0
 
@@ -170,6 +175,7 @@ func sample(skill: float) -> Params:
 	p.ledge_mixup = _at(ledge_mixup, p.skill, 0.0)
 	p.anticipation = _at(anticipation, p.skill, 0.0)
 	p.adaptation = _at(adaptation, p.skill, 0.0)
+	p.mash_interval = _at(mash_interval, p.skill, 99.0)
 	p.temperature = lerpf(3.0, 0.35, p.skill)
 	return p
 
@@ -192,6 +198,7 @@ func frame_perfect() -> Params:
 	p.tech_chance = 1.0
 	p.di_quality = 1.0
 	p.anticipation = 1.0
+	p.mash_interval = 2.0
 	p.temperature = 0.1
 	return p
 

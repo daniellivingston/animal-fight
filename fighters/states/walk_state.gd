@@ -9,7 +9,7 @@ func state_name() -> StringName:
 
 func update() -> void:
 	var f := fighter
-	if f.try_jump() or f.try_special() or f.try_ground_attack() or f.try_shield() or f.try_drop_through():
+	if f.try_jump() or f.try_special() or f.try_grab() or f.try_ground_attack() or f.try_shield() or f.try_drop_through():
 		return
 	var stick := f.input.current.stick
 	var flick := f.input.flicked_x()

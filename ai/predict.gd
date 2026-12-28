@@ -149,6 +149,7 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 	var activity := snapshot.activity
 	if activity == FighterSnapshot.Activity.LEDGE or activity == FighterSnapshot.Activity.RESPAWN \
 			or activity == FighterSnapshot.Activity.LEDGE_ACTION or activity == FighterSnapshot.Activity.KO \
+			or activity == FighterSnapshot.Activity.GRABBED \
 			or snapshot.grounded and body.velocity() == Vector2.ZERO:
 		for i in range(1, frames + 1):
 			out[i] = snapshot.position

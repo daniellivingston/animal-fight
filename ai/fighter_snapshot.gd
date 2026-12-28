@@ -11,7 +11,7 @@ extends RefCounted
 enum Activity {
 	IDLE, WALK, DASH, RUN, CROUCH, JUMPSQUAT, AIR, HELPLESS, TUMBLE, ATTACK,
 	SHIELD, DODGE, AIR_DODGE, LANDING, HITSTUN, KNOCKDOWN, LEDGE, LEDGE_ACTION,
-	SHIELD_BREAK, RESPAWN, KO,
+	SHIELD_BREAK, RESPAWN, KO, HOLDING, THROW, GRABBED, GRAB_RELEASE,
 }
 
 ## [member AiWorld.frame] this was captured on (-1 = never).
@@ -38,7 +38,9 @@ var percent := 0.0
 var shield_hp := SmashFormulas.SHIELD_MAX
 var jumps_left := 0
 var air_dodge_used := false
-## Current move, while attacking.
+## Can't be grabbed right now (just released, lying down, on a ledge, held).
+var grab_immune := false
+## Current move, while attacking or throwing.
 var move: MoveData
 var move_slot := &""
 var charging := false
@@ -74,6 +76,8 @@ func capture(fighter: Fighter, p_index: int, p_frame: int, fighters: Array[Fight
 	actionable_in = state.frames_until_actionable()
 	intangible_left = maxi(state.intangible_frames_left(), fighter.intangible_frames)
 	hitlag = fighter.hitlag_frames
+	grab_immune = fighter.grab_immune_frames > 0 or state is GrabbedState or state is KnockdownState \
+			or state is LedgeHangState or state is LedgeActionState
 	percent = fighter.percent
 	shield_hp = fighter.shield_hp
 	jumps_left = maxi(fighter.stats.jump_count - fighter.jumps_used, 0)
@@ -81,6 +85,10 @@ func capture(fighter: Fighter, p_index: int, p_frame: int, fighters: Array[Fight
 	var attack := fighter.current_attack()
 	move = attack.move if attack else null
 	move_slot = attack.slot if attack else &""
+	var throwing := state as ThrowState
+	if throwing:
+		move = throwing.move
+		move_slot = throwing.slot
 	charging = attack != null and attack.is_charging()
 	state_started = p_frame - state.frame + 1
 	ledge_side = fighter.ledge.side if fighter.ledge else 0
@@ -114,6 +122,7 @@ func copy_from(other: FighterSnapshot) -> void:
 	actionable_in = other.actionable_in
 	intangible_left = other.intangible_left
 	hitlag = other.hitlag
+	grab_immune = other.grab_immune
 	percent = other.percent
 	shield_hp = other.shield_hp
 	jumps_left = other.jumps_left
@@ -192,4 +201,12 @@ static func activity_of(fighter: Fighter) -> Activity:
 		return Activity.SHIELD_BREAK
 	if state is RespawnState:
 		return Activity.RESPAWN
+	if state is ThrowState:
+		return Activity.THROW
+	if state is HoldingState:
+		return Activity.HOLDING
+	if state is GrabbedState:
+		return Activity.GRABBED
+	if state is GrabReleaseState:
+		return Activity.GRAB_RELEASE
 	return Activity.KO

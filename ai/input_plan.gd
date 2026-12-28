@@ -17,6 +17,7 @@ const SPECIAL := 2
 const JUMP := 4
 const SHIELD := 8
 const SMASH := 16
+const GRAB := 32
 
 ## Stick tilt for walking and tilts: under [constant InputTracker.FLICK_TO].
 const WALK_TILT := 0.6
@@ -42,6 +43,7 @@ class Step:
 		frame.jump = buttons & JUMP != 0
 		frame.shield = buttons & SHIELD != 0
 		frame.smash = buttons & SMASH != 0
+		frame.grab = buttons & GRAB != 0
 		frame.tap_jump = false
 		return frame
 
@@ -101,7 +103,7 @@ func describe() -> String:
 	for i in mini(_steps.size(), 4):
 		var step := _steps[i]
 		var buttons := ""
-		for pair: Array in [[ATTACK, "A"], [SPECIAL, "B"], [JUMP, "J"], [SHIELD, "S"], [SMASH, "Z"]]:
+		for pair: Array in [[ATTACK, "A"], [SPECIAL, "B"], [JUMP, "J"], [SHIELD, "S"], [SMASH, "Z"], [GRAB, "G"]]:
 			if step.buttons & int(pair[0]):
 				buttons += pair[1]
 		var condition: String = "" if step.until == Until.FRAMES else "?" + String(Until.keys()[step.until]).to_lower()
@@ -251,6 +253,37 @@ func special(direction: Vector2, steer_x: float = 0.0, steer_frames: int = 0) ->
 	return hold(steer_frames, Vector2(steer_x, 0.0))
 
 
+## Standing grab, or a shield grab when [param out_of_shield].
+func grab(out_of_shield: bool = false) -> InputPlan:
+	hold(1, Vector2.ZERO, GRAB | (SHIELD if out_of_shield else 0))
+	return hold(1)
+
+
+## Dash, then grab on the next frame.
+func dash_grab(direction: int) -> InputPlan:
+	hold(1)
+	hold(1, Vector2(direction, 0.0))
+	hold(1, Vector2(direction * 0.5, 0.0), GRAB)
+	return hold(1)
+
+
+## Pummel the held fighter [param times] times, waiting out each one.
+func pummel(times: int) -> InputPlan:
+	for i in times:
+		wait_until(Until.ACTIONABLE, 40)
+		hold(1, Vector2.ZERO, ATTACK)
+		hold(1)
+	return self
+
+
+## Throw the held fighter: a direction only counts if it's pressed after the
+## grab connected, so let go of the stick first.
+func throw_held(slot: StringName, facing: int) -> InputPlan:
+	wait_until(Until.ACTIONABLE, 40)
+	hold(1)
+	return hold(2, throw_stick(slot, facing))
+
+
 func shield(frames: int) -> InputPlan:
 	return hold(frames, Vector2.ZERO, SHIELD)
 
@@ -342,6 +375,17 @@ static func smash_stick(slot: StringName, facing: int) -> Vector2:
 			return Vector2(0.0, 1.0)
 		Moveset.DOWN_SMASH:
 			return Vector2(0.0, -1.0)
+	return Vector2(facing, 0.0)
+
+
+static func throw_stick(slot: StringName, facing: int) -> Vector2:
+	match slot:
+		Moveset.UP_THROW:
+			return Vector2(0.0, 1.0)
+		Moveset.DOWN_THROW:
+			return Vector2(0.0, -1.0)
+		Moveset.BACK_THROW:
+			return Vector2(-facing, 0.0)
 	return Vector2(facing, 0.0)
 
 

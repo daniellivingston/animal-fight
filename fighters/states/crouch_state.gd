@@ -10,7 +10,7 @@ func state_name() -> StringName:
 
 func update() -> void:
 	var f := fighter
-	if f.try_jump() or f.try_special() or f.try_ground_attack() or f.try_shield() or f.try_drop_through():
+	if f.try_jump() or f.try_special() or f.try_grab() or f.try_ground_attack() or f.try_shield() or f.try_drop_through():
 		return
 	if f.input.current.stick.y > -InputTracker.PRESS_THRESHOLD * 0.8:
 		f.change_state(IdleState.new(f))

@@ -332,6 +332,128 @@ display_name = "Overhead Swat"
 total_frames = 38
 hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_bpn6l"), SubResource("Resource_utl1b")])
 
+[sub_resource type="Resource" id="Resource_grab_0"]
+script = ExtResource("1_8h0ka")
+start_frame = 8
+end_frame = 10
+offset = Vector2(14, 8)
+radius = 6.0
+grab = true
+
+[sub_resource type="Resource" id="Resource_grab_1"]
+script = ExtResource("1_8h0ka")
+id = 1
+start_frame = 8
+end_frame = 10
+offset = Vector2(5, 8)
+radius = 6.0
+grab = true
+
+[sub_resource type="Resource" id="Resource_grab"]
+script = ExtResource("2_iv0ed")
+display_name = "Bear Hug"
+total_frames = 40
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_grab_0"), SubResource("Resource_grab_1")])
+
+[sub_resource type="Resource" id="Resource_dash_grab_0"]
+script = ExtResource("1_8h0ka")
+start_frame = 11
+end_frame = 13
+offset = Vector2(15, 6)
+radius = 4.8
+grab = true
+
+[sub_resource type="Resource" id="Resource_dash_grab_1"]
+script = ExtResource("1_8h0ka")
+id = 1
+start_frame = 11
+end_frame = 13
+offset = Vector2(2, 6)
+radius = 4.8
+grab = true
+
+[sub_resource type="Resource" id="Resource_dash_grab"]
+script = ExtResource("2_iv0ed")
+display_name = "Dash Grab"
+total_frames = 48
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_dash_grab_0"), SubResource("Resource_dash_grab_1")])
+motion_start = 1
+motion_end = 10
+motion_velocity = Vector2(1.3, 0)
+
+[sub_resource type="Resource" id="Resource_pummel_0"]
+script = ExtResource("1_8h0ka")
+start_frame = 2
+end_frame = 2
+damage = 1.6
+hitlag_multiplier = 2.05
+
+[sub_resource type="Resource" id="Resource_pummel"]
+script = ExtResource("2_iv0ed")
+display_name = "Pummel"
+total_frames = 7
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_pummel_0")])
+
+[sub_resource type="Resource" id="Resource_forward_throw_0"]
+script = ExtResource("1_8h0ka")
+start_frame = 36
+end_frame = 36
+damage = 12.0
+angle = 45
+base_knockback = 60.0
+knockback_growth = 66.0
+
+[sub_resource type="Resource" id="Resource_forward_throw"]
+script = ExtResource("2_iv0ed")
+display_name = "Forward Throw"
+total_frames = 58
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_forward_throw_0")])
+
+[sub_resource type="Resource" id="Resource_back_throw_0"]
+script = ExtResource("1_8h0ka")
+start_frame = 19
+end_frame = 19
+damage = 12.0
+angle = 45
+base_knockback = 60.0
+knockback_growth = 66.0
+reverse = true
+
+[sub_resource type="Resource" id="Resource_back_throw"]
+script = ExtResource("2_iv0ed")
+display_name = "Back Throw"
+total_frames = 38
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_back_throw_0")])
+
+[sub_resource type="Resource" id="Resource_up_throw_0"]
+script = ExtResource("1_8h0ka")
+start_frame = 14
+end_frame = 14
+damage = 9.0
+angle = 90
+base_knockback = 70.0
+knockback_growth = 50.0
+
+[sub_resource type="Resource" id="Resource_up_throw"]
+script = ExtResource("2_iv0ed")
+display_name = "Up Throw"
+total_frames = 43
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_up_throw_0")])
+
+[sub_resource type="Resource" id="Resource_down_throw_0"]
+script = ExtResource("1_8h0ka")
+start_frame = 19
+end_frame = 19
+damage = 7.0
+base_knockback = 60.0
+knockback_growth = 50.0
+
+[sub_resource type="Resource" id="Resource_down_throw"]
+script = ExtResource("2_iv0ed")
+display_name = "Down Throw"
+total_frames = 54
+hitboxes = Array[ExtResource("1_8h0ka")]([SubResource("Resource_down_throw_0")])
+
 [resource]
 script = ExtResource("3_da0do")
 jab = SubResource("Resource_174tt")
@@ -348,3 +470,10 @@ back_air = SubResource("Resource_gg4fm")
 up_air = SubResource("Resource_t2mgh")
 down_air = SubResource("Resource_0gw2b")
 up_special = SubResource("Resource_nglqh")
+grab = SubResource("Resource_grab")
+dash_grab = SubResource("Resource_dash_grab")
+pummel = SubResource("Resource_pummel")
+forward_throw = SubResource("Resource_forward_throw")
+back_throw = SubResource("Resource_back_throw")
+up_throw = SubResource("Resource_up_throw")
+down_throw = SubResource("Resource_down_throw")

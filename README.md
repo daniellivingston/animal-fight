@@ -22,7 +22,8 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 | Attack  | J           | ,           | A (bottom)                       | Attack |
 | Special | K           | .           | B (right)                        | Special |
 | Jump    | Space       | Enter       | X / Y                            | Jump, or flick up |
-| Shield / dodge | L    | /           | LB / RB / triggers               | Shield |
+| Shield / dodge | L    | /           | LB / triggers                    | Shield |
+| Grab    | U           | '           | RB                               | Grab |
 | Smash attack | I (+ direction) | ; | Right stick (C-stick)            | Flick + Attack |
 | Walk / tilt | Left Shift | Right Shift | (analog)                      | (analog) |
 
@@ -32,11 +33,14 @@ Global keys: Esc / Start pauses, F1 toggles hitboxes, F2 toggles the training ov
 Tap down in the air to fast fall. Flick down on a platform to drop through. Shield and flick sideways to roll, or flick down to spot dodge. Shield in the air to air dodge, toward a direction for a directional air dodge.
 Press shield just before landing while tumbling to tech.
 
+**Grabs.** Grabs go through shields. Press grab, or attack while shielding; from a dash you get a longer dash grab. While holding someone, attack pummels and a direction throws (forward, back, up or down); let go of the stick first if you were still holding it.
+If you're grabbed, mash buttons and stick directions to escape sooner. You're held longer the more damage you have.
+
 **Keyboards.** Every key press goes straight to full tilt, so a direction plus attack would always be a flick. Hold **Shift** to walk and tilt, and use **I** for smash attacks.
 Tap jump (jumping by flicking up) is off on keyboards by default and on for gamepad and touch; the pause menu can change it.
 
 **Touch layout.** A floating analog stick on the left appears under your thumb and follows it, so a quick swipe is a flick (dash, smash attack, tap jump).
-Four buttons sit on the right: Attack, Special, Jump, Shield. Pause is top-right. Multi-touch works, so you can move and press buttons at the same time.
+Five buttons sit on the right: Attack, Special, Jump, Shield, Grab. Pause is top-right. Multi-touch works, so you can move and press buttons at the same time.
 Phones in portrait get a "turn your device" hint.
 
 ## Training tools
@@ -90,7 +94,7 @@ ui/              HUD (damage meters), training overlay, pause menu, theme, SafeA
 `Match._physics_process` runs once per Smash frame (physics is fixed at 60 Hz):
 
 1. `Fighter.tick()` for each fighter: poll the controller → `InputTracker` → hitlag or state update → move.
-2. `HitResolver.resolve()` detects every hit for the frame, then applies them all, so simultaneous hits trade.
+2. `HitResolver.resolve()` detects every hit for the frame, then applies them all, so simultaneous hits trade. Grabs come after hits (a hit beats a grab), then pummels, throws and escapes.
 3. Overlapping grounded fighters are pushed apart.
 4. Blast-zone check, then `AiWorld.capture()` (what CPUs will see) and `Fighter.sync_visuals()`.
 
@@ -145,7 +149,7 @@ Other presets (Windows, macOS, Linux, Android, iOS) are set up with bundle ids. 
 
 ## Likely next steps
 
-- Grabs and throws, plus neutral, side and down specials.
+- Neutral, side and down specials.
 - Ultimate's balloon knockback and parry (see [docs/physics.md](docs/physics.md#not-ported-yet)).
 - A character select screen and match rules (stocks, timer, results).
 - Per-animal movesets for the 12 animated animals, and hurtboxes that fit four-legged bodies (today's vertical capsule covers the torso; heads and tails stick out).

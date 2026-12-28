@@ -5,7 +5,7 @@ extends RefCounted
 ## reach, how the move carries the fighter, how safe it is and how hard it hits.
 ## Reach and offsets are relative to the feet with +x forward, in units.
 
-enum Category { JAB, TILT, DASH_ATTACK, SMASH, AERIAL, SPECIAL }
+enum Category { JAB, TILT, DASH_ATTACK, SMASH, AERIAL, SPECIAL, GRAB, THROW }
 
 const AERIAL_SLOTS: Array[StringName] = [Moveset.NEUTRAL_AIR, Moveset.FORWARD_AIR, Moveset.BACK_AIR,
 		Moveset.UP_AIR, Moveset.DOWN_AIR]
@@ -13,6 +13,8 @@ const SMASH_SLOTS: Array[StringName] = [Moveset.FORWARD_SMASH, Moveset.UP_SMASH,
 const TILT_SLOTS: Array[StringName] = [Moveset.FORWARD_TILT, Moveset.UP_TILT, Moveset.DOWN_TILT]
 const SPECIAL_SLOTS: Array[StringName] = [Moveset.NEUTRAL_SPECIAL, Moveset.SIDE_SPECIAL,
 		Moveset.UP_SPECIAL, Moveset.DOWN_SPECIAL]
+const THROW_SLOTS: Array[StringName] = [Moveset.FORWARD_THROW, Moveset.BACK_THROW,
+		Moveset.UP_THROW, Moveset.DOWN_THROW]
 
 var slot: StringName
 var move: MoveData
@@ -32,6 +34,8 @@ var displacement := PackedVector2Array()
 var is_aerial := false
 var is_smash := false
 var is_special := false
+## Catches instead of hitting, through shields. [MoveBook] sets its damage to the best throw's.
+var is_grab := false
 ## The stick sets facing when the move starts (forward tilt, forward smash, side special).
 var turns_to_stick := false
 var chargeable := false
@@ -56,6 +60,7 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	is_aerial = AERIAL_SLOTS.has(slot)
 	is_smash = SMASH_SLOTS.has(slot)
 	is_special = SPECIAL_SLOTS.has(slot)
+	is_grab = move.is_grab()
 	turns_to_stick = slot == Moveset.FORWARD_TILT or slot == Moveset.FORWARD_SMASH or slot == Moveset.SIDE_SPECIAL
 	if is_aerial:
 		category = Category.AERIAL
@@ -63,6 +68,10 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		category = Category.SMASH
 	elif is_special:
 		category = Category.SPECIAL
+	elif is_grab:
+		category = Category.GRAB
+	elif THROW_SLOTS.has(slot):
+		category = Category.THROW
 	elif TILT_SLOTS.has(slot):
 		category = Category.TILT
 	elif slot == Moveset.DASH_ATTACK:

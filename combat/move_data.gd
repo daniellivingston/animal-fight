@@ -1,7 +1,9 @@
 class_name MoveData
 extends Resource
 ## An attack: its duration, hitboxes, landing lag, charge window and any motion
-## it applies to the fighter. Frame numbers follow ultimateframedata.com
+## it applies to the fighter. Grabs use grab boxes ([member HitboxData.grab]);
+## pummels and throws use one hitbox, whose first active frame is when it hits
+## or releases. Frame numbers follow ultimateframedata.com
 ## conventions (frame 1 is the frame the move starts).
 
 @export var display_name := ""
@@ -52,6 +54,11 @@ func active_hitboxes(frame: int) -> Array[HitboxData]:
 			result.append(hitbox)
 	result.sort_custom(func(a: HitboxData, b: HitboxData) -> bool: return a.id < b.id)
 	return result
+
+
+## Whether the move catches fighters instead of hitting them.
+func is_grab() -> bool:
+	return not hitboxes.is_empty() and hitboxes[0].grab
 
 
 func has_motion() -> bool:

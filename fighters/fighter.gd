@@ -63,6 +63,8 @@ var shield_hp := SmashFormulas.SHIELD_MAX
 var hitlag_frames := 0
 ## Frames of intangibility from grabbing a ledge or respawning.
 var intangible_frames := 0
+## Frames left during which this fighter can't be grabbed again.
+var grab_immune_frames := 0
 var stale_queue := StaleMoveQueue.new()
 var last_hit: HitInfo
 var last_attacker: Fighter
@@ -129,7 +131,7 @@ func spawn(point: Vector3) -> void:
 	_reset_body()
 	global_position = point
 	reset_physics_interpolation()
-	grounded = test_move(global_transform, Vector3.DOWN * 0.05)
+	grounded = has_ground_below()
 	change_state(IdleState.new(self) if grounded else AirState.new(self))
 
 
@@ -151,6 +153,8 @@ func tick() -> void:
 		var attack := current_attack()
 		if attack:
 			attack.place_hitboxes()
+		elif state is HoldingState:
+			(state as HoldingState).place_victim()
 	velocity_push = Vector2.ZERO
 
 
@@ -192,6 +196,8 @@ func to_neutral() -> void:
 func _tick_timers() -> void:
 	if intangible_frames > 0:
 		intangible_frames -= 1
+	if grab_immune_frames > 0:
+		grab_immune_frames -= 1
 	if _ledge_cooldown > 0:
 		_ledge_cooldown -= 1
 	if not state is ShieldState and not state is ShieldBreakState:
@@ -357,6 +363,22 @@ func try_ground_attack(from_run: bool = false) -> bool:
 	var move := moveset.get_move(slot)
 	if not move:
 		return false
+	start_attack(slot, move)
+	return true
+
+
+## Grab: the grab button, or attack while shielding (also out of [ShieldState]).
+func try_grab(from_run: bool = false) -> bool:
+	var shield_grab := input.current.shield and input.buffered(InputTracker.Btn.ATTACK) and not input.attack_from_cstick
+	if not input.buffered(InputTracker.Btn.GRAB) and not shield_grab:
+		return false
+	var slot := Moveset.DASH_GRAB if from_run else Moveset.GRAB
+	var move := moveset.get_move(slot)
+	if not move:
+		return false
+	input.consume(InputTracker.Btn.GRAB)
+	if shield_grab:
+		input.consume(InputTracker.Btn.ATTACK)
 	start_attack(slot, move)
 	return true
 
@@ -613,6 +635,32 @@ func receive_shield_hit(info: HitInfo, hitbox: HitboxData, damage: float, attack
 	hit_taken.emit(info)
 
 
+## Called by [HitResolver] when this fighter's grab catches [param victim].
+func catch_fighter(victim: Fighter) -> void:
+	victim.last_attacker = self
+	victim.change_state(GrabbedState.new(victim, self))
+	change_state(GrabHoldState.new(self, victim, true))
+
+
+## Called by [HitResolver] when the holder's pummel lands: damage and hitlag, no launch.
+func receive_pummel(info: HitInfo, attacker: Fighter) -> void:
+	last_hit = info
+	last_attacker = attacker
+	percent = minf(percent + info.damage, 999.0)
+	enter_hitlag(info.hitlag)
+	if model:
+		model.flash()
+	hit_taken.emit(info)
+
+
+## Called by [HitResolver] when two fighters grab each other on the same frame:
+## both take a little damage and are pushed apart.
+func parry_grab(other: Fighter, damage: float) -> void:
+	percent = minf(percent + damage, 999.0)
+	last_attacker = other
+	change_state(GrabReleaseState.new(self, other))
+
+
 func _launch() -> void:
 	_has_pending_launch = false
 	var stick := input.current.stick
@@ -656,6 +704,18 @@ func get_active_hitboxes() -> Array[ActiveHitbox]:
 
 func can_be_hit() -> bool:
 	return not (state is KOState or state is RespawnState) and not is_intangible()
+
+
+## Whether a grab can catch this fighter. Shields don't help; lying on the
+## ground, holding a ledge or having just been held do.
+func can_be_grabbed() -> bool:
+	return can_be_hit() and grab_immune_frames == 0 and hitlag_frames == 0 \
+			and not (state is GrabbedState or state is KnockdownState or state is LedgeHangState or state is LedgeActionState)
+
+
+## Whether there's something to stand on right under the feet.
+func has_ground_below() -> bool:
+	return test_move(global_transform, Vector3.DOWN * 0.05)
 
 
 func is_intangible() -> bool:
@@ -819,6 +879,7 @@ func _reset_body() -> void:
 	velocity_knockback = Vector2.ZERO
 	hitlag_frames = 0
 	intangible_frames = 0
+	grab_immune_frames = 0
 	shield_hp = SmashFormulas.SHIELD_MAX
 	jumps_used = 0
 	air_dodge_used = false

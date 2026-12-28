@@ -19,6 +19,13 @@ const NEUTRAL_SPECIAL := &"neutral_special"
 const SIDE_SPECIAL := &"side_special"
 const UP_SPECIAL := &"up_special"
 const DOWN_SPECIAL := &"down_special"
+const GRAB := &"grab"
+const DASH_GRAB := &"dash_grab"
+const PUMMEL := &"pummel"
+const FORWARD_THROW := &"forward_throw"
+const BACK_THROW := &"back_throw"
+const UP_THROW := &"up_throw"
+const DOWN_THROW := &"down_throw"
 
 @export_group("Ground")
 @export var jab: MoveData
@@ -44,6 +51,15 @@ const DOWN_SPECIAL := &"down_special"
 @export var side_special: MoveData
 @export var up_special: MoveData
 @export var down_special: MoveData
+
+@export_group("Grab")
+@export var grab: MoveData
+@export var dash_grab: MoveData
+@export var pummel: MoveData
+@export var forward_throw: MoveData
+@export var back_throw: MoveData
+@export var up_throw: MoveData
+@export var down_throw: MoveData
 
 
 ## The move in [param slot] (one of the constants above), or null.

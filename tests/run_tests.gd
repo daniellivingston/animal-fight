@@ -66,7 +66,7 @@ class ReachWorld extends Node3D:
 			var attack := attackers[i].current_attack()
 			if attack and hit_frames[i] < 0:
 				HitResolver.resolve([attackers[i], victims[i]], SmashFormulas.ONE_ON_ONE_DAMAGE)
-				if victims[i].last_hit:
+				if victims[i].last_hit or victims[i].state is GrabbedState:
 					hit_frames[i] = attack.frame
 
 
@@ -89,6 +89,12 @@ func _run() -> void:
 	await _test_tumble_landings()
 	await _test_move_reach()
 	await _test_shield()
+	await _test_grab_beats_shield()
+	await _test_grab_inputs()
+	await _test_grab_priority()
+	await _test_throws()
+	await _test_mash_out()
+	await _test_grab_interrupted()
 	await _test_ko_and_respawn()
 	await _test_dummy()
 	await _test_random_inputs()
@@ -106,6 +112,9 @@ func _run() -> void:
 	await _test_cpu_recovery_grid()
 	await _test_recovery_fidelity()
 	await _test_cpu_di()
+	await _test_cpu_grabs_shields()
+	await _test_cpu_mash_out()
+	await _test_cpu_answers_grabs()
 
 	print("\n%d checks, %d failed" % [_checks, _failures.size()])
 	for failure in _failures:
@@ -312,6 +321,7 @@ func _test_roster() -> void:
 	var roster := _load_roster()
 	for data in roster:
 		_check(match_text.contains('path="%s"' % data.resource_path), "%s is selectable (listed in match.tscn)" % data.display_name)
+		_test_grab_data(data)
 	_check(roster.size() >= 2, "found %d roster characters" % roster.size())
 	for data in roster:
 		_test_model(data)
@@ -681,7 +691,7 @@ func _test_move_reach() -> void:
 			world.victims.append(_add_reach_fighter(world, stage, victim_data))
 	world.hit_frames.resize(world.attackers.size())
 
-	var slots := MoveBook.GROUND_SLOTS + ([Moveset.DASH_ATTACK] as Array[StringName])
+	var slots := MoveBook.GROUND_SLOTS + ([Moveset.DASH_ATTACK, Moveset.DASH_GRAB] as Array[StringName])
 	for spacing: float in [1.0, 0.7, 1.3]:
 		for slot in slots:
 			var frames := 0
@@ -791,6 +801,313 @@ func _test_dummy() -> void:
 	world.free()
 
 
+## Every character can grab, pummel and throw in four directions, with data
+## that holds together.
+func _test_grab_data(data: FighterData) -> void:
+	var moves := data.moveset
+	var name := data.display_name
+	for slot: StringName in [Moveset.GRAB, Moveset.DASH_GRAB]:
+		var move := moves.get_move(slot)
+		_check(move != null and move.is_grab(), "%s has a %s with a grab box" % [name, slot])
+	for slot: StringName in [Moveset.PUMMEL, Moveset.FORWARD_THROW, Moveset.BACK_THROW, Moveset.UP_THROW, Moveset.DOWN_THROW]:
+		var move := moves.get_move(slot)
+		_check(move != null and move.hitboxes.size() == 1 and move.hitboxes[0].damage > 0.0 \
+				and move.hitboxes[0].start_frame <= move.total_frames, "%s has a %s that hits before it ends" % [name, slot])
+
+
+## Two fighters facing each other in grab range, on neutral inputs unless given.
+func _grab_pair(world: TestWorld, grabber_fn: Callable, victim_fn: Callable = Callable(), grabber_data: FighterData = CAT,
+		victim_data: FighterData = CAT, gap: float = 1.0, victim_first: bool = false) -> Array[Fighter]:
+	var idle := func(_f: int) -> InputFrame: return _input()
+	var fighters: Array[Fighter] = [null, null]
+	for i: int in ([1, 0] if victim_first else [0, 1]):
+		if i == 0:
+			fighters[0] = _add_fighter(world, grabber_data, Vector3(-gap / 2.0, 0.0, 0.0), grabber_fn)
+		else:
+			fighters[1] = _add_fighter(world, victim_data, Vector3(gap / 2.0, 0.0, 0.0), victim_fn if victim_fn.is_valid() else idle)
+	fighters[0].facing = 1
+	fighters[1].facing = -1
+	return fighters
+
+
+## Input that presses grab on [param grab_at] and holds [param stick] from [param stick_at] on.
+func _grab_script(grab_at: int, stick_at: int = -1, stick := Vector2.ZERO) -> Callable:
+	return func(f: int) -> InputFrame:
+		var input := _input(stick if stick_at > 0 and f >= stick_at and f < stick_at + 3 else Vector2.ZERO)
+		input.grab = f == grab_at
+		return input
+
+
+## Runs until [param fighter] enters a state named [param state], up to
+## [param limit] frames. Returns the frames that took, or -1.
+func _frames_until(fighter: Fighter, state: StringName, limit: int) -> int:
+	for i in limit:
+		await physics_frame
+		if fighter.state.state_name() == state:
+			return i + 1
+	return -1
+
+
+func _test_grab_beats_shield() -> void:
+	# Every character grabs every kind of body through its shield, on the grab's first active frame.
+	for dir in DirAccess.get_directories_at(ROSTER_DIR):
+		var path := ROSTER_DIR + "%s/%s.tres" % [dir, dir]
+		if not ResourceLoader.exists(path):
+			continue
+		var data := load(path) as FighterData
+		for grabber_data: FighterData in [CAT, BEAR]:
+			var world := _world()
+			var holding_shield := func(_f: int) -> InputFrame:
+				var input := _input()
+				input.shield = true
+				return input
+			var gap := Units.to_meters(grabber_data.stats.radius + data.stats.radius) + 0.1
+			var pair := _grab_pair(world, _grab_script(10), holding_shield, grabber_data, data, gap)
+			await _frames(9)
+			_check(pair[1].is_shielding(), "%s is shielding" % data.display_name)
+			var startup := grabber_data.moveset.grab.hitboxes[0].start_frame
+			var caught := await _frames_until(pair[1], &"Grabbed", 20)
+			_check(caught == startup, "%s grabs a shielding %s on frame %d (%d)" % [grabber_data.display_name, data.display_name, startup, caught])
+			_check(pair[0].state is GrabHoldState and pair[1].percent == 0.0, "the grab holds %s and deals no damage" % data.display_name)
+			world.free()
+
+	# Out of reach, and out of reach only because the target is airborne (half-size grab boxes).
+	var world := _world()
+	var pair := _grab_pair(world, _grab_script(5), Callable(), CAT, CAT, 2.4)
+	_check(await _frames_until(pair[1], &"Grabbed", 40) == -1, "a grab out of range misses")
+	world.free()
+	for airborne: bool in [false, true]:
+		world = _world()
+		pair = _grab_pair(world, _grab_script(1), Callable(), CAT, CAT, 1.5)
+		if airborne:
+			pair[1].global_position.y = 0.35
+			pair[1].velocity_self.y = 0.3
+			pair[1].grounded = false
+			pair[1].change_state(AirState.new(pair[1]))
+		var caught := await _frames_until(pair[1], &"Grabbed", 12)
+		_check((caught > 0) != airborne, "grab boxes shrink against airborne targets (airborne %s: %d)" % [airborne, caught])
+		world.free()
+
+
+## The ways to grab: shield + attack, out of shield, and from a dash, where the
+## stick still held forward doesn't throw. Attack pummels, then a direction throws.
+func _test_grab_inputs() -> void:
+	var world := _world()
+	var pair := _grab_pair(world, func(f: int) -> InputFrame:
+		var input := _input()
+		input.shield = f >= 3
+		input.attack = f == 12
+		return input)
+	await _frames(12)
+	var attack := pair[0].current_attack()
+	_check(attack != null and attack.slot == Moveset.GRAB, "attack while shielding grabs (%s)" % pair[0].state.state_name())
+	world.free()
+
+	world = _world()
+	pair = _grab_pair(world, func(f: int) -> InputFrame:
+		var input := _input(Vector2(1.0 if f >= 3 and f < 70 else 0.0, 0.0))
+		input.grab = f == 5
+		input.attack = f == 40
+		if f >= 75 and f < 78:
+			input.stick = Vector2(0.0, 1.0)
+		return input, Callable(), CAT, CAT, 2.8)
+	pair[1].percent = 100.0
+	await _frames(5)
+	attack = pair[0].current_attack()
+	_check(attack != null and attack.slot == Moveset.DASH_GRAB, "grab in a dash is a dash grab (%s)" % pair[0].state.state_name())
+	_check(await _frames_until(pair[1], &"Grabbed", 20) > 0, "the dash grab reaches 2.8 m away")
+	await _frames(20)
+	_check(pair[0].state is GrabHoldState, "the stick held since the dash doesn't throw (%s)" % pair[0].state.state_name())
+	var before := pair[1].percent
+	_check(await _frames_until(pair[0], &"Pummel", 10) > 0, "attack pummels")
+	await _frames(3)
+	var pummel := CAT.moveset.pummel.hitboxes[0]
+	_near(pair[1].percent - before, pummel.damage * SmashFormulas.FRESHNESS_BONUS * SmashFormulas.ONE_ON_ONE_DAMAGE, 0.01, "pummel damage")
+	_check(pair[0].hitlag_frames > 0 and pair[0].hitlag_frames == pair[1].hitlag_frames, "pummels freeze both fighters")
+	_check(pair[1].state is GrabbedState, "a pummeled fighter stays held")
+	_check(await _frames_until(pair[0], &"Up Throw", 60) > 0, "a new direction throws (%s)" % pair[0].state.state_name())
+	world.free()
+
+
+## Hits beat grabs on the same frame, two grabs parry, and nobody is grabbed
+## while lying down, intangible or just released.
+func _test_grab_priority() -> void:
+	# Cat's jab is active on frame 2, its grab on frame 6: start the jab 4 frames later.
+	var world := _world()
+	var pair := _grab_pair(world, _grab_script(5), func(f: int) -> InputFrame:
+		var input := _input()
+		input.attack = f == 5 + CAT.moveset.grab.hitboxes[0].start_frame - CAT.moveset.jab.hitboxes[0].start_frame
+		return input)
+	await _frames(5 + CAT.moveset.grab.hitboxes[0].start_frame - 1)
+	_check(pair[0].percent > 0.0 and not pair[1].state is GrabbedState, "a hit beats a grab on the same frame (%s, %s)" % [
+			pair[0].state.state_name(), pair[1].state.state_name()])
+	world.free()
+
+	world = _world()
+	pair = _grab_pair(world, _grab_script(5), _grab_script(5))
+	await _frames(11)
+	_check(pair[0].state is GrabReleaseState and pair[1].state is GrabReleaseState, "two grabs on the same frame cancel out")
+	for fighter in pair:
+		_near(fighter.percent, SmashFormulas.GRAB_PARRY_DAMAGE * SmashFormulas.ONE_ON_ONE_DAMAGE, 0.001, "grab parry damage")
+	world.free()
+
+	world = _world()
+	pair = _grab_pair(world, _grab_script(30))
+	await _frames(2)
+	var victim := pair[1]
+	_check(victim.can_be_grabbed(), "a standing fighter can be grabbed")
+	victim.grab_immune_frames = 5
+	_check(not victim.can_be_grabbed(), "a fighter released a moment ago can't be grabbed")
+	await _frames(5)
+	_check(victim.can_be_grabbed(), "grab immunity runs out")
+	victim.intangible_frames = 5
+	_check(not victim.can_be_grabbed(), "an intangible fighter can't be grabbed")
+	victim.intangible_frames = 0
+	victim.change_state(KnockdownState.new(victim))
+	_check(not victim.can_be_grabbed(), "a fighter lying down can't be grabbed")
+	world.free()
+
+
+## Each throw releases on its frame with the damage, angle and launch speed its
+## data gives through the knockback formula.
+func _test_throws() -> void:
+	var sticks := {Moveset.FORWARD_THROW: Vector2(1, 0), Moveset.BACK_THROW: Vector2(-1, 0),
+			Moveset.UP_THROW: Vector2(0, 1), Moveset.DOWN_THROW: Vector2(0, -1)}
+	for data: FighterData in [CAT, BEAR]:
+		for slot: StringName in sticks:
+			var move := data.moveset.get_move(slot)
+			var hitbox := move.hitboxes[0]
+			var name := "%s %s" % [data.display_name, slot]
+			var world := _world()
+			var pair := _grab_pair(world, _grab_script(3, 30, sticks[slot]), Callable(), data, CAT)
+			var thrower := pair[0]
+			var victim := pair[1]
+			victim.percent = 60.0
+			await _frames(30)
+			var throwing := thrower.state as ThrowState
+			_check(throwing != null and throwing.slot == slot, "%s comes out (%s)" % [name, thrower.state.state_name()])
+			_check(thrower.is_intangible(), "%s: the thrower is invincible" % name)
+			var released := 1
+			while victim.state is GrabbedState and released < 100:
+				await physics_frame
+				released += 1
+			_check(released == hitbox.start_frame, "%s releases on frame %d (%d)" % [name, hitbox.start_frame, released])
+			_check(not thrower.is_intangible(), "%s: invincibility ends at the release" % name)
+			var fresh := SmashFormulas.FRESHNESS_BONUS
+			var damage := hitbox.damage * fresh * SmashFormulas.ONE_ON_ONE_DAMAGE
+			_near(victim.percent, 60.0 + damage, 0.01, "%s damage" % name)
+			var knockback := SmashFormulas.knockback(60.0 + damage,
+					hitbox.damage * (1.0 + (fresh - 1.0) * SmashFormulas.STALENESS_KNOCKBACK_SHARE),
+					CAT.stats.weight, hitbox.knockback_growth, hitbox.base_knockback)
+			var angle := float(hitbox.angle)
+			if hitbox.angle == SmashFormulas.SAKURAI_ANGLE:
+				angle = SmashFormulas.SAKURAI_AIR_ANGLE
+			if hitbox.reverse:
+				angle = 180.0 - angle
+			_near(victim.last_hit.knockback, knockback, 0.01, "%s knockback" % name)
+			var expected := SmashFormulas.launch_velocity(knockback, deg_to_rad(angle))
+			_check(victim.velocity_knockback.distance_to(expected) < 0.01, "%s launches at %s (%s)" % [name, expected, victim.velocity_knockback])
+			var side := victim.global_position.x - thrower.global_position.x
+			_check(side < 0.0 if hitbox.reverse else side > 0.0, "%s releases on the side it launches toward" % name)
+			_check(not victim.can_be_grabbed(), "%s: the victim can't be grabbed again right away" % name)
+			var left := thrower.state.frames_until_actionable()
+			_check(left == move.total_frames - hitbox.start_frame, "%s endlag (%d)" % [name, left])
+			await _frames(left + 1)
+			_check(thrower.state is IdleState, "%s ends in idle on frame %d (%s)" % [name, move.total_frames + 1, thrower.state.state_name()])
+			world.free()
+
+
+## Holds last 90 + 1.7 frames per percent without mashing; every button press
+## takes off 14.4 frames and every new stick direction 8, at a limited rate.
+## Both fighters are let go on the same frame and recover together.
+func _test_mash_out() -> void:
+	# Percent, frames between button presses (0: none), frames between stick
+	# directions (0: none), expected hold.
+	var cases: Array[Array] = [
+		[0.0, 0, 0, 90],
+		[50.0, 0, 0, 175],
+		[100.0, 6, 0, -1],
+		[100.0, 0, 6, -1],
+		[100.0, 3, 0, -1],
+		[0.0, 3, 0, SmashFormulas.GRAB_MIN_FRAMES],
+	]
+	var held: Array[int] = []
+	for c in cases:
+		for victim_first: bool in [false, true]:
+			var world := _world()
+			var button_every: int = c[1]
+			var stick_every: int = c[2]
+			var pair := _grab_pair(world, _grab_script(3), func(f: int) -> InputFrame:
+				var input := _input()
+				if button_every > 0 and f % button_every == 0:
+					input.attack = f / button_every % 2 == 0
+					input.special = not input.attack
+				if stick_every > 0:
+					input.stick = Vector2(1.0 if f / stick_every % 2 == 0 else -1.0, 0.0)
+				return input if f > 9 else _input(), CAT, CAT, 1.0, victim_first)
+			var victim := pair[1]
+			victim.percent = c[0]
+			_check(await _frames_until(victim, &"Grabbed", 20) > 0, "caught for the mash test")
+			var frames := 0
+			while victim.state is GrabbedState and frames < 400:
+				await physics_frame
+				frames += 1
+			var label := "hold at %.0f%% (button every %d, stick every %d)" % [c[0], button_every, stick_every]
+			# The frame the grab connects is the state's first.
+			held.append(frames)
+			if c[3] > 0:
+				_check(absi(frames - int(c[3])) <= 1, "%s lasts %d frames (%d)" % [label, c[3], frames])
+			else:
+				var per_input := SmashFormulas.MASH_BUTTON_FRAMES if button_every > 0 else SmashFormulas.MASH_STICK_FRAMES
+				var expected := SmashFormulas.grab_frames(c[0]) / (1.0 + per_input / (button_every + stick_every))
+				_check(absf(frames - expected) <= button_every + stick_every, "%s lasts about %.0f frames (%d)" % [label, expected, frames])
+			_check(pair[0].state is GrabReleaseState and victim.state is GrabReleaseState, "%s: both are let go together" % label)
+			_check(victim.grounded, "%s: the victim is back on its feet" % label)
+			var lag := pair[0].state.frames_until_actionable()
+			_check(lag == victim.state.frames_until_actionable() and lag == SmashFormulas.GRAB_RELEASE_FRAMES - 1,
+					"%s: neither recovers first (%d, %d)" % [label, lag, victim.state.frames_until_actionable()])
+			world.free()
+	for i in range(0, held.size(), 2):
+		_check(held[i] == held[i + 1], "a hold lasts the same whichever player is held (%d, %d)" % [held[i], held[i + 1]])
+
+
+## Ending a grab any other way leaves nobody stuck: a hit on either fighter
+## from a third one, a respawn, and a release past the edge.
+func _test_grab_interrupted() -> void:
+	for hit_victim: bool in [false, true]:
+		var world := _world()
+		var pair := _grab_pair(world, _grab_script(3))
+		await _frames_until(pair[1], &"Grabbed", 20)
+		await _frames(10)
+		var hit := pair[1] if hit_victim else pair[0]
+		var other := pair[0] if hit_victim else pair[1]
+		hit.receive_hit(HitInfo.new(), HitboxData.new(), other)
+		_check(hit.state is HitstunState and other.state is GrabReleaseState, "hitting the %s ends the grab (%s, %s)" % [
+				"victim" if hit_victim else "holder", hit.state.state_name(), other.state.state_name()])
+		world.free()
+
+	var world := _world()
+	var pair := _grab_pair(world, _grab_script(3))
+	await _frames_until(pair[1], &"Grabbed", 20)
+	pair[0].spawn(Vector3(-3.0, 0.0, 0.0))
+	pair[1].spawn(Vector3(3.0, 0.0, 0.0))
+	_check(pair[0].state is IdleState and pair[1].state is IdleState, "a reset ends the grab")
+	world.free()
+
+	# Held over the edge: the victim pops off into the air and can still come back.
+	world = _world()
+	pair = _grab_pair(world, _grab_script(3))
+	var edge := Units.to_meters(world.ai_world.stage_model.main_right)
+	pair[0].global_position.x = edge - 0.2
+	pair[1].global_position.x = edge - 0.1
+	await _frames_until(pair[1], &"Grabbed", 20)
+	await _frames_until(pair[1], &"GrabRelease", 100)
+	_check(not pair[1].grounded and pair[1].velocity_self.y > 0.0, "a victim released past the edge is airborne")
+	_check(pair[1].stats.jump_count - pair[1].jumps_used == 1 and not pair[1].air_dodge_used, "and has its jump and air dodge")
+	_check(pair[0].grounded, "the holder stays on the stage")
+	world.free()
+
+
 ## Mashes random inputs on both fighters for a long time: nothing may break,
 ## positions stay finite, and fighters keep coming back after KOs.
 func _test_random_inputs() -> void:
@@ -804,6 +1121,7 @@ func _test_random_inputs() -> void:
 		input.special = rng.randf() < 0.05
 		input.jump = rng.randf() < 0.1
 		input.shield = rng.randf() < 0.1
+		input.grab = rng.randf() < 0.05
 		input.smash = rng.randf() < 0.03
 		if rng.randf() < 0.03:
 			input.cstick = Vector2.from_angle(rng.randf() * TAU)
@@ -824,6 +1142,33 @@ func _test_random_inputs() -> void:
 	_check(a.percent > 0.0 or a.falls > 0, "random fight dealt damage")
 	_check(states.size() >= 15, "random fight visited many states (%d: %s)" % [states.size(), ", ".join(states.keys())])
 	print("random fight: %d states visited, falls %d/%d" % [states.size(), a.falls, b.falls])
+	world.free()
+
+	# The same up close with a lot of grabbing: every hold keeps its two sides in agreement.
+	var grabby := func(f: int) -> InputFrame:
+		var input: InputFrame = random_input.call(f)
+		input.jump = false
+		input.special = false
+		input.attack = input.attack and rng.randf() < 0.3
+		input.grab = rng.randf() < 0.2
+		return input
+	world = _world()
+	a = _add_fighter(world, CAT, Vector3(-0.5, 0.0, 0.0), grabby)
+	b = _add_fighter(world, BEAR, Vector3(0.5, 0.0, 0.0), grabby)
+	states.clear()
+	var mismatched := 0
+	for i in 4000:
+		await physics_frame
+		if i % 200 == 199 and a.grounded and b.grounded and not a.state is HoldingState and not b.state is HoldingState:
+			b.global_position = a.global_position + Vector3(1.0 if a.global_position.x < 0.0 else -1.0, 0.0, 0.0)
+		for pair: Array in [[a, b], [b, a]]:
+			var holding := (pair[0] as Fighter).state as HoldingState
+			var held := (pair[1] as Fighter).state as GrabbedState
+			states[(pair[0] as Fighter).state.state_name()] = true
+			if (holding != null and holding.victim == pair[1]) != (held != null and held.grabber == pair[0]):
+				mismatched += 1
+	_check(mismatched == 0, "holder and victim always agree (%d mismatches)" % mismatched)
+	_check(states.has(&"Grabbed") and states.has(&"Pummel") and states.has(&"GrabRelease"), "random grabbing holds, pummels and releases (%s)" % ", ".join(states.keys()))
 	world.free()
 
 
@@ -1195,8 +1540,8 @@ func _test_hit_query_agreement() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var slots: Array[StringName] = [Moveset.JAB, Moveset.FORWARD_TILT, Moveset.UP_TILT, Moveset.DOWN_TILT,
-			Moveset.FORWARD_SMASH, Moveset.UP_SMASH, Moveset.DOWN_SMASH, Moveset.DASH_ATTACK]
-	var trials := 64
+			Moveset.FORWARD_SMASH, Moveset.UP_SMASH, Moveset.DOWN_SMASH, Moveset.DASH_ATTACK, Moveset.GRAB, Moveset.DASH_GRAB]
+	var trials := 80
 	var agree := 0
 	var hits := 0
 	for trial in trials:
@@ -1216,18 +1561,19 @@ func _test_hit_query_agreement() -> void:
 		them.capture(target, 1, world.ai_world.frame, world.fighters)
 		var path := PackedVector2Array()
 		Predict.trajectory(them, CpuController.PATH_FRAMES, world.ai_world.stage_model, path)
-		var approach := 1 << MoveBook.Approach.DASH if slot == Moveset.DASH_ATTACK else 1 << MoveBook.Approach.STAND
+		var dashing := slot == Moveset.DASH_ATTACK or slot == Moveset.DASH_GRAB
+		var approach := 1 << MoveBook.Approach.DASH if dashing else 1 << MoveBook.Approach.STAND
 		var only := func(p: MoveProfile) -> bool: return p.slot == slot
 		var options := MoveBook.of(attacker_data.moveset).moves_hitting(me, them, path, 40,
 				world.ai_world.stage_model, approach, only)
 		var predicted := not options.is_empty()
 		var option: MoveBook.Option = options[0] if predicted else MoveBook.Option.new(
 				MoveBook.of(attacker_data.moveset).get_profile(slot),
-				MoveBook.Approach.DASH if slot == Moveset.DASH_ATTACK else MoveBook.Approach.STAND,
+				MoveBook.Approach.DASH if dashing else MoveBook.Approach.STAND,
 				attacker.facing if not MoveBook.of(attacker_data.moveset).get_profile(slot).turns_to_stick else (1 if gap > 0 else -1), 0, 0)
 		cpu.force_plan(func(p: InputPlan) -> void: cpu.build_attack(p, option))
 		await _frames(45)
-		var actual := target.last_hit != null
+		var actual := target.last_hit != null or target.last_attacker != null
 		if actual == predicted:
 			agree += 1
 		if actual:
@@ -1255,7 +1601,7 @@ class RecordingController extends FighterController:
 		if input.stick.length() > 1.0001 or input.cstick.length() > 1.0001:
 			too_long += 1
 		frames.append(PackedFloat32Array([input.stick.x, input.stick.y, input.cstick.x, input.cstick.y,
-				float(input.attack), float(input.special), float(input.jump), float(input.shield), float(input.smash)]))
+				float(input.attack), float(input.special), float(input.jump), float(input.shield), float(input.smash), float(input.grab)]))
 		return input
 
 	static func _fingerprint(f: Fighter) -> PackedFloat32Array:
@@ -1540,5 +1886,109 @@ func _test_cpu_di() -> void:
 	_check(kill_percent > 0.0, "a no-DI dummy dies to Bear's forward smash at %.0f%%" % kill_percent)
 	if kill_percent > 0.0:
 		_check(await _di_survives(kill_percent, 9), "a level 9 CPU's DI survives it at %.0f%%" % kill_percent)
+
+
+## Share of trials in which a CPU at [param level] grabs a dummy that never
+## stops shielding within [param frames] frames, and the grabs' slots.
+func _grab_rate(level: int, trials: int, frames: int) -> float:
+	var grabbed := 0
+	for trial in trials:
+		var world := _world()
+		_add_cpu(world, BEAR, Vector3(1.5, 0.0, 0.0), 3, CpuController.Mode.SHIELD, trial)
+		_add_cpu(world, CAT, Vector3(-1.5, 0.0, 0.0), level, CpuController.Mode.FIGHT, 400 + trial)
+		if await _frames_until(world.fighters[0], &"Grabbed", frames) > 0:
+			grabbed += 1
+		world.free()
+	return float(grabbed) / trials
+
+
+## CPUs learn to grab shields at level 3 and get better at it; levels 1-2 never do.
+func _test_cpu_grabs_shields() -> void:
+	var rates: Dictionary[int, float] = {}
+	for level: int in [1, 2, 3, 9]:
+		rates[level] = await _grab_rate(level, 10, 300)
+	print("grabs a shield dummy within 5 s: lv1 %.0f%%, lv2 %.0f%%, lv3 %.0f%%, lv9 %.0f%%" % [
+			rates[1] * 100.0, rates[2] * 100.0, rates[3] * 100.0, rates[9] * 100.0])
+	_check(rates[1] == 0.0 and rates[2] == 0.0, "levels 1-2 don't grab")
+	_check(rates[3] > 0.0, "level 3 grabs shields sometimes (%.0f%%)" % (rates[3] * 100.0))
+	_check(rates[9] >= 0.9, "level 9 grabs shields reliably (%.0f%%)" % (rates[9] * 100.0))
+
+	# Having grabbed, a level 9 throws rather than letting go.
+	var thrown := 0
+	for trial in 8:
+		var world := _world()
+		var dummy := _add_cpu(world, BEAR, Vector3(1.0, 0.0, 0.0), 3, CpuController.Mode.SHIELD, trial)
+		_add_cpu(world, CAT, Vector3(-1.0, 0.0, 0.0), 9, CpuController.Mode.FIGHT, 500 + trial)
+		assert(dummy)
+		if await _frames_until(world.fighters[0], &"Grabbed", 300) > 0 and await _frames_until(world.fighters[0], &"Hitstun", 120) > 0:
+			thrown += 1
+		world.free()
+	_check(thrown >= 7, "level 9 throws what it grabs (%d/8)" % thrown)
+
+
+## Average frames a CPU at [param level] stays grabbed at 60%.
+func _cpu_hold_time(level: int, trials: int) -> float:
+	var total := 0
+	for trial in trials:
+		var world := _world()
+		var grabber := _add_fighter(world, CAT, Vector3(-0.5, 0.0, 0.0), _grab_script(3))
+		grabber.facing = 1
+		var cpu := _add_cpu(world, CAT, Vector3(0.5, 0.0, 0.0), level, CpuController.Mode.FIGHT, 600 + trial)
+		cpu.force_plan(func(p: InputPlan) -> void: p.wait(9))
+		var victim := world.fighters[1]
+		victim.percent = 60.0
+		if await _frames_until(victim, &"Grabbed", 9) < 0:
+			_check(false, "the grab for the CPU mash test connects")
+		while victim.state is GrabbedState:
+			await physics_frame
+			total += 1
+		world.free()
+	return float(total) / trials
+
+
+## Higher levels mash out faster, never starting before their reaction time;
+## levels 1-2 wait out the whole hold, as in Smash.
+func _test_cpu_mash_out() -> void:
+	var full := SmashFormulas.grab_frames(60.0)
+	var times: Dictionary[int, float] = {}
+	for level: int in [1, 3, 6, 9]:
+		times[level] = await _cpu_hold_time(level, 4)
+	print("CPU hold time at 60%% (%.0f unmashed): lv1 %.0f, lv3 %.0f, lv6 %.0f, lv9 %.0f" % [full, times[1], times[3], times[6], times[9]])
+	_near(times[1], full, 1.0, "level 1 doesn't mash")
+	_check(times[3] < full * 0.75 and times[6] < times[3] and times[9] < times[6], "higher levels mash out faster")
+	var params := CpuDifficulty.load_default().sample(1.0)
+	var fastest := (full - params.reaction_frames) / (1.0 + SmashFormulas.MASH_BUTTON_FRAMES / 2.0) + params.reaction_frames
+	_check(times[9] >= fastest, "level 9 doesn't mash before it could react (%.0f, at least %.0f)" % [times[9], fastest])
+
+
+## A CPU that sees a grab coming doesn't answer with its shield.
+func _test_cpu_answers_grabs() -> void:
+	var shielded := 0
+	var defended := 0
+	for trial in 12:
+		var world := _world()
+		# A slowed-down grab, so there is time to see it.
+		var data := BEAR.duplicate() as FighterData
+		data.moveset = BEAR.moveset.duplicate() as Moveset
+		data.moveset.grab = BEAR.moveset.grab.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as MoveData
+		data.moveset.grab.total_frames = 70
+		for box in data.moveset.grab.hitboxes:
+			box.start_frame = 30
+			box.end_frame = 33
+		var grabber := _add_fighter(world, data, Vector3(-0.8, 0.0, 0.0), _grab_script(4))
+		grabber.facing = 1
+		var cpu := _add_cpu(world, CAT, Vector3(0.8, 0.0, 0.0), 9, CpuController.Mode.FIGHT, 800 + trial)
+		# Only defence is under test, against this grab only.
+		cpu.params.follow_through = 0.0
+		cpu.params.anticipation = 0.0
+		for i in 34:
+			await physics_frame
+			if cpu.telemetry.defends > 0 and cpu.tactic == &"shield":
+				shielded += 1
+				break
+		defended += 1 if cpu.telemetry.defends > 0 else 0
+		world.free()
+	_check(defended >= 7, "level 9 reacts to a slow grab most of the time (%d/12)" % defended)
+	_check(shielded == 0, "a CPU doesn't shield a grab it sees (%d/12)" % shielded)
 
 #endregion

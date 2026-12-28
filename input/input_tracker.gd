@@ -7,7 +7,7 @@ extends RefCounted
 ## Every stick threshold lives here and is a physical deflection (0 to 1):
 ## controllers pass on the raw stick, without a deadzone or rescaling of their own.
 
-enum Btn { ATTACK, SPECIAL, JUMP, SHIELD }
+enum Btn { ATTACK, SPECIAL, JUMP, SHIELD, GRAB }
 
 ## Frames a press stays buffered until a state can use it (Ultimate: 9).
 const BUFFER_FRAMES := 9
@@ -25,6 +25,10 @@ const SMASH_WINDOW := 4
 const PRESS_THRESHOLD := 0.65
 ## Ultimate registers a new SDI input at most every 4 frames.
 const SDI_INTERVAL := 4
+
+## Results of [method mash_action] other than a [enum Btn].
+const NO_MASH := -1
+const STICK_MASH := -2
 
 const _NEVER := 1 << 20
 
@@ -86,6 +90,8 @@ func feed(frame: InputFrame) -> void:
 		_press_age[Btn.JUMP] = 0
 	if frame.shield and not previous.shield:
 		_press_age[Btn.SHIELD] = 0
+	if frame.grab and not previous.grab:
+		_press_age[Btn.GRAB] = 0
 
 
 ## Whether [param button] was pressed within the buffer window and not consumed.
@@ -140,6 +146,17 @@ func take_sdi_pulse() -> Vector2:
 	_sdi_direction = direction
 	_sdi_age = 0
 	return Vector2(direction).normalized()
+
+
+## What was mashed on this frame, for escaping grabs: the [enum Btn] pressed,
+## [constant STICK_MASH] if the stick moved to a new direction, or [constant NO_MASH].
+## A button and the stick on the same frame count once, as the button.
+func mash_action() -> int:
+	var button := _press_age.find(0)
+	if button >= 0:
+		return button
+	var direction := _octant(current.stick)
+	return STICK_MASH if direction != Vector2i.ZERO and direction != _octant(previous.stick) else NO_MASH
 
 
 func _press_attack(stick: Vector2, is_smash: bool, from_cstick: bool) -> void:

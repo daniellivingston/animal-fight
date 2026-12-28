@@ -2,7 +2,8 @@ class_name SmashFormulas
 ## Combat constants and formulas ported from Super Smash Bros. Ultimate.
 ##
 ## Sources: ssbwiki.com (Knockback, Hitstun, Hitlag, Directional influence,
-## Smash DI, Shield, Stale-move negation, Sakurai angle, Tech, Buffer).
+## Smash DI, Shield, Stale-move negation, Sakurai angle, Tech, Buffer, Grab,
+## Button mashing, Pummel, Throw).
 ## docs/physics.md explains each formula, and lists what isn't ported yet.
 
 #region Knockback and launch
@@ -91,6 +92,39 @@ const SHIELD_PUSHBACK_MAX := 1.3
 const TECH_WINDOW := 11
 ## A tech press locks out teching for this many frames.
 const TECH_LOCKOUT := 40
+
+#endregion
+
+#region Grabs
+
+## Hold time in frames: 90 + 1.7 per percent of the victim's damage, never
+## under 19 (SmashWiki "Grab": the formula from Brawl on).
+const GRAB_BASE_FRAMES := 90.0
+const GRAB_FRAMES_PER_PERCENT := 1.7
+const GRAB_MIN_FRAMES := 19
+## Hold time each mashed input removes (SmashWiki "Grab", "Button mashing":
+## 8 for the stick, 14.4 for buttons in Smash 4 and Ultimate).
+const MASH_STICK_FRAMES := 8.0
+const MASH_BUTTON_FRAMES := 14.4
+## Mashing registers at most every 2 frames for the same action and every 3
+## when switching actions (SmashWiki "Button mashing", Ultimate).
+const MASH_INTERVAL_SAME := 2
+const MASH_INTERVAL_OTHER := 3
+## Frames both fighters are stuck after a release (SmashWiki "Grab release": 29
+## for air releases; used for ground releases too, where it lists no value).
+const GRAB_RELEASE_FRAMES := 29
+## Frames a fighter can't be grabbed again after a grab ends (SmashWiki "Grab", Ultimate).
+const GRAB_IMMUNITY_FRAMES := 60
+## Damage to both when two grabs connect with each other on the same frame
+## (SmashWiki "Grab": 1%, 1.2% in 1-on-1).
+const GRAB_PARRY_DAMAGE := 1.0
+## Grab boxes are half as big against airborne targets (SmashWiki "Grab", Ultimate).
+const GRAB_AIRBORNE_SCALE := 0.5
+## Approximations (no published values): frames before a new grab can throw or
+## pummel, and the push-off speed and hop of a release, in units/frame.
+const GRAB_PULL_FRAMES := 8
+const GRAB_RELEASE_SPEED := 1.2
+const GRAB_RELEASE_POP := 1.5
 
 #endregion
 
@@ -201,6 +235,11 @@ static func shield_scale(hp: float) -> float:
 ## Defender pushback speed (units/frame) after blocking a hit.
 static func shield_pushback(shieldstun: int) -> float:
 	return minf((shieldstun + 1) * 0.09, SHIELD_PUSHBACK_MAX)
+
+
+## How long a grab holds a victim at [param percent] that doesn't mash.
+static func grab_frames(percent: float) -> float:
+	return floorf(GRAB_BASE_FRAMES + GRAB_FRAMES_PER_PERCENT * percent)
 
 
 ## Initial upward speed that reaches [param height] units under [param gravity],

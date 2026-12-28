@@ -25,6 +25,7 @@ func poll(_fighter: Fighter) -> InputFrame:
 	frame.special = Input.is_action_pressed(a.special)
 	frame.jump = Input.is_action_pressed(a.jump)
 	frame.shield = Input.is_action_pressed(a.shield)
+	frame.grab = Input.is_action_pressed(a.grab)
 	frame.smash = Input.is_action_pressed(a.smash)
 	frame.tap_jump = GameInput.is_tap_jump_enabled()
 	return frame

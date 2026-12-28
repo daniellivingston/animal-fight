@@ -1,7 +1,7 @@
 class_name ShieldState
 extends FighterState
 ## Holding shield. The shield shrinks while held and regenerates otherwise;
-## hits push it back and stun it. Out of shield: jump, up special, roll
+## hits push it back and stun it. Out of shield: jump, up special, grab, roll
 ## (flick sideways) and spot dodge (flick down).
 
 var _stun := 0
@@ -35,6 +35,8 @@ func update() -> void:
 		return
 	if f.input.buffered(InputTracker.Btn.SPECIAL) and f.input.special_stick.y >= InputTracker.PRESS_THRESHOLD:
 		f.try_special()
+		return
+	if f.try_grab():
 		return
 	var flick := f.input.flicked_x()
 	if flick != 0:

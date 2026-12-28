@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## On-screen controls for touch devices: a floating stick on the left and the
-## four fighting buttons on the right, all feeding player 1's actions. Shown
+## five fighting buttons on the right, all feeding player 1's actions. Shown
 ## while touch is the active device and the game isn't paused. Also asks phone
 ## players to turn the screen sideways.
 

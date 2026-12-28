@@ -15,7 +15,7 @@ func enter() -> void:
 
 func update() -> void:
 	var f := fighter
-	if f.try_jump() or f.try_special() or f.try_ground_attack(true) or f.try_shield():
+	if f.try_jump() or f.try_special() or f.try_grab(true) or f.try_ground_attack(true) or f.try_shield():
 		return
 	var flick := f.input.flicked_x()
 	if flick == -f.facing:

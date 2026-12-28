@@ -62,6 +62,12 @@ func _pose(fighter: Fighter) -> void:
 		tilt = 0.25
 	elif state is KnockdownState:
 		tilt = -PI / 2.0
+	elif state is GrabHoldState or state is ThrowState:
+		tilt = 0.15
+	elif state is PummelState:
+		tilt = -0.25
+	elif state is GrabbedState:
+		tilt = 0.25 + sin(fighter.frame_count * 0.6) * 0.1
 	elif state is ShieldBreakState:
 		tilt = sin(fighter.frame_count * 0.2) * 0.3
 

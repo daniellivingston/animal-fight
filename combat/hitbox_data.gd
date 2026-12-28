@@ -18,6 +18,9 @@ extends Resource
 ## Center relative to the fighter's feet, in units. +x is the facing direction.
 @export var offset := Vector2(6.0, 8.0)
 @export var radius := 4.0
+## A grab box: it catches fighters instead of hitting them, and goes through
+## shields. The values under Hit and Shield are unused.
+@export var grab := false
 
 @export_group("Hit")
 @export var damage := 5.0

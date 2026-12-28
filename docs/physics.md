@@ -100,11 +100,32 @@ When several of its hitboxes touch the same target on one frame, the lowest `id`
 | Shieldstun | `floor(d × 0.8 × shieldstun_multiplier + 2)`. |
 | Pushback | `min((stun + 1) × 0.09, 1.3)` units/frame, then traction. |
 | Shield drop | Held at least 3 frames; dropping takes 11 frames. |
-| Out of shield | Jump, up special, jump-cancelled up smash, roll (flick sideways), spot dodge (flick down). |
+| Out of shield | Jump, up special, grab (grab, or attack while shielding), jump-cancelled up smash, roll (flick sideways), spot dodge (flick down). |
 | Shield break | Pops the fighter up, then dizzy (placeholder: `max(120, 400 − 2×percent)` frames); shield resets to 37.5. |
 | Spot dodge / rolls | Per-character frame data in the stats (values from ultimateframedata). |
 | Air dodge | One per airtime, restored on landing, ledge grab or getting hit. Neutral: keeps falling. Directional: a burst at `air_dodge_speed` that ignores gravity, then slows. Landing lag 11 / 19. |
 | Tech | Press shield within 11 frames before landing while tumbling; the press locks teching out for 40 frames. Tech in place, or tech roll with the stick. Missing the tech knocks the fighter down; getup / getup roll from there. |
+
+## Grabs and throws
+
+Constants are in `SmashFormulas` ("Grabs"); sources are SmashWiki's [Grab](https://www.ssbwiki.com/Grab), [Button mashing](https://www.ssbwiki.com/Button_mashing), [Grab release](https://www.ssbwiki.com/Grab_release), [Pummel](https://www.ssbwiki.com/Pummel) and [Throw](https://www.ssbwiki.com/Throw) pages.
+
+| Mechanic | Values |
+|---|---|
+| Grab | A `MoveData` whose hitboxes have `grab` set. It ignores shields and tests the hurtbox only. Standing and dash grab. |
+| Who can't be grabbed | Intangible, lying down, on a ledge, in hitlag, already held, or held within the last 60 frames. |
+| Airborne targets | Grab boxes are half as big. |
+| Priority | A hit beats a grab on the same frame. Two fighters grabbing each other cancel out: 1% each (1.2% in 1v1) and a release. |
+| Hold time | `floor(90 + 1.7 × percent)` frames, never under 19. The percent is the victim's when the grab connects. |
+| Mashing | A button press takes off 14.4 frames, a new stick direction 8. One input per frame, at most every 2 frames for the same action or 3 when switching. |
+| Release | Both fighters are stuck for 29 frames, so neither has the advantage. Past an edge, the victim pops off into the air with its double jump and air dodge. |
+| Pummel | Damage and hitlag, no knockback. 5-7 frames plus 14 of hitlag (`hitlag_multiplier` about 2). Stales. |
+| Throws | Forward, back, up, down. The hitbox's `start_frame` is the release; its damage, angle and knockback go through the normal formula with staleness and rage, and no hitlag. DI is read on the release frame. |
+| Thrower | Invincible until the release. The victim can't escape once a throw starts. Throw speed doesn't depend on weight (Ultimate dropped that). |
+| Throw input | A stick or C-stick direction pressed after the grab connects. One held from before (a dash grab) doesn't count. |
+
+`HoldingState` (hold, pummel, throw) owns the pair and carries the victim; `GrabbedState` counts the hold down. Either side leaving any other way (hit by a third fighter, KO, reset) releases the other.
+Catches, pummels, throws and escapes are all applied in `HitResolver`, after both fighters have ticked, so player order doesn't matter.
 
 ## Stale moves
 
@@ -123,7 +144,7 @@ A move not in the queue gets a 1.05× freshness bonus. Shield hits count 0.85×.
 
 Listed so nobody assumes they exist:
 
-- Grabs, throws and pummels.
+- Pivot grabs, tether and command grabs, air releases by jumping, throws that hit bystanders, and the 3% a held fighter takes when its holder is hit.
 - Neutral/side/down specials (the slots exist; the data is empty), jab combos and rapid jabs.
 - Perfect shield (parry), shield tilting and shield poking accuracy.
 - Ultimate's "balloon knockback" (launch speed-up when hitstun > 32 frames). Strong hits currently fly at Smash 4 speed.
@@ -133,6 +154,9 @@ Listed so nobody assumes they exist:
 - Hitbox types (projectiles, windboxes, electric/flame effects), armor and per-move intangibility.
 
 ## Known differences from Ultimate
+
+- **Grabs**: the 8 frames before a new grab can throw or pummel, and the push-off speeds of a release, are guesses. Ground releases use the 29 frames SmashWiki gives for air releases.
+  Hold time and mashing stop during pummel hitlag.
 
 - **Full-hop airtime**: jump heights match the stats exactly (tests measure them) and short-hop airtime matches ultimateframedata (Mario 40 frames).
   But constant gravity gives longer full hops than Ultimate lists, 61 vs 56 frames for Mario's stats (the test suite prints it).

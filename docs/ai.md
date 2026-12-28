@@ -39,7 +39,7 @@ The hidden **level 10** ("frame-perfect", debug builds only) is the Smash-faithf
 
 1. **Perceives**: its own state now, the target's delayed view extrapolated to now, and whether a perceived opponent hitbox will reach it (`threat_in`). The target's predicted path is computed on first use each frame.
 2. **Picks a situation**, the first whose `applies()` holds, in priority order:
-   HitReaction > Recover > Ledge > GroundedDown > Respawn > Defend > Punish > Advantage > Edgeguard > Neutral (FIGHT mode). The training modes end with TrainingMode instead of the fighting situations.
+   Grabbed > Hold > HitReaction > Recover > Ledge > GroundedDown > Respawn > Defend > Punish > Advantage > Edgeguard > Neutral (FIGHT mode). The training modes end with TrainingMode instead of the fighting situations.
 3. **Updates the situation**, which scores tactics and fills the `InputPlan`.
 4. **Plays the plan**: one `InputFrame` per frame.
 
@@ -65,16 +65,18 @@ Gameplay additions for the AI: `FighterState.frames_until_actionable()` and `int
 
 ## Situations
 
+- **Grabbed.** Mashes a different button every `mash_interval` frames (±15%), starting one reaction time after the grab. Levels 1-2 don't mash. The rates follow SmashWiki: every 12-13 frames at level 3, 2-3 at level 9. When it sees the throw start (delayed, R1), it holds DI by `di_quality`; a fast throw can be over first. Training modes don't mash and use the dummy's DI.
+- **Hold.** After a grab: hesitates (less at high levels), pummels 0-3 times by percent (tier 3 up), then throws. Throws are scored by damage, KOs, sending the opponent toward the nearer edge, and low pop-ups that leave a combo.
 - **HitReaction.** In hitlag: DI on the last hitlag frame, and SDI pulses every 4 frames from `di_quality` 0.85. DI by quality: none → random → survival DI some of the time → situational (combo DI away from the attacker at low percent, survival when the launch threatens a KO) → simulated best DI (`AiDi.best`). In hitstun: drift home when offstage, tech (one press about 5 frames before the predicted landing ± timing error, in place / toward / away by `tech_mixup`, never rolling off), air dodge cancel only under a perceived threat.
 - **Recover.** An anytime search (160 simulated frames on the first poll, 120 per poll after) over plans: when to double jump, when to up special (steering to the ledge, or high over the stage), whether to air dodge, and an optional delayed drift. Low tiers take the first success of a fixed pattern; high tiers keep a few, score them (sooner, height preference, keep the air dodge, avoid repeats, stay away from the edgeguarder) and pick with randomness. Plans are re-checked every 10 frames while free; mid up special or helpless the plan's own steering is followed. If nothing works, it jumps and up specials straight away. Level 9 fights back with an aerial near ledge height when R3 allows.
 - **Ledge.** Waits (low levels a long predictable time, high levels inside the 40-frame intangibility, sometimes late), then climbs, rolls, jumps, or (high levels) drops and jumps back with an aerial, by where the opponent is. With high edgeguard appetite it holds the ledge while an opponent needs it.
 - **GroundedDown.** Get up in place or roll toward or away (never off the stage), mixed by level.
 - **Respawn.** Waits 20-240 frames (shorter at high levels), drops away from the opponent; high levels wait while the opponent attacks below.
-- **Defend.** Rolls `defend_chance` once per perceived threat, then picks among options that actually cover the threat's frames: shield (cost: shield HP), spot dodge, roll away (room permitting), jump away, beating it out with a faster move; in the air, air dodge, drift away, double jump, aerial. `defend_quality` decides between the best-scored and a random option. Anticipation: pre-emptive shield when an opponent runs in inside its reach.
+- **Defend.** Rolls `defend_chance` once per perceived threat, then picks among options that actually cover the threat's frames: shield (cost: shield HP), spot dodge, roll away (room permitting), jump away, beating it out with a faster move; against a grab (which shields don't stop), the same without the shield, also from inside a shield; in the air, air dodge, drift away, double jump, aerial. `defend_quality` decides between the best-scored and a random option. Anticipation: pre-emptive shield when an opponent runs in inside its reach.
 - **Punish.** Rolls `punish_chance` once per window. Any option that lands after the target's intangibility and before it can act, KO moves and charged smashes (by `smash_charge`) preferred; dashes in for long windows.
 - **Advantage.** After its own hit, true-combo follow-ups up to `combo_depth`; otherwise waits under the landing spot.
 - **Edgeguard.** Hits returning opponents from the stage, times smashes for the end of ledge getup intangibility, waits at the spot the opponent's likely getup ends (habit model), steals the ledge from a standstill (appetite ≥ 0.7), and dives with an aerial (appetite ≥ 0.35) only when R3 passes and no other CPU is diving.
-- **Neutral.** Every `decision_interval` frames: attacks the hit query finds (low levels favour dash attacks, like Melee CPUs), otherwise works toward a preferred range (outside the opponent's quick reach, inside its own, with spacing error), with walk/run/back off/shield bait/dash dance/wait and platform jumps and drops. Runs and walks are limited by the room to the edge.
+- **Neutral.** Every `decision_interval` frames: attacks the hit query finds (low levels favour dash attacks, like Melee CPUs), otherwise works toward a preferred range (outside the opponent's quick reach, inside its own, with spacing error; grab range if the opponent is seen shielding and the level can grab), with walk/run/back off/shield bait/dash dance/wait and platform jumps and drops. Runs and walks are limited by the room to the edge.
 
 ## Levels
 
@@ -93,9 +95,9 @@ Changed from the plan's starting table: level 3 (reaction 34→32, follow-throug
 | 8 | 75  | 18 (+3) | 7  | 0.87 | 0.70 | 0.78 | 0.75 | 0.90 | 7 | 7 | 0.70 |
 | 9 | 100 | 10 (+2) | 4  | 0.98 | 0.85 | 0.95 | 0.90 | 1.00 | 8 | 8 | 0.90 |
 
-Also per level (see `CpuDifficulty.STARTING_VALUES`): extrapolation 0 → 1, spacing error 8 → 0.5 units, timing error 6 → 0.5 frames, combo depth 0/0/0/1/1/1/2/2/4, smash charge from level 5, tech mix-up, ledge mix-up, anticipation from level 5 and adaptation from level 6.
+Also per level (see `CpuDifficulty.STARTING_VALUES`): extrapolation 0 → 1, spacing error 8 → 0.5 units, timing error 6 → 0.5 frames, combo depth 0/0/0/1/1/1/2/2/4, smash charge from level 5, tech mix-up, ledge mix-up, anticipation from level 5, adaptation from level 6, and mash interval never/never/13/11/9/7.5/6/4.5/3 frames.
 
-**Move tiers.** 0: jab, tilts, dash attack. 1: + smash attacks. 2: + aerials when either fighter is airborne, full-hop aerials. 3: + short-hop aerials. 4: + charged smash punishes. 5: + out of shield (jump-cancelled up smash, up special, aerials). 6-8: deeper combos, dash dancing; everything at 8.
+**Move tiers.** 0: jab, tilts, dash attack. 1: + smash attacks. 2: + aerials when either fighter is airborne, full-hop aerials, standing grabs. 3: + short-hop aerials, pummels. 4: + charged smash punishes, dash grabs. 5: + out of shield (jump-cancelled up smash, up special, grab, aerials). 6-8: deeper combos, dash dancing; everything at 8.
 **Recovery tiers.** 0-1: one fixed pattern. 2: + other jump timings. 3: + steering high over the stage. 4: + air dodges. 5: + delayed drift, up to six candidate plans. 6+: + jumping straight away, avoiding the edgeguarder. 8: fights back.
 **Edgeguard appetite.** ≥ 0.1 covers the ledge from the stage, ≥ 0.25 times hits on ledge getups, ≥ 0.35 dives offstage (more often higher up), ≥ 0.7 steals and holds the ledge.
 
@@ -123,18 +125,24 @@ Rollback support (`save_state`/`load_state` for the RNG, plan and situation stat
 
 ## Tests and the ladder
 
-`tests/run_tests.gd` covers (§2.14): every input macro and its gotchas, the perception delay, move profiles against the moveset data, `Predict` against a real launch, the hit query against `HitResolver` (≥ 95% agreement), determinism and input validity, reaction timing (level 3 slower than 9, never sooner than the reaction time), punishes (level 9 ≥ 90%, level 1 ≤ 20%), no self-destructs in 60 s per level against a stand dummy, the recovery grid (level 9 ≥ 98%, level 1 ≥ 80% of starts the planner says are recoverable), recovery plans playing out in the game as simulated, and level 9 DI surviving a hit that kills a dummy without DI.
+`tests/run_tests.gd` covers (§2.14): every input macro and its gotchas, the perception delay, move profiles against the moveset data, `Predict` against a real launch, the hit query against `HitResolver` (≥ 95% agreement), determinism and input validity, reaction timing (level 3 slower than 9, never sooner than the reaction time), punishes (level 9 ≥ 90%, level 1 ≤ 20%), no self-destructs in 60 s per level against a stand dummy, the recovery grid (level 9 ≥ 98%, level 1 ≥ 80% of starts the planner says are recoverable), recovery plans playing out in the game as simulated, level 9 DI surviving a hit that kills a dummy without DI, grabbing a shield dummy (never at levels 1-2, ≥ 90% within 5 s at level 9), mashing out faster at higher levels and never before the reaction time, and not shielding a grab it sees.
 
 A **self-destruct** is a KO after the fighter stood on the stage (or held a ledge) since the last hit it took: it went offstage on its own. Failing to come back from a launch is a KO by the opponent.
 
 `tests/ai_ladder.gd` plays first-to-3-KO matches (Cat and Bear, alternating sides) and prints the win-rate matrix and telemetry per level; `--bench` times `poll()`. Several processes can split the pairs (see the script's header).
-Last run, 96 matches per adjacent pair (seeds 41, 42, 51, 52):
+Last full run, before grabs, 96 matches per adjacent pair (seeds 41, 42, 51, 52):
 
 | Pair | 2>1 | 3>2 | 4>3 | 5>4 | 6>5 | 7>6 | 8>7 | 9>8 |
 |---|---|---|---|---|---|---|---|---|
 | Higher level wins | 100% | 74% | 66% | 77% | 58% | 66% | 67% | 76% |
 
-6>5 sits just under the 60% target, within the ±10% noise of 96 matches; it's the closest pair in Smash's scale (42 vs 48). No self-destructs in those 768 matches (six KOs happened while failing to come back from launches). Average perceived reaction (move start to defensive input) went from 49 frames at level 1 to 15 at level 9.
+With grabs in (24 matches per pair, seed 41, so ±20% noise), no curve needed retuning and there were no self-destructs in 192 matches:
+
+| Pair | 2>1 | 3>2 | 4>3 | 5>4 | 6>5 | 7>6 | 8>7 | 9>8 |
+|---|---|---|---|---|---|---|---|---|
+| Higher level wins | 100% | 62% | 75% | 75% | 62% | 67% | 58% | 71% |
+
+In the earlier run, 6>5 sits just under the 60% target, within the ±10% noise of 96 matches; it's the closest pair in Smash's scale (42 vs 48). No self-destructs in those 768 matches (six KOs happened while failing to come back from launches). Average perceived reaction (move start to defensive input) went from 49 frames at level 1 to 15 at level 9.
 
 ## Performance
 
@@ -144,6 +152,6 @@ The Web build hasn't been benchmarked yet; GDScript on the web is expected to be
 ## Known limitations
 
 - `StageModel` treats solid ground as boxes; corners count as floor only near the edge (0.3 × the body radius), which is conservative.
-- Specials other than up special, grabs, throws, ledge attacks and getup attacks don't exist yet. When they're added to a moveset, the hit query picks them up, but their macros and any special handling still need adding.
+- Specials other than up special, ledge attacks and getup attacks don't exist yet. When they're added to a moveset, the hit query picks them up, but their macros and any special handling still need adding.
 - Habit adaptation drives ledge-trap positioning only.
 - No rollback state save/load.
