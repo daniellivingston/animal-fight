@@ -45,8 +45,8 @@ def moves():
         up_throw=dict(display_name='Uplifting', total_frames=40, hitboxes=[hb(14,14,6,8,4,10.,90,70.,55.)]),
         down_throw=dict(display_name='Grounded', total_frames=46, hitboxes=[hb(19,19,6,8,4,8.,70,60.,50.)]))
 
-def animate():
-    r = Rig('gorilla', LIMBS, BASE, (-.10,.98,0)); A = r.anim; D = lambda *a, **k: {q: v for d in (*a, k) for q, v in d.items()}
+def animate(r=None):
+    r = r or Rig("gorilla", LIMBS, BASE, (-.10,.98,0)); A = r.anim; D = lambda *a, **k: {q: v for d in (*a, k) for q, v in d.items()}
     # --- states
     A('idle', 104, lambda t: dict(chest=(1.6*S(t),0,0), spine=1.0*S(t+.05), neck=-1.2*S(t+.02), head=(2-1.4*S(t-.08),2.5*S(t+.3),0), root=(.012*S(t),-.014+.014*C(t),0), hRs=(0,.018*S(t),0), hLs=(0,.018*S(t),0), jaw=9+1.2*S(t)), loop=True)
     def walk(t):

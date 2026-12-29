@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/chimp/chimp_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/chimp/chimp_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 82.0
+height = 14.2
+radius = 5.2
+crouch_height_ratio = 0.76
+walk_speed = 1.25
+walk_acceleration = 0.15
+initial_dash_speed = 2.05
+dash_frames = 11
+run_speed = 2.05
+run_acceleration = 0.11
+run_turn_frames = 13
+traction = 0.115
+full_hop_height = 37.0
+short_hop_height = 18.0
+air_jump_height = 38.0
+air_speed = 1.24
+air_acceleration_additional = 0.08
+gravity = 0.1
+fall_speed = 1.62
+shield_radius = 11.0
+roll_distance = 31.0
+air_dodge_frames = 48
+
+[resource]
+script = ExtResource("data")
+display_name = "Shenanigan"
+description = "Chimpanzee. Trickster: quick hands, long arms and a somersault for every occasion. Climbs out of trouble better than most. Light enough to regret it."
+color = Color(0.9, 0.74, 0.52, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

@@ -6,7 +6,7 @@ func _ready() -> void:
 	var mat := StandardMaterial3D.new(); mat.albedo_texture = _tex(job.albedo); mat.normal_enabled = true; mat.normal_texture = _tex(job.normal); mat.roughness = 0.85; mat.metallic_specular = 0.25; mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	var cols := int(job.cols); var cw: float = job.cell[0]; var ch: float = job.cell[1]; var shots: Array = job.shots; var rows := ceili(shots.size() / float(cols))
 	for i in shots.size():
-		var s: Dictionary = shots[i]; var n := doc.generate_scene(st) as Node3D; add_child(n)
+		var s: Dictionary = shots[i]; var n := doc.generate_scene(st, 60) as Node3D; add_child(n)
 		n.position = Vector3((i % cols) * cw, -(i / cols) * ch, 0); n.rotation.y = -deg_to_rad(job.yaw)
 		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): m.material_override = mat; m.extra_cull_margin = 10
 		var p := n.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer

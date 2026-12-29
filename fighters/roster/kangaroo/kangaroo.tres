@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/kangaroo/kangaroo_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/kangaroo/kangaroo_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 96.0
+height = 20.5
+radius = 6.0
+crouch_height_ratio = 0.72
+walk_speed = 1.1
+walk_acceleration = 0.13
+initial_dash_speed = 2.05
+dash_frames = 13
+run_speed = 2.15
+run_acceleration = 0.1
+run_turn_frames = 16
+traction = 0.105
+jumpsquat_frames = 4
+full_hop_height = 42.0
+short_hop_height = 20.0
+air_jump_height = 38.0
+jump_max_x = 1.6
+air_speed = 1.18
+air_acceleration_additional = 0.06
+gravity = 0.105
+fall_speed = 1.68
+shield_radius = 13.5
+roll_distance = 30.0
+air_dodge_frames = 50
+
+[resource]
+script = ExtResource("data")
+display_name = "Jab Hopkins"
+description = "Red kangaroo. Boxer: good hands, better feet. Keeps you at arm's length, then sits back on her tail and lets go with both barrels. Jumps like she means it."
+color = Color(0.86, 0.42, 0.18, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

@@ -7,11 +7,14 @@ def eul(p=0, y=0, r=0): return (Ro.from_euler('y', y, degrees=True)*Ro.from_eule
 EASE = dict(l=lambda t: t, s=lambda t: t*t*(3-2*t), i=lambda t: t*t, I=lambda t: t**3, o=lambda t: 1-(1-t)**2, x=lambda t: 1-(1-t)**4, h=lambda t: 0.0 if t < 1 else 1.0, b=lambda t: 1+2.7*(t-1)**3+1.7*(t-1)**2)
 def frame(d, n): d = nz(d); n = nz(n-d*(n@d)); return np.stack([d, n, np.cross(d, n)], 1)
 
+# folded wing: chord down the flank, upper side out; each bone's heading in the wing plane at rest and folded, and how much of the tip bend it takes
+FOLD = np.array([[.93,0,.36],[.36,0,-.93],[0,1,0]], float); WING = dict(arm=(123,160,0), fore=(57,8,.35), hand=(84,172,1), tert=(180,183,0), sec=(180,178,.35), pra=(166,177,1), prb=(141,175,1.1), prc=(116,173,1.2))
+
 class Rig:
     """limbs: name -> dict(chain=[upper, lower, (hock,) end], pole=vector, kind)"""
     def __init__(s, n, limbs, base, spin_center, tail=()):
         d = pickle.load(open(f'mesh/{n}_rig.pkl', 'rb')); s.n, s.names, s.parent, s.k = n, d['names'], d['parent'], d['k']; s.J = {a: np.array(b, float) for a, b in d['J'].items()}; s.limbs, s.base, s.c, s.tail = limbs, base, np.array(spin_center, float), tail; s.anims = {}
-        s.limb_bones = {b for l in limbs.values() for b in l['chain']}
+        s.limb_bones = {b for l in limbs.values() for b in l['chain']}; s.wings = {b for b in s.names for w in WING if b[:-1] == w} if 'tertR' in s.names else set()
     def norm(s, pose):
         """Flat dict of numbers, so keys can be blended one value at a time."""
         out = {}
@@ -23,10 +26,11 @@ class Rig:
         g = lambda q, d=0.0: f.get(q, d); vec = lambda q: np.array([g(f'{q}.{i}') for i in range(3)]); R, X = {}, {}
         Rt = eul(g('spin'), g('turn'), g('roll')); R['root'] = Rt; X['root'] = s.c+vec('all')-Rt @ s.c
         for b in s.names[1:]:
+            if b in s.wings: continue
             if b in s.limb_bones and b not in [l['chain'][0] for l in s.limbs.values()]: continue
             p = s.parent[b]; X[b] = X[p]+R[p] @ (s.J[b]-s.J[p]+(vec('root') if b == 'hips' else 0))      # 'root' moves the body over planted hands and feet, 'all' moves everything
             if b in s.limb_bones: continue
-            R[b] = R[p] @ eul(g(b+'.0', g(b)), g(b+'.1'), g(b+'.2'))
+            R[b] = R['root' if g(b+'a') else p] @ eul(g(b+'.0', g(b)), g(b+'.1'), g(b+'.2'))                      # channel 'a': angles are given against the whole body, not the parent bone
         for name, l in s.limbs.items():
             ch = l['chain']; end = ch[-1]; J = s.J; t = J[end]+vec(name); t = X['root']+R['root'] @ t
             side = 1 if J[ch[0]][2] > 0 else -1; a = X[ch[0]]+R[s.parent[ch[0]]] @ vec(name+'s'); pole = R['root'] @ (np.array(l['pole'])*[1,1,side]+vec(name+'p')*[1,1,side])
@@ -44,13 +48,22 @@ class Rig:
             if l.get('hock'): R[mid] = Rh; X[end] = tgt+Rh @ rest; low = R[mid]
             else: low = R[lo]
             flat = R['root'] @ eul(g(name+'r'), 0, 0); follow = low @ eul(g(name+'f')); w = np.clip(g(name+'g', 1.0), 0, 1); R[end] = Ro.from_matrix(np.stack([follow, flat])).as_matrix()[1] if w >= 1 else follow if w <= 0 else slerp(follow, flat, w)
+        if s.wings: s.fold(g, R, X)
         return R, X
+    def fold(s, g, R, X):
+        """Wings: w spread (0 folded along the body, 1 as sculpted, flat to the side), then e up, s swept back, p pitched, t tips bent up."""
+        for q, sg in (('R', 1), ('L', -1)):
+            w = np.clip(g('w'+q), 0, 1); Z = np.diag([1, 1, sg]); Rc = R['chest']; X['arm'+q] = X['chest']+Rc @ (s.J['arm'+q]-s.J['chest']+np.array([-.05,-.03,.10*sg])*(1-w))
+            for n, (rest, want, tip) in WING.items():
+                b = n+q; p = s.parent[b]; pre = eul(g(f'w{q}p'), -sg*g(f'w{q}s'), -sg*(g(f'w{q}e')+tip*g(f'w{q}t'))); R[b] = Rc @ slerp(np.eye(3), pre, w) @ slerp(Z @ FOLD @ eul(0, rest-want, 0) @ Z, np.eye(3), w)
+                if n != 'arm': X[b] = X[p]+R[p] @ (s.J[b]-s.J[p])
     def key(s, keys, frame_):
         """keys: [(frame, ease into it, pose)]"""
         fs = [k[0] for k in keys]; i = int(np.searchsorted(fs, frame_, 'right'))-1
         if i < 0: return keys[0][2]
         if i >= len(keys)-1: return keys[-1][2]
         a, b = keys[i], keys[i+1]; t = EASE[b[1]]((frame_-a[0])/(b[0]-a[0])); return {q: a[2].get(q, s.dflt(q))*(1-t)+b[2].get(q, s.dflt(q))*t for q in a[2].keys() | b[2].keys()}
+    def lerp(s, p, w): b = s.norm(s.base); p = s.norm(p); s.b0 = b; return {q: s.dflt(q)*(1-w)+p.get(q, s.dflt(q))*w for q in p}
     def dflt(s, q): return s.b0.get(q, 1.0 if q[-1] == 'g' and q[:-1] in s.limbs else 0.0)
     def anim(s, name, length, src, loop=False, tail=1.0):
         """src: keys [(frame, ease, pose dict)] over the base stance, or a function phase(0..1) -> pose dict."""
