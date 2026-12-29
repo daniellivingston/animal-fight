@@ -74,7 +74,7 @@ def gorilla():
         C = C*(1-g[:,None]*.85)+s.pal['silver']*g[:,None]*.85; d = smooth(.40,.0, V[:,1])*.35; return C*(1-d[:,None])+hexc('#7a5238')*d[:,None]
     s.J = J; s.parent = dict(hips=None, spine='hips', chest='spine', neck='chest', head='neck', jaw='head')
     for q in 'RL': s.parent.update({f'arm{q}':'chest', f'fore{q}':f'arm{q}', f'hand{q}':f'fore{q}', f'thigh{q}':'hips', f'shin{q}':f'thigh{q}', f'foot{q}':f'shin{q}'})
-    s.height = 19.5; s.top = 1.95
+    s.height = 19.5; s.top = 1.95; s.head = '.66,1.22,1.7'; s.sig = .075
     return s.build(.0115).paint(pattern=pat, dab=.085, clump=.105, clump_h=.042, furry=('fur','silver','mid'))
 
 def tiger():
@@ -116,7 +116,7 @@ def tiger():
         return mixc(mixc(C, s.pal['stripe'], np.clip(st, 0, 1)), s.pal['scar'], sc)
     s.J = J; s.parent = dict(hips=None, spine='hips', chest='spine', neck='chest', head='neck', jaw='head', tail1='hips', tail2='tail1', tail3='tail2', tail4='tail3', tail5='tail4')
     for q in 'RL': s.parent.update({'arm'+q:'chest', 'fore'+q:'arm'+q, 'hand'+q:'fore'+q, 'thigh'+q:'hips', 'shin'+q:'thigh'+q, 'hock'+q:'shin'+q, 'foot'+q:'hock'+q})
-    s.height = 14.0; s.top = 1.42
+    s.height = 14.0; s.top = 1.42; s.head = '.84,.70,1.6'; s.sig = .06
     return s.build(.0098).paint(pattern=pat, dab=.07, clump=.075, clump_h=.018, chisel=.5, furry=('fur','white'))
 
 def paw(s, p, q, claw):
@@ -128,6 +128,7 @@ def paw(s, p, q, claw):
 
 if __name__ == '__main__':
     import pickle
-    n = sys.argv[1]; s = globals()[n](); s.save(f'mesh/{n}.npz')
+    import importlib
+    n = sys.argv[1]; s = next(getattr(m, n) for m in map(importlib.import_module, ('bodies','bodies_quad','bodies_biped')) if hasattr(m, n))(); s.save(f'mesh/{n}.npz')
     ops = [{k: v for k, v in o.items() if k in ('t','c','R','r','a','b','ra','rb','flat','rd','bone','op')} for o in s.ops]
-    pickle.dump(dict(ops=ops, J=s.J, parent=s.parent, eyes=s.eyes, height=s.height, top=s.top, V=s.V, F=s.F, N=s.Ns, C=s.C), open(f'mesh/{n}.pkl', 'wb')); print(n, len(s.V), 'verts', s.V.min(0), s.V.max(0))
+    pickle.dump(dict(ops=ops, J=s.J, parent=s.parent, eyes=s.eyes, height=s.height, top=s.top, head=s.head, sig=s.sig, V=s.V, F=s.F, N=s.Ns, C=s.C), open(f'mesh/{n}.pkl', 'wb')); print(n, len(s.V), 'verts', s.V.min(0), s.V.max(0))

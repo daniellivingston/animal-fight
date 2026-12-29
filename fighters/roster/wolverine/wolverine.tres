@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/wolverine/wolverine_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/wolverine/wolverine_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/rushdown.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 79.0
+height = 10.6
+radius = 5.0
+body_length = 17.0
+crouch_height_ratio = 0.76
+walk_speed = 1.35
+walk_acceleration = 0.17
+initial_dash_speed = 2.15
+dash_frames = 10
+run_speed = 2.2
+run_acceleration = 0.13
+run_turn_frames = 13
+traction = 0.125
+full_hop_height = 34.0
+short_hop_height = 17.0
+air_jump_height = 36.0
+air_speed = 1.2
+air_acceleration_additional = 0.08
+gravity = 0.115
+fall_speed = 1.8
+shield_radius = 11.5
+roll_distance = 29.0
+air_dodge_frames = 48
+
+[resource]
+script = ExtResource("data")
+display_name = "Short Fuse"
+description = "Wolverine. Berserker: tiny, tireless and hits far above its weight. Has to be nose to nose to do it, and flies off when hit."
+color = Color(0.86, 0.52, 0.2, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

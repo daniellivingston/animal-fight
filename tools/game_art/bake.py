@@ -68,8 +68,8 @@ def eyes(m, d, names, im, nm, S, ES=72):
         col += (iris*.35-col)*aa(.80-rr); col += (iris-col)*aa(.70-rr); pu = rr-e['psize'] if e['pupil'] != 'slit' else np.hypot(X/.14, Y/.62)*.14-.14; col += (.02-col)*aa(-pu); col += (1-col)*aa(.15-np.hypot(X-.26, Y-.34)); im[y0:y0+ES, x0:x0+ES] = col; nm[y0:y0+ES, x0:x0+ES] = (0, 0, 1)
     return out
 def main(n, tris, S):
-    d = pickle.load(open(f'mesh/{n}.pkl', 'rb')); names = ['root']+list(d['J']); m = low(f'mesh/{n}.npz', f'mesh/{n}_low.npz', tris, 62, 14, dict(gorilla='.66,1.22,1.7', tiger='.84,.70,1.6')[n]); strip = (72+6)/S; m['U'] = m['U']*[1, 1-strip]; m['T'] = tangents(m); C = d['C'].astype(np.float32)
-    im, nm, ok = bake(m, dict(V=d['V'], C=C, N=d['N']), S); ix, w = weights(m, d, names, .075 if n == 'gorilla' else .06, dict(jaw=.45))
+    d = pickle.load(open(f'mesh/{n}.pkl', 'rb')); names = ['root']+list(d['J']); m = low(f'mesh/{n}.npz', f'mesh/{n}_low.npz', tris, 62, 14, d['head']); strip = (72+6)/S; m['U'] = m['U']*[1, 1-strip]; m['T'] = tangents(m); C = d['C'].astype(np.float32)
+    im, nm, ok = bake(m, dict(V=d['V'], C=C, N=d['N']), S); ix, w = weights(m, d, names, d['sig'], dict(jaw=.45))
     P, N, U, T, F = [m['P']], [m['N']], [m['U']], [m['T']], [m['F']]; J, W = [ix], [w]; o = len(P[0])
     for p, nn, uv, f, b in eyes(m, d, names, im, nm, S): P.append(p); N.append(nn); U.append(uv); t = nz(np.cross([0,1,.01], nn)); T.append(np.c_[t, np.ones(len(p))]); F.append(f+o); o += len(p); jj = np.zeros((len(p), 4), int); jj[:, 0] = b; ww = np.zeros((len(p), 4)); ww[:, 0] = 1; J.append(jj); W.append(ww)
     os.makedirs(f'glb/{n}', exist_ok=True); png(im, f'glb/{n}/{n}_albedo.png'); png(nm*.5+.5, f'glb/{n}/{n}_normal.png')

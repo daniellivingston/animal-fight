@@ -1,0 +1,582 @@
+[gd_resource type="Resource" script_class="Moveset" format=3]
+
+[ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]
+[ext_resource type="Script" path="res://combat/move_data.gd" id="move"]
+[ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]
+
+[sub_resource type="Resource" id="jab_0"]
+script = ExtResource("hitbox")
+start_frame = 3
+end_frame = 4
+offset = Vector2(13, 8)
+radius = 4.2
+damage = 2.5
+angle = 361
+base_knockback = 18.0
+knockback_growth = 40.0
+
+[sub_resource type="Resource" id="jab_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 3
+end_frame = 4
+offset = Vector2(6.5, 7.5)
+radius = 4.2
+damage = 2.5
+angle = 361
+base_knockback = 18.0
+knockback_growth = 40.0
+
+[sub_resource type="Resource" id="jab"]
+script = ExtResource("move")
+display_name = "Shush"
+total_frames = 16
+hitboxes = Array[ExtResource("hitbox")]([SubResource("jab_0"), SubResource("jab_1")])
+
+[sub_resource type="Resource" id="forward_tilt_0"]
+script = ExtResource("hitbox")
+start_frame = 6
+end_frame = 8
+offset = Vector2(14, 7.5)
+radius = 4.6
+damage = 7.0
+angle = 361
+base_knockback = 15.0
+knockback_growth = 90.0
+
+[sub_resource type="Resource" id="forward_tilt_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 6
+end_frame = 8
+offset = Vector2(7, 7)
+radius = 4.6
+damage = 7.0
+angle = 361
+base_knockback = 15.0
+knockback_growth = 90.0
+
+[sub_resource type="Resource" id="forward_tilt"]
+script = ExtResource("move")
+display_name = "Quiet Word"
+total_frames = 25
+hitboxes = Array[ExtResource("hitbox")]([SubResource("forward_tilt_0"), SubResource("forward_tilt_1")])
+
+[sub_resource type="Resource" id="up_tilt_0"]
+script = ExtResource("hitbox")
+start_frame = 5
+end_frame = 9
+offset = Vector2(7, 17)
+radius = 5.6
+damage = 6.0
+angle = 95
+base_knockback = 34.0
+knockback_growth = 92.0
+
+[sub_resource type="Resource" id="up_tilt_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 5
+end_frame = 7
+offset = Vector2(11, 8)
+radius = 4.8
+damage = 6.0
+angle = 95
+base_knockback = 34.0
+knockback_growth = 92.0
+
+[sub_resource type="Resource" id="up_tilt"]
+script = ExtResource("move")
+display_name = "Hush Puppy"
+total_frames = 26
+hitboxes = Array[ExtResource("hitbox")]([SubResource("up_tilt_0"), SubResource("up_tilt_1")])
+
+[sub_resource type="Resource" id="down_tilt_0"]
+script = ExtResource("hitbox")
+start_frame = 5
+end_frame = 12
+offset = Vector2(11, 3.5)
+radius = 4.6
+damage = 6.5
+angle = 70
+base_knockback = 48.0
+knockback_growth = 45.0
+
+[sub_resource type="Resource" id="down_tilt_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 5
+end_frame = 12
+offset = Vector2(3, 3.5)
+radius = 4.4
+damage = 6.5
+angle = 70
+base_knockback = 48.0
+knockback_growth = 45.0
+
+[sub_resource type="Resource" id="down_tilt"]
+script = ExtResource("move")
+display_name = "Slink"
+total_frames = 27
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_tilt_0"), SubResource("down_tilt_1")])
+motion_start = 4
+motion_end = 13
+motion_velocity = Vector2(1.9, 0)
+
+[sub_resource type="Resource" id="dash_attack_0"]
+script = ExtResource("hitbox")
+start_frame = 6
+end_frame = 13
+offset = Vector2(11, 6)
+radius = 5.0
+damage = 8.0
+angle = 70
+base_knockback = 60.0
+knockback_growth = 62.0
+
+[sub_resource type="Resource" id="dash_attack_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 6
+end_frame = 13
+offset = Vector2(3, 6)
+radius = 4.8
+damage = 8.0
+angle = 70
+base_knockback = 60.0
+knockback_growth = 62.0
+
+[sub_resource type="Resource" id="dash_attack"]
+script = ExtResource("move")
+display_name = "Silent Treatment"
+total_frames = 36
+hitboxes = Array[ExtResource("hitbox")]([SubResource("dash_attack_0"), SubResource("dash_attack_1")])
+motion_start = 1
+motion_end = 17
+motion_velocity = Vector2(2.75, 0)
+
+[sub_resource type="Resource" id="forward_smash_0"]
+script = ExtResource("hitbox")
+start_frame = 17
+end_frame = 20
+offset = Vector2(13, 7)
+radius = 6.0
+damage = 15.5
+angle = 361
+base_knockback = 28.0
+knockback_growth = 97.0
+
+[sub_resource type="Resource" id="forward_smash_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 17
+end_frame = 20
+offset = Vector2(5, 7)
+radius = 5.2
+damage = 14.0
+angle = 361
+base_knockback = 28.0
+knockback_growth = 95.0
+
+[sub_resource type="Resource" id="forward_smash"]
+script = ExtResource("move")
+display_name = "Pin Drop"
+total_frames = 49
+hitboxes = Array[ExtResource("hitbox")]([SubResource("forward_smash_0"), SubResource("forward_smash_1")])
+charge_frame = 10
+motion_start = 13
+motion_end = 20
+motion_velocity = Vector2(1.7, 0)
+
+[sub_resource type="Resource" id="up_smash_0"]
+script = ExtResource("hitbox")
+start_frame = 9
+end_frame = 10
+offset = Vector2(3.5, 1)
+radius = 6.4
+damage = 13.5
+angle = 86
+base_knockback = 32.0
+knockback_growth = 97.0
+
+[sub_resource type="Resource" id="up_smash_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 9
+end_frame = 10
+offset = Vector2(6, 7)
+radius = 5.4
+damage = 13.5
+angle = 86
+base_knockback = 32.0
+knockback_growth = 97.0
+
+[sub_resource type="Resource" id="up_smash_2"]
+script = ExtResource("hitbox")
+id = 2
+start_frame = 11
+end_frame = 14
+offset = Vector2(9.5, 18)
+radius = 6.6
+damage = 13.5
+angle = 86
+base_knockback = 32.0
+knockback_growth = 97.0
+
+[sub_resource type="Resource" id="up_smash"]
+script = ExtResource("move")
+display_name = "Cat Flap"
+total_frames = 41
+hitboxes = Array[ExtResource("hitbox")]([SubResource("up_smash_0"), SubResource("up_smash_1"), SubResource("up_smash_2")])
+charge_frame = 6
+
+[sub_resource type="Resource" id="down_smash_0"]
+script = ExtResource("hitbox")
+start_frame = 6
+end_frame = 8
+offset = Vector2(13.5, 3.5)
+radius = 5.2
+damage = 11.0
+angle = 28
+base_knockback = 30.0
+knockback_growth = 90.0
+
+[sub_resource type="Resource" id="down_smash_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 11
+end_frame = 13
+offset = Vector2(-14.5, 4)
+radius = 5.8
+damage = 11.0
+angle = 28
+base_knockback = 30.0
+knockback_growth = 90.0
+reverse = true
+
+[sub_resource type="Resource" id="down_smash"]
+script = ExtResource("move")
+display_name = "Pussyfoot"
+total_frames = 42
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_smash_0"), SubResource("down_smash_1")])
+charge_frame = 4
+
+[sub_resource type="Resource" id="neutral_air_0"]
+script = ExtResource("hitbox")
+start_frame = 4
+end_frame = 7
+offset = Vector2(0, 8)
+radius = 9.2
+damage = 7.0
+angle = 361
+base_knockback = 20.0
+knockback_growth = 85.0
+
+[sub_resource type="Resource" id="neutral_air_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 8
+end_frame = 20
+offset = Vector2(0, 8)
+radius = 7.8
+damage = 4.5
+angle = 361
+base_knockback = 20.0
+knockback_growth = 80.0
+
+[sub_resource type="Resource" id="neutral_air"]
+script = ExtResource("move")
+display_name = "Purr-ouette"
+total_frames = 38
+hitboxes = Array[ExtResource("hitbox")]([SubResource("neutral_air_0"), SubResource("neutral_air_1")])
+landing_lag = 6
+autocancel_before = 4
+autocancel_after = 31
+
+[sub_resource type="Resource" id="forward_air_0"]
+script = ExtResource("hitbox")
+start_frame = 8
+end_frame = 11
+offset = Vector2(11.5, 6)
+radius = 5.2
+damage = 8.5
+angle = 361
+base_knockback = 20.0
+knockback_growth = 92.0
+
+[sub_resource type="Resource" id="forward_air_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 8
+end_frame = 11
+offset = Vector2(6.5, 6.5)
+radius = 5.2
+damage = 8.5
+angle = 361
+base_knockback = 20.0
+knockback_growth = 92.0
+
+[sub_resource type="Resource" id="forward_air"]
+script = ExtResource("move")
+display_name = "Cat Burglar"
+total_frames = 34
+hitboxes = Array[ExtResource("hitbox")]([SubResource("forward_air_0"), SubResource("forward_air_1")])
+landing_lag = 8
+autocancel_before = 4
+autocancel_after = 28
+
+[sub_resource type="Resource" id="back_air_0"]
+script = ExtResource("hitbox")
+start_frame = 7
+end_frame = 10
+offset = Vector2(-15, 8)
+radius = 5.4
+damage = 11.5
+angle = 361
+base_knockback = 15.0
+knockback_growth = 100.0
+reverse = true
+
+[sub_resource type="Resource" id="back_air_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 7
+end_frame = 10
+offset = Vector2(-7, 8)
+radius = 5.0
+damage = 10.0
+angle = 361
+base_knockback = 15.0
+knockback_growth = 96.0
+reverse = true
+
+[sub_resource type="Resource" id="back_air"]
+script = ExtResource("move")
+display_name = "Tail Wind"
+total_frames = 33
+hitboxes = Array[ExtResource("hitbox")]([SubResource("back_air_0"), SubResource("back_air_1")])
+landing_lag = 8
+autocancel_before = 4
+autocancel_after = 26
+
+[sub_resource type="Resource" id="up_air_0"]
+script = ExtResource("hitbox")
+start_frame = 5
+end_frame = 9
+offset = Vector2(5, 17)
+radius = 6.2
+damage = 7.5
+angle = 82
+base_knockback = 28.0
+knockback_growth = 95.0
+
+[sub_resource type="Resource" id="up_air"]
+script = ExtResource("move")
+display_name = "Moonlight Flit"
+total_frames = 30
+hitboxes = Array[ExtResource("hitbox")]([SubResource("up_air_0")])
+landing_lag = 6
+autocancel_before = 4
+autocancel_after = 24
+
+[sub_resource type="Resource" id="down_air_0"]
+script = ExtResource("hitbox")
+start_frame = 12
+end_frame = 24
+offset = Vector2(8, 2.5)
+radius = 5.4
+damage = 10.0
+angle = 60
+base_knockback = 40.0
+knockback_growth = 72.0
+
+[sub_resource type="Resource" id="down_air"]
+script = ExtResource("move")
+display_name = "Drop Dead Quiet"
+total_frames = 42
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_air_0")])
+landing_lag = 16
+autocancel_before = 4
+motion_start = 12
+motion_end = 24
+motion_velocity = Vector2(1.45, -2.3)
+
+[sub_resource type="Resource" id="up_special_0"]
+script = ExtResource("hitbox")
+start_frame = 6
+end_frame = 14
+offset = Vector2(5, 12)
+radius = 7.0
+damage = 7.0
+angle = 70
+base_knockback = 55.0
+knockback_growth = 72.0
+
+[sub_resource type="Resource" id="up_special"]
+script = ExtResource("move")
+display_name = "Lie Low, Leap High"
+total_frames = 40
+hitboxes = Array[ExtResource("hitbox")]([SubResource("up_special_0")])
+landing_lag = 18
+motion_start = 6
+motion_end = 22
+motion_velocity = Vector2(0.25, 2.75)
+motion_steer = 0.9
+ends_in_helpless = true
+ledge_grab_frame = 11
+reverse_frame = 4
+
+[sub_resource type="Resource" id="grab_0"]
+script = ExtResource("hitbox")
+start_frame = 6
+end_frame = 7
+offset = Vector2(14.5, 9)
+radius = 4.6
+grab = true
+
+[sub_resource type="Resource" id="grab_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 6
+end_frame = 7
+offset = Vector2(6.5, 8)
+radius = 4.6
+grab = true
+
+[sub_resource type="Resource" id="grab"]
+script = ExtResource("move")
+display_name = "Hold Your Tongue"
+total_frames = 33
+hitboxes = Array[ExtResource("hitbox")]([SubResource("grab_0"), SubResource("grab_1")])
+
+[sub_resource type="Resource" id="dash_grab_0"]
+script = ExtResource("hitbox")
+start_frame = 8
+end_frame = 10
+offset = Vector2(15, 7)
+radius = 4.4
+grab = true
+
+[sub_resource type="Resource" id="dash_grab_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 8
+end_frame = 10
+offset = Vector2(7, 7)
+radius = 4.4
+grab = true
+
+[sub_resource type="Resource" id="dash_grab"]
+script = ExtResource("move")
+display_name = "Catch and Carry"
+total_frames = 40
+hitboxes = Array[ExtResource("hitbox")]([SubResource("dash_grab_0"), SubResource("dash_grab_1")])
+motion_start = 1
+motion_end = 9
+motion_velocity = Vector2(1.9, 0)
+
+[sub_resource type="Resource" id="pummel_0"]
+script = ExtResource("hitbox")
+start_frame = 1
+end_frame = 1
+damage = 1.0
+hitlag_multiplier = 1.7
+
+[sub_resource type="Resource" id="pummel"]
+script = ExtResource("move")
+display_name = "Nip"
+total_frames = 5
+hitboxes = Array[ExtResource("hitbox")]([SubResource("pummel_0")])
+
+[sub_resource type="Resource" id="forward_throw_0"]
+script = ExtResource("hitbox")
+start_frame = 14
+end_frame = 14
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 8.0
+angle = 42
+base_knockback = 60.0
+knockback_growth = 60.0
+
+[sub_resource type="Resource" id="forward_throw"]
+script = ExtResource("move")
+display_name = "Drop It"
+total_frames = 34
+hitboxes = Array[ExtResource("hitbox")]([SubResource("forward_throw_0")])
+
+[sub_resource type="Resource" id="back_throw_0"]
+script = ExtResource("hitbox")
+start_frame = 15
+end_frame = 15
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 9.0
+angle = 45
+base_knockback = 58.0
+knockback_growth = 66.0
+reverse = true
+
+[sub_resource type="Resource" id="back_throw"]
+script = ExtResource("move")
+display_name = "Out the Cat Door"
+total_frames = 34
+hitboxes = Array[ExtResource("hitbox")]([SubResource("back_throw_0")])
+
+[sub_resource type="Resource" id="up_throw_0"]
+script = ExtResource("hitbox")
+start_frame = 11
+end_frame = 11
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 6.0
+angle = 88
+base_knockback = 72.0
+knockback_growth = 48.0
+
+[sub_resource type="Resource" id="up_throw"]
+script = ExtResource("move")
+display_name = "Curiosity"
+total_frames = 34
+hitboxes = Array[ExtResource("hitbox")]([SubResource("up_throw_0")])
+
+[sub_resource type="Resource" id="down_throw_0"]
+script = ExtResource("hitbox")
+start_frame = 16
+end_frame = 16
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 5.0
+angle = 76
+base_knockback = 64.0
+knockback_growth = 38.0
+
+[sub_resource type="Resource" id="down_throw"]
+script = ExtResource("move")
+display_name = "Scruffed"
+total_frames = 36
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_throw_0")])
+
+[resource]
+script = ExtResource("moveset")
+jab = SubResource("jab")
+forward_tilt = SubResource("forward_tilt")
+up_tilt = SubResource("up_tilt")
+down_tilt = SubResource("down_tilt")
+dash_attack = SubResource("dash_attack")
+forward_smash = SubResource("forward_smash")
+up_smash = SubResource("up_smash")
+down_smash = SubResource("down_smash")
+neutral_air = SubResource("neutral_air")
+forward_air = SubResource("forward_air")
+back_air = SubResource("back_air")
+up_air = SubResource("up_air")
+down_air = SubResource("down_air")
+up_special = SubResource("up_special")
+grab = SubResource("grab")
+dash_grab = SubResource("dash_grab")
+pummel = SubResource("pummel")
+forward_throw = SubResource("forward_throw")
+back_throw = SubResource("back_throw")
+up_throw = SubResource("up_throw")
+down_throw = SubResource("down_throw")

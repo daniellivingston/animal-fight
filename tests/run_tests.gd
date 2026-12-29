@@ -1705,6 +1705,14 @@ func _step(simulation: FightSimulation, first: int, second: int) -> void:
 	simulation.step()
 
 
+## Lays the second fighter of the first run on the floor. Whether random inputs
+## ever lead to a missed tech depends on who is in the roster.
+func _knock_down(simulation: FightSimulation, run: int, frame: int) -> void:
+	var fighter := simulation.fighters[1]
+	if run == 0 and frame >= 60 and frame < 600 and fighter.grounded and frame % 60 == 0:
+		fighter.change_state(KnockdownState.new(fighter))
+
+
 ## Plays a fight straight through, and again while constantly guessing wrong
 ## inputs, going back and correcting them. Every frame has to come out exactly
 ## the same, or online players would see different fights.
@@ -1722,6 +1730,7 @@ func _test_rollback_restores_everything() -> void:
 		var straight := _simulation(first, second, run >= 6, stage)
 		var expected: Array[Array] = []
 		for frame in frames:
+			_knock_down(straight, run, frame)
 			expected.append(straight.save_state())
 			_step(straight, a[frame], b[frame])
 		straight.stage.free()
@@ -1730,6 +1739,7 @@ func _test_rollback_restores_everything() -> void:
 		var wrong := _random_inputs(300 + run, frames + 16)
 		var difference := ""
 		for frame in frames:
+			_knock_down(rolled, run, frame)
 			var state := rolled.save_state()
 			if state != expected[frame]:
 				difference = "frame %d: %s" % [frame, _first_difference(expected[frame], state)]

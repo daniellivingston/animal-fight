@@ -42,8 +42,8 @@ def moves():
         up_throw=dict(display_name='Toss Up', total_frames=36, hitboxes=[hb(12,12,6,8,4,7.,88,70.,48.)]),
         down_throw=dict(display_name='Pinned', total_frames=38, hitboxes=[hb(18,18,6,8,4,6.,78,62.,40.)]))
 
-def animate():
-    r = Rig('tiger', LIMBS, BASE, (-.10,.75,0), tail=['tail1','tail2','tail3','tail4','tail5']); A = r.anim; D = lambda *a, **k: {q: v for d in (*a, k) for q, v in d.items()}
+def animate(r=None):
+    r = r or Rig('tiger', LIMBS, BASE, (-.10,.75,0), tail=['tail1','tail2','tail3','tail4','tail5']); A = r.anim; D = lambda *a, **k: {q: v for d in (*a, k) for q, v in d.items()}
     sway = lambda t, a=1.: {f'tail{i+1}': (BASE[f'tail{i+1}'][0]+a*5*S(t-.09*i), a*(9+3*i)*S(t*1-.12*i+.2), 0) for i in range(5)}
     A('idle', 96, lambda t: D(sway(t), chest=(-1+1.2*S(t),0,0), spine=-.8*S(t+.04), neck=(1.5*S(t-.05),3*S(t+.25),0), head=(-1.6*S(t-.05),4*S(t+.25),0), root=(.010*S(t),-.012+.012*C(t),0), jaw=13+1.2*S(t)), loop=True)
     def walk(t):

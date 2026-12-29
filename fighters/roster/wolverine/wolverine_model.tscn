@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/wolverine/wolverine.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/roster/wolverine/wolverine_material.tres" id="material"]
+
+[node name="WolverineModel" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("material")
+
+[node name="Pivot" type="Node3D" parent="."]
+unique_name_in_owner = true
+
+[node name="wolverine" parent="Pivot" instance=ExtResource("model")]

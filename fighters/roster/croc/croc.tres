@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/croc/croc_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/croc/croc_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/heavy.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 110.0
+height = 10.6
+radius = 6.5
+body_length = 25.0
+crouch_height_ratio = 0.8
+walk_speed = 1.0
+walk_acceleration = 0.11
+initial_dash_speed = 2.05
+dash_frames = 12
+run_speed = 1.85
+run_acceleration = 0.09
+run_turn_frames = 17
+traction = 0.12
+full_hop_height = 30.5
+short_hop_height = 15.5
+air_jump_height = 32.0
+jump_max_x = 1.35
+air_speed = 1.04
+air_acceleration_additional = 0.045
+gravity = 0.1
+fall_speed = 1.65
+hard_landing_frames = 5
+shield_radius = 14.0
+roll_distance = 29.0
+air_dodge_frames = 52
+air_dodge_speed = 2.35
+
+[resource]
+script = ExtResource("data")
+display_name = "Snap Judgment"
+description = "Saltwater crocodile. Trapper: low to the ground, with the longest grab here and a tail that covers its back. Patient on foot, sudden from standing."
+color = Color(0.52, 0.62, 0.28, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

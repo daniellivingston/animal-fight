@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/grizzly/grizzly_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/grizzly/grizzly_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/bear.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 128.0
+height = 17.4
+radius = 8.0
+body_length = 23.0
+crouch_height_ratio = 0.78
+walk_speed = 1.05
+walk_acceleration = 0.11
+initial_dash_speed = 1.85
+dash_frames = 14
+run_speed = 1.85
+run_acceleration = 0.08
+run_turn_frames = 18
+traction = 0.108
+full_hop_height = 32.0
+short_hop_height = 15.8
+air_jump_height = 32.0
+jump_initial_x = 0.3
+jump_max_x = 1.35
+air_speed = 1.04
+air_acceleration_additional = 0.045
+air_friction = 0.01
+gravity = 0.103
+fall_speed = 1.72
+hard_landing_frames = 5
+shield_radius = 14.8
+spot_dodge_intangible = Vector2i(3, 18)
+spot_dodge_frames = 27
+forward_roll_intangible = Vector2i(4, 16)
+forward_roll_frames = 32
+back_roll_intangible = Vector2i(5, 17)
+back_roll_frames = 37
+roll_distance = 30.0
+air_dodge_intangible = Vector2i(4, 30)
+air_dodge_frames = 50
+air_dodge_speed = 2.3
+
+[resource]
+script = ExtResource("data")
+display_name = "Overbear"
+description = "Grizzly bear. Bruiser: walks on four legs, fights on two. Huge swings, a hug worth avoiding, and plenty of him to hit."
+color = Color(0.66, 0.4, 0.22, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

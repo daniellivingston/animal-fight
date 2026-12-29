@@ -62,7 +62,7 @@ class Rig:
         s.anims[name] = sol
     def follow(s, sol, loop, amt, poses):
         """The tail lags behind the hips and settles like a damped spring."""
-        T = s.tail; n = len(sol); rest = [s.J[b]-s.J[a] for a, b in zip(T, T[1:])]; rest.append(rest[-1]); st = None
+        T = s.tail; n = len(sol); rest = [s.J[b]-s.J[a] for a, b in zip(T, T[1:])] or [np.array([-.12,-.05,0])]; rest.append(rest[-1]); st = None
         for lap in range(2 if loop else 1):
             for i in range(n):
                 R, X = sol[i]; base = R[s.parent[T[0]]]; org = X[s.parent[T[0]]]+base @ (s.J[T[0]]-s.J[s.parent[T[0]]]); want = [base @ eul(sum(poses[i].get(f'{b}.0', poses[i].get(b, 0)) for b in T[:j+1]), sum(poses[i].get(f'{b}.1', 0) for b in T[:j+1]), 0) @ rest[j] for j in range(len(T))]
