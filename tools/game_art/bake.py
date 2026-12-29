@@ -52,6 +52,24 @@ def weights(m, d, names, sig, sharp={}, it=3):
     I = m['I0']; e = np.vstack([I[:, [0,1]], I[:, [1,2]], I[:, [2,0]]]); A = coo_matrix((np.ones(2*len(e)), (np.r_[e[:,0],e[:,1]], np.r_[e[:,1],e[:,0]])), shape=(len(P),)*2).tocsr(); A.data[:] = 1; dg = np.maximum(np.asarray(A.sum(1)), 1)
     for _ in range(it): W = .5*W+.5*(A @ W)/dg
     ix = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ix, 1); w[w < .02] = 0; w /= w.sum(1, keepdims=True); return ix[m['src']], w[m['src']]
+def rigid(m, d, ix, w):
+    """Ready-made parts (toast, numerals) follow one bone each."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    if d.get('fix') is None: return
+    P, I = m['P0'], m['I0']; e = np.vstack([I[:, [0,1]], I[:, [1,2]]]); _, c = connected_components(coo_matrix((np.ones(len(e)), (e[:,0], e[:,1])), shape=(len(P),)*2), directed=False); f = d['fix'][cKDTree(d['V']).query(P)[1]]; b = np.full(len(P), -1)
+    for i in np.unique(c): q = c == i; v = f[q]; b[q] = v if (v >= 0).mean() > .5 else -1
+    b = b[m['src']]; q = b >= 0; ix[q] = 0; ix[q, 0] = b[q]; w[q] = (1,0,0,0)
+def wires(d, names, im, nm, S):
+    """Whiskers, rims and chains: tubes painted from one swatch each. A wire between two bones hangs from both."""
+    out, cols = [], []
+    for P, r, col, closed, taper, k, b in d.get('wires') or []:
+        c = tuple(np.round(col, 3)); cols += [] if c in cols else [c]; j = cols.index(c); x = S-10-12*j; im[S-14:S-2, x-6:x+6] = col; nm[S-14:S-2, x-6:x+6] = (0, 0, 1)
+        n = len(P); T = nz(np.gradient(P, axis=0) if not closed else np.roll(P, -1, 0)-np.roll(P, 1, 0)); u = nz(np.cross(T, nz(np.array([.13,.21,.97])))); v = np.cross(T, u); a = np.arange(k)*2*np.pi/k; N = np.cos(a)[None, :, None]*u[:, None]+np.sin(a)[None, :, None]*v[:, None]; rr = r*(np.linspace(1, .15, n) if taper else np.ones(n))
+        Q = (P[:, None]+N*rr[:, None, None]).reshape(-1, 3); F = [t for i in range(n if closed else n-1) for q in range(k) for a0, a1, b0, b1 in [(i*k+q, i*k+(q+1) % k, (i+1) % n*k+q, (i+1) % n*k+(q+1) % k)] for t in ((a0, a1, b1), (a0, b1, b0))]; F = np.array(F); g = np.cross(Q[F[0][1]]-Q[F[0][0]], Q[F[0][2]]-Q[F[0][0]]); F = F if g @ N.reshape(-1, 3)[F[0][0]] > 0 else F[:, ::-1]
+        J = np.zeros((len(Q), 4), int); W = np.zeros((len(Q), 4)); t = np.repeat(np.linspace(0, 1, n), k); J[:, 0] = names.index(b if isinstance(b, str) else b[0]); W[:, 0] = 1
+        if not isinstance(b, str): J[:, 1] = names.index(b[1]); W[:, 0] = 1-t; W[:, 1] = t
+        out.append((Q, N.reshape(-1, 3), np.tile([x/S, (S-8)/S], (len(Q), 1)), F, J, W))
+    return out
 def eyes(m, d, names, im, nm, S, ES=72):
     """Adds the eyeballs, painted into tiles in the strip kept free at the bottom of the atlas."""
     out = []
@@ -69,9 +87,10 @@ def eyes(m, d, names, im, nm, S, ES=72):
     return out
 def main(n, tris, S):
     d = pickle.load(open(f'mesh/{n}.pkl', 'rb')); names = ['root']+list(d['J']); m = low(f'mesh/{n}.npz', f'mesh/{n}_low.npz', tris, 62, 14, d['head']); strip = (72+6)/S; m['U'] = m['U']*[1, 1-strip]; m['T'] = tangents(m); C = d['C'].astype(np.float32)
-    im, nm, ok = bake(m, dict(V=d['V'], C=C, N=d['N']), S); ix, w = weights(m, d, names, d['sig'], dict(jaw=.45))
+    im, nm, ok = bake(m, dict(V=d['V'], C=C, N=d['N']), S); ix, w = weights(m, d, names, d['sig'], dict(jaw=.45, cup=.3, butter=.3, earR=.6, earL=.6)); rigid(m, d, ix, w)
     P, N, U, T, F = [m['P']], [m['N']], [m['U']], [m['T']], [m['F']]; J, W = [ix], [w]; o = len(P[0])
     for p, nn, uv, f, b in eyes(m, d, names, im, nm, S): P.append(p); N.append(nn); U.append(uv); t = nz(np.cross([0,1,.01], nn)); T.append(np.c_[t, np.ones(len(p))]); F.append(f+o); o += len(p); jj = np.zeros((len(p), 4), int); jj[:, 0] = b; ww = np.zeros((len(p), 4)); ww[:, 0] = 1; J.append(jj); W.append(ww)
+    for p, nn, uv, f, jj, ww in wires(d, names, im, nm, S): P.append(p); N.append(nn); U.append(uv); T.append(np.c_[nz(np.cross([.13,1,.21], nn)), np.ones(len(p))]); F.append(f+o); o += len(p); J.append(jj); W.append(ww)
     os.makedirs(f'glb/{n}', exist_ok=True); png(im, f'glb/{n}/{n}_albedo.png'); png(nm*.5+.5, f'glb/{n}/{n}_normal.png')
     k = d['height']/10/d['top']; np.savez(f'mesh/{n}_game.npz', P=np.vstack(P)*k, N=np.vstack(N), U=np.vstack(U), T=np.vstack(T), F=np.vstack(F), J=np.vstack(J), W=np.vstack(W)); pickle.dump(dict(names=names, J={'root': (0,0,0), **d['J']}, parent={'root': None, **{a: b or 'root' for a, b in d['parent'].items()}}, k=k), open(f'mesh/{n}_rig.pkl', 'wb')); print(n, 'scale', round(k, 3), 'verts', len(np.vstack(P)), 'tris', len(np.vstack(F)), 'texels used %.0f%%' % (ok.mean()*100))
 if __name__ == '__main__': main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))

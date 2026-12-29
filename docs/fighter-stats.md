@@ -63,20 +63,27 @@ Ultimate stats with no ultimateframedata figure (walk/run acceleration, jump mom
 | Cassowary | Kick Drum | Kicker | 92 | 18.4 × 5.6 | 2.42 | 0.108 / 1.72 | 2 (36) | 0.96 |
 | Golden eagle | Talon Show | Flyer | 74 | 13.6 × 5, 13 long | 1.95 | 0.072 / 1.28 | 6 (33) | 1.09 |
 | King cobra | Hoodwink | Zoner | 80 | 14.4 × 4.6 | 1.65 | 0.088 / 1.48 | 2 (34) | 1.15 |
+| Aussiedoodle | Sammy | Keep-away | 92 | 13.4 × 6.2, 19 long | 2.15 | 0.1 / 1.62 | 2 (36) | 1.2 |
+| Cat on buttered toast | Toast | Reluctant zoner | 88 | 14 × 5.8 | 1.75 | 0.088 / 1.5 | 2 (33) | 1.24 |
+| Cat with a monocle | Gnocci | Counterpuncher | 86 | 15.4 × 5.4 | 2.05 | 0.095 / 1.58 | 2 (36) | 1.22 |
+| Rat with two numbers | HussHussHuss | Rushdown | 80 | 11.8 × 5.2 | 2.1 | 0.1 / 1.62 | 2 (35) | 1 |
 
 **Long bodies lie down.** With a `body_length`, `height` is measured at the back, so a tiger ducks under some attacks but is a big target from the side.
 **Power** multiplies the damage of every move, and with it the knockback. It's the first dial to turn when a fighter wins too much.
-**Specials.** Every fighter has an up special only. The cobra's zoning is long strikes, not venom, until neutral specials exist.
+**Specials.** The twelve have an up special only, so the cobra's zoning is long strikes, not venom. The guests have a neutral special too, and Toast and Gnocci shoot with their jab ([physics.md](physics.md#special-moves)).
 
 ### Balance
 
-`ai_ladder.gd -- --balance` plays every fighter against every other one, level 9 CPUs on both sides, on all eight stages with hazards on. The last run (792 matches, 132 per fighter) put everyone between 38% and 61% wins, with 15 self-destructs in 3,765 falls. One fighter's figure is uncertain by about ±4 points, and more between runs: the tiger had 53% the run before and 38% in this one with the same values.
+`ai_ladder.gd -- --balance` plays every fighter against every other one, level 9 CPUs on both sides, on all eight stages with hazards on. The last run (480 matches, 60 per fighter) put everyone between 38% and 57% wins, with 7 self-destructs in 2,253 falls. One fighter's figure is uncertain by about ±6 points.
 
-| Croc | Kangaroo | Cobra | Chimp | Gorilla | Wolverine | Eagle | Cassowary | Grizzly | Rhino | Puma | Tiger |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 61% | 57% | 56% | 54% | 52% | 51% | 50% | 49% | 46% | 43% | 43% | 38% |
+| Gnocci | Cobra | Toast | Eagle | Chimp | Gorilla | Puma | Kangaroo |
+|---|---|---|---|---|---|---|---|
+| 57% | 57% | 57% | 57% | 55% | 53% | 53% | 52% |
 
-The crocodile had 61% in both of the last two runs, so it's the first to look at.
+| Cassowary | Croc | Wolverine | Grizzly | Sammy | Tiger | Rhino | HussHussHuss |
+|---|---|---|---|---|---|---|---|
+| 50% | 50% | 50% | 48% | 43% | 42% | 38% | 38% |
+
 This says how the fighters do in the hands of these CPUs. People will find other strengths, so treat it as a starting point for playtests.
 
 ## Test fighters

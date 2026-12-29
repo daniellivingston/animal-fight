@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/gnocci/gnocci_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/gnocci/gnocci_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/counter.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 86.0
+height = 15.4
+radius = 5.4
+crouch_height_ratio = 0.72
+walk_speed = 1.05
+walk_acceleration = 0.13
+initial_dash_speed = 2.05
+dash_frames = 12
+run_speed = 2.05
+run_acceleration = 0.1
+run_turn_frames = 14
+traction = 0.115
+full_hop_height = 36.0
+short_hop_height = 17.5
+air_jump_height = 36.0
+air_speed = 1.18
+air_acceleration_additional = 0.065
+gravity = 0.095
+fall_speed = 1.58
+shield_radius = 12.0
+roll_distance = 30.0
+air_dodge_frames = 49
+
+[resource]
+script = ExtResource("data")
+display_name = "Gnocci"
+species = "Gnocci"
+description = "Cat of means. Waits, sips, punishes: three hot shots, then a refill. Face away when the monocle comes off, because the mog only works on those who look."
+color = Color(0.35, 0.52, 0.86, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

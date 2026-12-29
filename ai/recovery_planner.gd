@@ -15,6 +15,8 @@ extends RefCounted
 const LIMIT := 220
 ## Up special start times are tried every this many frames.
 const SPECIAL_STEP := 5
+## An aimed up special started this far above the ledge heads over the edge.
+const ABOVE_LEDGE := 5.0
 
 enum Phase { AIR, SPECIAL, HELPLESS, DODGE }
 
@@ -83,12 +85,13 @@ class Plan:
 
 
 	## Where an up special that goes wherever the stick points should head from
-	## [param position]: the hanging spot under the nearer ledge, or just over its edge.
+	## [param position]: the hanging spot under the nearer ledge, or just over its
+	## edge (always from above, where the way to the ledge leads past it).
 	func aim(position: Vector2, stage: StageModel, stats: FighterStats) -> Vector2:
 		var ledge := stage.ledge_toward(position)
 		var side := stage.ledge_sides[ledge]
 		var goal := stage.ledge_points[ledge] + Vector2(side * stats.radius * 0.5, -stats.height * 0.8)
-		if steer_high:
+		if steer_high or position.y > stage.ledge_points[ledge].y + ABOVE_LEDGE:
 			goal = stage.ledge_points[ledge] + Vector2(-side * 8.0, 6.0)
 		return (goal - position).normalized()
 

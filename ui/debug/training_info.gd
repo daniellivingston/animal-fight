@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 					hit.attacker_name, hit.move_name, hit.damage, hit.hitstun, hit.hitlag])
 		elif hit:
 			var final_angle := "%.0f°" % hit.final_angle if hit.launch_speed > 0.0 else "…"
-			lines.append("  last: %s %s  %.1f%% (stale ×%.3f)  KB %.1f  angle %.0f° → %s after DI%s" % [
+			lines.append("  last: %s %s  %.1f%% (stale ×%.3f)  KB %.1f  angle %.0f°, %s after DI%s" % [
 					hit.attacker_name, hit.move_name, hit.damage, hit.stale_multiplier, hit.knockback,
 					hit.angle, final_angle, "  CC" if hit.crouch_cancelled else ""])
 			lines.append("        launch %.2f u/f  hitstun %d  hitlag %d  %s" % [

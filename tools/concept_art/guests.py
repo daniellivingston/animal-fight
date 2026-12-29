@@ -35,7 +35,7 @@ def extrude(a, px, depth, colour, soft=1.6, b=.022, step=2):
 def numeral(ch, face='#ffffff', side='#4f7fd8', height=.48, q=220):
     from PIL import Image, ImageDraw, ImageFont
     im = Image.new('L', (q*2, q*2), 0); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(q*1.25)); ImageDraw.Draw(im).text((q, q), ch, 255, font=f, anchor='mm'); a = np.asarray(im)[::-1] > 127; ys = np.nonzero(a)[0]
-    def colour(P, N, d): m = smooth(.55,.80,np.abs(N[:, 2]))[:, None]; g = P[:, 1:2]/height; return (hexc(face)*(.90+.10*g))*m+hexc(side)*(.70+.35*g)*(1-m)
+    def colour(P, N, d): m = (smooth(.55,.80,np.abs(N[:, 2]))*smooth(-.012,-.022,d))[:, None]; g = P[:, 1:2]/height; return (hexc(face)*(.90+.10*g))*m+hexc(side)*(.70+.35*g)*(1-m)
     return extrude(ndi.binary_dilation(a, iterations=3), height/(ys.max()-ys.min()), .070, colour)
 def bread(px=.0045):
     """A slice of toast lying flat, crown forward."""

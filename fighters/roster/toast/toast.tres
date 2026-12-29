@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/toast/toast_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/toast/toast_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/zoner.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 88.0
+height = 14.0
+radius = 5.8
+crouch_height_ratio = 0.78
+walk_speed = 1.0
+walk_acceleration = 0.1
+initial_dash_speed = 1.85
+dash_frames = 13
+run_speed = 1.75
+run_acceleration = 0.08
+run_turn_frames = 17
+traction = 0.1
+full_hop_height = 33.0
+short_hop_height = 16.5
+air_jump_height = 34.0
+air_speed = 1.18
+air_acceleration_additional = 0.065
+gravity = 0.088
+fall_speed = 1.5
+shield_radius = 12.5
+roll_distance = 29.0
+air_dodge_frames = 50
+
+[resource]
+script = ExtResource("data")
+display_name = "Toast"
+species = "Toast"
+description = "Black cat on buttered toast. Fights from afar, unwillingly: two slices in the air, zero interest in your response. Hovering is for looks only, so sweep away."
+color = Color(0.98, 0.78, 0.3, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

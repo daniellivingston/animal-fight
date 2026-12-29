@@ -1,7 +1,7 @@
 class_name KeyframedFighterModel
 extends FighterModel
 ## A rigged model with its own clip for every state and every move, made by
-## tools/fighters. Attack clips are named after the move's slot, last as long as
+## tools/game_art. Attack clips are named after the move's slot, last as long as
 ## the move, and show the hit on its first active frame.
 ##
 ## A one-shot clip is placed by the state's frame rather than played: frame 12
@@ -35,6 +35,9 @@ const _LOOPS: Array[StringName] = [
 
 ## The baked paint. Set here because the .glb carries only the mesh and its clips.
 @export var material: Material
+## Bones that always show the camera their front, like the numerals of a fighter
+## who wants to be read from both sides. They keep the lean the clip gives them.
+@export var bones_facing_camera: Array[StringName] = []
 
 var _player: AnimationPlayer
 var _state_script: Script
@@ -44,15 +47,22 @@ var _jumps_used := 0
 ## Clip and [member Fighter.frame_count] of the latest jump, while rising from it.
 var _jump_clip := &""
 var _jump_frame := 0
+var _visuals: Array[MoveVisual] = []
+var _skeleton: Skeleton3D
 
 
 func _ready() -> void:
 	super()
+	_meshes = _meshes.filter(func(mesh: MeshInstance3D) -> bool: return _pivot.is_ancestor_of(mesh))
+	for child in get_children():
+		if child is MoveVisual:
+			_visuals.append(child as MoveVisual)
+	_skeleton = _pivot.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
 	for mesh in _meshes:
 		mesh.material_override = material
 		# Clips reach far beyond the pose the mesh's bounds were measured in.
 		mesh.extra_cull_margin = 4.0
-	_player = find_children("*", "AnimationPlayer", true, false).front() as AnimationPlayer
+	_player = _pivot.find_children("*", "AnimationPlayer", true, false).front() as AnimationPlayer
 	assert(_player, "KeyframedFighterModel needs an AnimationPlayer in its model")
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for clip in _LOOPS:
@@ -125,11 +135,33 @@ func _pose(fighter: Fighter) -> void:
 	elif not _finish_recovery(fighter):
 		_loop(fighter, &"idle", 1.0, 0.14)
 
-	# Tumbling spins about the middle of the body, not the feet.
+	# Tumbling spins about the middle of the body, not the feet. So does an aimed
+	# dash: its clip flies forward, and the body turns to where the stick pointed.
 	var spin := _tumble_angle(fighter)
+	var attack := state as AttackState
+	var aim := attack.aimed() if attack else Vector2.ZERO
+	if aim != Vector2.ZERO:
+		_yaw = _yaw_toward(fighter.facing if is_zero_approx(aim.x) else signi(roundi(signf(aim.x))))
+		spin = atan2(aim.y, absf(aim.x))
 	var middle := Vector3(0.0, Units.to_meters(fighter.stats.height) * 0.5, 0.0)
 	_pivot.rotation = Vector3(0.0, _yaw, spin)
-	_pivot.position = middle - Basis(Vector3.BACK, spin) * middle + _hitlag_shake(fighter)
+	_pivot.position = middle - _pivot.basis * middle + _hitlag_shake(fighter)
+	_pivot.visible = true
+	for visual in _visuals:
+		if visual.sync(fighter, attack, _yaw):
+			_pivot.visible = false
+	for bone in bones_facing_camera:
+		_face_camera(bone)
+
+
+## Turns [param bone]'s front (+Z) to the camera. Its top keeps pointing where the clip has it on the screen.
+func _face_camera(bone: StringName) -> void:
+	var index := _skeleton.find_bone(bone)
+	var parent := _skeleton.global_basis * _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(index)).basis
+	var top := (_skeleton.global_basis * _skeleton.get_bone_global_pose(index).basis).y.normalized()
+	# Pointing at the camera, it has no direction on the screen: lean on straight up.
+	var up := Vector3(top.x, top.y + 0.3 * absf(top.z), 0.0).normalized()
+	_skeleton.set_bone_pose_rotation(index, (parent.inverse() * Basis(up.cross(Vector3.BACK), up, Vector3.BACK)).get_rotation_quaternion())
 
 
 func _pose_dodge(dodge: DodgeState, entered: bool) -> void:

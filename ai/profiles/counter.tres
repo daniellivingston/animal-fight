@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CpuProfile" format=3]
+
+[ext_resource type="Script" path="res://ai/cpu_personality.gd" id="1_r0y4u"]
+[ext_resource type="Script" path="res://ai/cpu_profile.gd" id="2_6ohyd"]
+
+[sub_resource type="Resource" id="Resource_pmt1u"]
+script = ExtResource("1_r0y4u")
+aggression = -0.2
+air_preference = 0.1
+defense_style = -0.2
+edgeguard_appetite = 0.2
+patience = 0.4
+zoning = 0.35
+
+[resource]
+script = ExtResource("2_6ohyd")
+personality = SubResource("Resource_pmt1u")
+move_weights = Dictionary[StringName, float]({
+&"back_air": 0.3,
+&"down_air": -0.4,
+&"forward_air": 0.3,
+&"forward_tilt": 0.3,
+&"neutral_special": 0.2
+})
+recovery_height = 0.2

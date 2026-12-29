@@ -1,6 +1,6 @@
 # Art direction
 
-**Status: built.** All twelve fighters and eight stages are in the game. The images are in [`concepts/`](../concepts), which Godot ignores.
+**Status: built.** All twelve fighters, the four guests and eight stages are in the game. The images are in [`concepts/`](../concepts), which Godot ignores.
 
 ## Decisions
 
@@ -35,6 +35,21 @@ Heights are of the concept pose, in Smash units (10 = 1 m). In-game stats: [figh
 | King cobra | Hoodwink | Zoner | 80 | 17 | One band broken on top |
 | Wolverine | Short Fuse | Berserker | 79 | 10.5 | Blond mask and blaze |
 | Cassowary | Kick Drum | Kicker | 92 | 21 | Chipped casque |
+
+### Guests
+
+Friends of the house, drawn from life and cuter than the rest: rounder, bigger heads and eyes, no scars. They keep their own names and have no stages of their own.
+
+| Fighter | Who | Role | Weight | Height | Never without |
+|---|---|---|---|---|---|
+| Sammy | Aussiedoodle, blue merle | Keeps you at bark's length | 92 | 13.4 | The tip of the tongue |
+| Toast | Black cat on a hovering slice of buttered toast | Fights from afar, unwillingly | 88 | 14 | That face. It never changes, not even in a toaster. |
+| Gnocci | Tuxedo cat with a moustache and a monocle | Waits, sips, punishes | 86 | 15.4 | Black coffee. The mug stays level through every somersault. |
+| HussHussHuss | Cream-white rat | Two numbers, one joke | 80 | 11.8 | A 6 in the right hand and a 7 in the left |
+
+- **6 stays 6.** A fighter who turns around is rotated, not mirrored, and the numerals always face the camera, so they read from both sides.
+- **Black fur on dark stages.** Toast and Gnocci have a stronger rim light than the others.
+- **The mog.** For half a second Gnocci is a different sculpture, and the world goes black and white out of respect. It is a cat with a jaw, not anybody in particular.
 
 ## Stages
 

@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/toast/toast.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/roster/toast/toast_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="PackedScene" path="res://fighters/roster/toast/toaster.glb" id="toaster"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+[ext_resource type="Shader" path="res://fighters/effects/swirl.gdshader" id="swirl"]
+
+[sub_resource type="ShaderMaterial" id="Swirl"]
+shader = ExtResource("swirl")
+
+[sub_resource type="QuadMesh" id="SwirlQuad"]
+size = Vector2(2.3, 2.3)
+
+[node name="ToastModel" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("material")
+camera_tilt = 0.55
+
+[node name="Pivot" type="Node3D" parent="."]
+unique_name_in_owner = true
+
+[node name="toast" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Toaster" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"up_special"
+first_frame = 1
+last_frame = 24
+path = PackedFloat32Array(3.8, -0, 0, 0, 90.0, 0, 0.981, 3.8, -0, 0, 0, 90.0, 0, 1.3, 3.8, -0, 0, 0, 90.0, 0, 1.28, 3.8, -0, 0, 0, 90.0, 0, 1.2, 3.8, -0, 0, 0, 90.0, 0, 1.2, 3.8, -0.8, 0, 0, 90.0, 0, 1.2, 3.8, -0.8, 0, 0, 90.0, 0, 1.2, 3.8, -0.8, 0, 0, 90.0, 0, 1.2, 3.8, -0, 0, 0, 90.0, 0, 1.2, 3.8, -0, 0, 0, 94.2, 0, 1.2, 3.8, -0, 0, 0, 86.2, 0, 1.2, 3.8, -0, 0, 0, 90.0, 0, 1.2, 3.8, -0, 0, 0, 92.5, 0, 1.2, 3.8, -0, 0, 0, 88.2, 0, 1.2, 3.8, -0, 0, 0, 90.0, 0, 1.2, 3.8, -0, 0, 0, 90.5, 0, 1.2, 3.8, -0, 0, 0, 89.9, 0, 1.2, 3.8, -0, 0, 0, 90.0, 0, 1.13, 3.8, -0, 0, 0, 90.0, 0, 0.962, 3.8, -0, 0, 0, 90.0, 0, 0.728, 3.8, -0, 0, 0, 90.0, 0, 0.472, 3.8, -0, 0, 0, 90.0, 0, 0.238, 3.8, -0, 0, 0, 90.0, 0, 0.0665, 3.8, -0, 0, 0, 90.0, 0, 0)
+stays = true
+on_body = true
+material = ExtResource("paint")
+
+[node name="toaster" parent="Toaster" instance=ExtResource("toaster")]
+
+[node name="Swirl" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 9
+last_frame = 47
+path = PackedFloat32Array(0, 11.4, 6, 0, 0, 0, 0.55, 0, 11.4, 6, 0, 0, 0, 0.552, 0, 11.4, 6, 0, 0, 0, 0.558, 0, 11.4, 6, 0, 0, 0, 0.567, 0, 11.4, 6, 0, 0, 0, 0.58, 0, 11.4, 6, 0, 0, 0, 0.595, 0, 11.4, 6, 0, 0, 0, 0.613, 0, 11.4, 6, 0, 0, 0, 0.633, 0, 11.4, 6, 0, 0, 0, 0.656, 0, 11.4, 6, 0, 0, 0, 0.68, 0, 11.4, 6, 0, 0, 0, 0.705, 0, 11.4, 6, 0, 0, 0, 0.731, 0, 11.4, 6, 0, 0, 0, 0.759, 0, 11.4, 6, 0, 0, 0, 0.786, 0, 11.4, 6, 0, 0, 0, 0.814, 0, 11.4, 6, 0, 0, 0, 0.841, 0, 11.4, 6, 0, 0, 0, 0.869, 0, 11.4, 6, 0, 0, 0, 0.895, 0, 11.4, 6, 0, 0, 0, 0.92, 0, 11.4, 6, 0, 0, 0, 0.944, 0, 11.4, 6, 0, 0, 0, 0.967, 0, 11.4, 6, 0, 0, 0, 0.987, 0, 11.4, 6, 0, 0, 0, 1, 0, 11.4, 6, 0, 0, 0, 1.02, 0, 11.4, 6, 0, 0, 0, 1.03, 0, 11.4, 6, 0, 0, 0, 1.04, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05, 0, 11.4, 6, 0, 0, 0, 1.05)
+
+[node name="Quad" type="MeshInstance3D" parent="Swirl"]
+mesh = SubResource("SwirlQuad")
+material_override = SubResource("Swirl")

@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/projectile_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/gnocci/drop.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+
+[node name="Drop" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("paint")
+follows_path = true
+drop_color = Color(0.36, 0.19, 0.08, 1)
+drop_size = 0.1
+
+[node name="Model" parent="." instance=ExtResource("model")]

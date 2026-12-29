@@ -22,6 +22,10 @@
 [ext_resource type="Resource" path="res://fighters/roster/cassowary/cassowary.tres" id="roster_cassowary"]
 [ext_resource type="Resource" path="res://fighters/roster/eagle/eagle.tres" id="roster_eagle"]
 [ext_resource type="Resource" path="res://fighters/roster/cobra/cobra.tres" id="roster_cobra"]
+[ext_resource type="Resource" path="res://fighters/roster/sammy/sammy.tres" id="roster_sammy"]
+[ext_resource type="Resource" path="res://fighters/roster/toast/toast.tres" id="roster_toast"]
+[ext_resource type="Resource" path="res://fighters/roster/gnocci/gnocci.tres" id="roster_gnocci"]
+[ext_resource type="Resource" path="res://fighters/roster/huss/huss.tres" id="roster_huss"]
 [ext_resource type="Script" path="res://camera/fight_camera.gd" id="6_camera"]
 [ext_resource type="PackedScene" path="res://ui/hud/hud.tscn" id="7_hud"]
 [ext_resource type="PackedScene" path="res://ui/debug/training_info.tscn" id="8_info"]
@@ -34,7 +38,7 @@
 script = ExtResource("1_match")
 stages = Array[Resource]([ExtResource("stage_amazon"), ExtResource("stage_serengeti"), ExtResource("stage_arctic"), ExtResource("stage_himalaya"), ExtResource("stage_outback"), ExtResource("stage_yellowstone"), ExtResource("stage_angkor"), ExtResource("stage_tokyo")])
 fighter_scene = ExtResource("3_fighter")
-roster = Array[Resource]([ExtResource("roster_gorilla"), ExtResource("roster_tiger"), ExtResource("roster_puma"), ExtResource("roster_rhino"), ExtResource("roster_croc"), ExtResource("roster_wolverine"), ExtResource("roster_grizzly"), ExtResource("roster_chimp"), ExtResource("roster_kangaroo"), ExtResource("roster_cassowary"), ExtResource("roster_eagle"), ExtResource("roster_cobra")])
+roster = Array[Resource]([ExtResource("roster_gorilla"), ExtResource("roster_tiger"), ExtResource("roster_puma"), ExtResource("roster_rhino"), ExtResource("roster_croc"), ExtResource("roster_wolverine"), ExtResource("roster_grizzly"), ExtResource("roster_chimp"), ExtResource("roster_kangaroo"), ExtResource("roster_cassowary"), ExtResource("roster_eagle"), ExtResource("roster_cobra"), ExtResource("roster_sammy"), ExtResource("roster_toast"), ExtResource("roster_gnocci"), ExtResource("roster_huss")])
 
 [node name="Fighters" type="Node3D" parent="."]
 unique_name_in_owner = true

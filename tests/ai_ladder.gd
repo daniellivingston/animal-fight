@@ -15,6 +15,8 @@ extends SceneTree
 ## Balance: every character against every other one on every stage in turn, both
 ## at --level=9, with win rates per character and self-destructs per stage.
 ##   Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --balance --rounds=2 --shard=1/4
+##   (--focus=toast,huss plays only the pairs with one of these; --log-moves prints
+##   each move's uses, hits, damage and KOs)
 ## Each match prints a RESULT line, so shards can be added up.
 ##
 ## Benchmark: CPU level 9 vs level 9, timing every CpuController.poll().
@@ -165,6 +167,10 @@ func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats:
 	var self_destructs := [0, 0]
 	var hazard_hits := [0, 0]
 	var log_sd := _options.has("log-sd")
+	# Move name -> [uses, hits, damage, KOs], per fighter. The KO goes to the last move that hit.
+	var moves: Array[Dictionary] = [{}, {}]
+	var last_hit: Array[String] = ["", ""]
+	var entered := [-1, -1]
 	CpuController.debug_log = _options.has("log-plans")
 	var history: Array[PackedStringArray] = [PackedStringArray(), PackedStringArray()]
 	for i in 2:
@@ -173,8 +179,12 @@ func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats:
 		fighter.hit_taken.connect(func(info: HitInfo) -> void:
 			if not info.shielded:
 				safe_since_hit[index] = false
-				hazard_hits[index] += int(info.attacker_name != characters[1 - index].display_name))
+				hazard_hits[index] += int(info.attacker_name != characters[1 - index].display_name)
+				last_hit[index] = info.move_name
+				_count(moves[1 - index], info.move_name, Vector4(0.0, 1.0, info.damage, 0.0)))
 		fighter.knocked_out.connect(func(_f: Fighter) -> void:
+			if not safe_since_hit[index]:
+				_count(moves[1 - index], last_hit[index], Vector4(0.0, 0.0, 0.0, 1.0))
 			if safe_since_hit[index]:
 				self_destructs[index] += 1
 				if log_sd:
@@ -188,6 +198,10 @@ func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats:
 			if f.hitlag_frames == 0 and (f.grounded and not (f.state is HitstunState or f.state is KnockdownState) \
 					or f.state is LedgeHangState or f.state is RespawnState):
 				safe_since_hit[i] = true
+			var attack := f.current_attack()
+			if attack and f.state_entered != entered[i]:
+				_count(moves[i], attack.move.display_name, Vector4(1.0, 0.0, 0.0, 0.0))
+			entered[i] = f.state_entered
 		if log_sd:
 			for i in 2:
 				var f := world.fighters[i]
@@ -215,8 +229,17 @@ func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats:
 		s.hazard_hits += hazard_hits[i]
 		s.frames += world.frame
 		s.telemetry.merge(cpus[i].telemetry)
+	if _options.has("log-moves"):
+		for i in 2:
+			for move: String in moves[i]:
+				var c: Vector4 = moves[i][move]
+				print("MOVE\t%s\t%s\t%d\t%d\t%.1f\t%d" % [characters[i].species, move, c.x, c.y, c.z, c.w])
 	world.free()
 	return winner
+
+
+func _count(moves: Dictionary, move: String, add: Vector4) -> void:
+	moves[move] = moves.get(move, Vector4.ZERO) + add
 
 
 ## Every pair of characters, on the stages in turn. Shards take every n-th match.
@@ -228,9 +251,12 @@ func _balance() -> void:
 	var shard := _option("shard", "1/1").split("/")
 	var wins: Dictionary[String, Vector2i] = {}
 	var match_number := -1
+	var focus := _option("focus", "").split(",", false)
 	for round in int(_option("rounds", "1")):
 		for i in roster.size():
 			for j in range(i + 1, roster.size()):
+				if not focus.is_empty() and not focus.has(names[i]) and not focus.has(names[j]):
+					continue
 				match_number += 1
 				if match_number % int(shard[1]) != int(shard[0]) - 1:
 					continue

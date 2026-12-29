@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/sammy/sammy_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/sammy/sammy_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 92.0
+height = 13.4
+radius = 6.2
+body_length = 19.0
+crouch_height_ratio = 0.74
+walk_speed = 1.25
+walk_acceleration = 0.15
+initial_dash_speed = 2.1
+dash_frames = 11
+run_speed = 2.15
+run_acceleration = 0.115
+run_turn_frames = 15
+traction = 0.115
+full_hop_height = 36.0
+short_hop_height = 17.5
+air_jump_height = 36.0
+air_speed = 1.16
+air_acceleration_additional = 0.065
+gravity = 0.1
+fall_speed = 1.62
+shield_radius = 12.5
+roll_distance = 30.0
+air_dodge_frames = 49
+
+[resource]
+script = ExtResource("data")
+display_name = "Sammy"
+species = "Sammy"
+description = "Aussiedoodle. Keeps you at bark's length: quick with his head, slow to anger, and convinced that everybody wants to play. The bark sends anything back but gives you nothing at point-blank."
+color = Color(0.55, 0.66, 0.8, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/projectile_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/toast/pat.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+
+[node name="Pat" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("paint")
+tumble = Vector3(0, 0, -17)
+drop_color = Color(1, 0.88, 0.42, 1)
+drop_size = 0.15
+
+[node name="Model" parent="." instance=ExtResource("model")]

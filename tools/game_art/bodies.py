@@ -129,6 +129,6 @@ def paw(s, p, q, claw):
 if __name__ == '__main__':
     import pickle
     import importlib
-    n = sys.argv[1]; s = next(getattr(m, n) for m in map(importlib.import_module, ('bodies','bodies_quad','bodies_biped')) if hasattr(m, n))(); s.save(f'mesh/{n}.npz')
+    n = sys.argv[1]; s = next(getattr(m, n) for m in map(importlib.import_module, ('bodies','bodies_quad','bodies_biped','bodies_guests')) if hasattr(m, n))(); s.save(f'mesh/{n}.npz')
     ops = [{k: v for k, v in o.items() if k in ('t','c','R','r','a','b','ra','rb','flat','rd','bone','op')} for o in s.ops]
-    pickle.dump(dict(ops=ops, J=s.J, parent=s.parent, eyes=s.eyes, height=s.height, top=s.top, head=s.head, sig=s.sig, V=s.V, F=s.F, N=s.Ns, C=s.C), open(f'mesh/{n}.pkl', 'wb')); print(n, len(s.V), 'verts', s.V.min(0), s.V.max(0))
+    pickle.dump(dict(ops=ops, J=s.J, parent=s.parent, eyes=s.eyes, height=s.height, top=s.top, head=s.head, sig=s.sig, V=s.V, F=s.F, N=s.Ns, C=s.C, fix=getattr(s, 'fix', None), wires=[(*w, b) for w, b in zip(getattr(s, 'wires', []), getattr(s, 'wb', []))]), open(f'mesh/{n}.pkl', 'wb')); print(n, len(s.V), 'verts', s.V.min(0), s.V.max(0))

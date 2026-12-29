@@ -14,7 +14,10 @@ class Rig:
     """limbs: name -> dict(chain=[upper, lower, (hock,) end], pole=vector, kind)"""
     def __init__(s, n, limbs, base, spin_center, tail=()):
         d = pickle.load(open(f'mesh/{n}_rig.pkl', 'rb')); s.n, s.names, s.parent, s.k = n, d['names'], d['parent'], d['k']; s.J = {a: np.array(b, float) for a, b in d['J'].items()}; s.limbs, s.base, s.c, s.tail = limbs, base, np.array(spin_center, float), tail; s.anims = {}
-        s.limb_bones = {b for l in limbs.values() for b in l['chain']}; s.wings = {b for b in s.names for w in WING if b[:-1] == w} if 'tertR' in s.names else set()
+        s.limb_bones = {b for l in limbs.values() for b in l['chain']}; s.late = set()
+        for _ in s.names: s.late |= {b for b in s.names if b not in s.limb_bones and (s.parent[b] in s.late or s.parent[b] in s.limb_bones)}          # what hands hold
+        up = lambda b: 0 if not s.parent[b] else 1+up(s.parent[b]); s.order = sorted(s.names[1:], key=up); s.flops = []
+        s.wings = {b for b in s.names for w in WING if b[:-1] == w} if 'tertR' in s.names else set()
     def norm(s, pose):
         """Flat dict of numbers, so keys can be blended one value at a time."""
         out = {}
@@ -25,15 +28,18 @@ class Rig:
     def solve(s, f):
         g = lambda q, d=0.0: f.get(q, d); vec = lambda q: np.array([g(f'{q}.{i}') for i in range(3)]); R, X = {}, {}
         Rt = eul(g('spin'), g('turn'), g('roll')); R['root'] = Rt; X['root'] = s.c+vec('all')-Rt @ s.c
-        for b in s.names[1:]:
-            if b in s.wings: continue
+        def free(b):
+            p = s.parent[b]; X[b] = X[p]+R[p] @ (s.J[b]-s.J[p]+vec(b+'o')+(vec('root') if b == 'hips' else 0)); R[b] = (eul(0, g('turn')) if g(b+'a') > 1.5 else R['root' if g(b+'a') else p]) @ eul(g(b+'.0', g(b)), g(b+'.1'), g(b+'.2'))
+        for b in s.order:
+            if b in s.wings or b in s.late: continue
             if b in s.limb_bones and b not in [l['chain'][0] for l in s.limbs.values()]: continue
-            p = s.parent[b]; X[b] = X[p]+R[p] @ (s.J[b]-s.J[p]+(vec('root') if b == 'hips' else 0))      # 'root' moves the body over planted hands and feet, 'all' moves everything
-            if b in s.limb_bones: continue
-            R[b] = R['root' if g(b+'a') else p] @ eul(g(b+'.0', g(b)), g(b+'.1'), g(b+'.2'))                      # channel 'a': angles are given against the whole body, not the parent bone
+            if b in s.limb_bones: p = s.parent[b]; X[b] = X[p]+R[p] @ (s.J[b]-s.J[p]); continue
+            free(b)                      # 'root' moves the body over planted hands and feet, 'all' moves everything, '<bone>o' one bone; '<bone>a': angles against the whole body (1) or the ground (2), not the parent bone
         for name, l in s.limbs.items():
             ch = l['chain']; end = ch[-1]; J = s.J; t = J[end]+vec(name); t = X['root']+R['root'] @ t
             side = 1 if J[ch[0]][2] > 0 else -1; a = X[ch[0]]+R[s.parent[ch[0]]] @ vec(name+'s'); pole = R['root'] @ (np.array(l['pole'])*[1,1,side]+vec(name+'p')*[1,1,side])
+            c = g(name+'c')
+            if c: b = s.parent[ch[0]]; t = t*(1-c)+(X[b]+R[b] @ (J[end]+vec(name)-J[b]))*c; pole = pole*(1-c)+(R[b] @ (np.array(l['pole'])*[1,1,side]))*c      # 'c': the target rides on the body instead of the ground
             if l.get('hock'):
                 reach = np.linalg.norm(J[ch[1]]-J[ch[0]])+np.linalg.norm(J[ch[2]]-J[ch[1]]); rest = J[ch[3]]-J[ch[2]]; Rh = R['root'] @ eul(g(name+'k')); hk = t-Rh @ rest
                 if np.linalg.norm(hk-a) > reach*.985:                       # leg stretched out: the hock lines up with it
@@ -49,6 +55,8 @@ class Rig:
             else: low = R[lo]
             flat = R['root'] @ eul(g(name+'r'), 0, 0); follow = low @ eul(g(name+'f')); w = np.clip(g(name+'g', 1.0), 0, 1); R[end] = Ro.from_matrix(np.stack([follow, flat])).as_matrix()[1] if w >= 1 else follow if w <= 0 else slerp(follow, flat, w)
         if s.wings: s.fold(g, R, X)
+        for b in s.order:
+            if b in s.late: free(b)
         return R, X
     def fold(s, g, R, X):
         """Wings: w spread (0 folded along the body, 1 as sculpted, flat to the side), then e up, s swept back, p pitched, t tips bent up."""
@@ -72,6 +80,7 @@ class Rig:
         else: ks = [(f, e, {**s.b0, **s.norm(p)}) for f, e, p in src]; poses = [s.key(ks, i) for i in range(length+1)]
         sol = [s.solve(p) for p in poses]
         if s.tail and tail: s.follow(sol, loop, tail, poses)
+        for b, hang, stiff in s.flops: s.flop(sol, loop, b, np.array(hang, float), stiff)
         s.anims[name] = sol
     def follow(s, sol, loop, amt, poses):
         """The tail lags behind the hips and settles like a damped spring."""
@@ -86,6 +95,14 @@ class Rig:
                     if q['p'] is None: q['p'] = goal.copy()
                     k = (.34-.045*j)/max(amt, .3); q['v'] = (q['v']+(goal-q['p'])*k*.5)*.70; q['p'] = q['p']+q['v']+(goal-q['p'])*k*.5; dr = nz(q['p']-pos)
                     a = nz(rest[j]); ax = np.cross(a, dr); sn = np.linalg.norm(ax); an = np.arctan2(sn, a @ dr); R[b] = Ro.from_rotvec(ax/(sn+1e-9)*an).as_matrix(); X[b] = pos; q['p'] = pos+dr*np.linalg.norm(rest[j]); pos = q['p']
+    def flop(s, sol, loop, b, hang, k):
+        """A loose ear: swings after its parent and hangs a little toward the ground."""
+        L = np.linalg.norm(hang); p = s.parent[b]; q = v = None
+        for lap in range(2 if loop else 1):
+            for R, X in sol:
+                o = X[p]+R[p] @ (s.J[b]-s.J[p]); goal = o+nz(R[p] @ hang*.75+np.array([0,-L*.25,0]))*L
+                if q is None: q = goal.copy(); v = np.zeros(3)
+                v = (v+(goal-q)*k)*.78; q = q+v; d = nz(q-o); q = o+d*L; a = nz(R[p] @ hang); ax = np.cross(a, d); sn = np.linalg.norm(ax); an = np.clip(np.arctan2(sn, a @ d), 0, 1.5); R[b] = Ro.from_rotvec(ax/(sn+1e-9)*an).as_matrix() @ R[p]; X[b] = o
     def tip(s, name, frame_, bone, off=(0,0,0)): R, X = s.anims[name][min(frame_, len(s.anims[name])-1)]; return (X[bone]+R[bone] @ np.array(off))*s.k
     # --- export
     def glb(s, path, fps=60):

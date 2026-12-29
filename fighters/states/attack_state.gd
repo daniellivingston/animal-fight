@@ -162,6 +162,9 @@ func on_left_ground() -> void:
 
 
 func stops_at_edges() -> bool:
+	# An aimed dash goes wherever it was aimed, off the ground included.
+	if move.motion_aim_speed > 0.0:
+		return not move.is_in_motion(frame)
 	return move.motion_velocity.y <= 0.0
 
 

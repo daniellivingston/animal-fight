@@ -1,0 +1,111 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/gnocci/gnocci.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/roster/gnocci/gnocci_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="PackedScene" path="res://fighters/roster/gnocci/pot.glb" id="pot"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+[ext_resource type="PackedScene" path="res://fighters/roster/gnocci/stream.glb" id="stream"]
+[ext_resource type="PackedScene" path="res://fighters/roster/gnocci/mog.glb" id="mog"]
+[ext_resource type="Material" path="res://fighters/roster/gnocci/mog_material.tres" id="mog_paint"]
+[ext_resource type="Shader" path="res://fighters/effects/rays.gdshader" id="rays"]
+[ext_resource type="Shader" path="res://fighters/effects/drain.gdshader" id="drain"]
+[ext_resource type="Shader" path="res://fighters/effects/dash.gdshader" id="dash"]
+
+[sub_resource type="ShaderMaterial" id="Rays"]
+shader = ExtResource("rays")
+shader_parameter/color = Color(1, 1, 1, 1)
+shader_parameter/color_two = Color(0.58, 0.58, 0.58, 1)
+shader_parameter/rays = 16.0
+shader_parameter/opening = 0.18
+shader_parameter/closing = 0.15
+
+[sub_resource type="QuadMesh" id="RaysQuad"]
+size = Vector2(8.4, 8.4)
+
+[sub_resource type="ShaderMaterial" id="Drain"]
+shader = ExtResource("drain")
+
+[sub_resource type="ShaderMaterial" id="Rush"]
+shader = ExtResource("dash")
+
+[sub_resource type="QuadMesh" id="RushQuad"]
+size = Vector2(3.4, 1.5)
+
+[node name="GnocciModel" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("material")
+camera_tilt = 0.5
+
+[node name="Pivot" type="Node3D" parent="."]
+unique_name_in_owner = true
+
+[node name="gnocci" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Pot" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"refill"
+first_frame = 2
+last_frame = 42
+path = PackedFloat32Array(9.91, 14.9, 1.96, 0, 180.0, 0, 0, 9.99, 14.9, 1.91, 0, 180.0, 0, 0.635, 10.1, 14.8, 1.85, 0, 180.0, 0, 0.926, 10.2, 14.7, 1.78, 0, 180.0, 0, 0.989, 10.3, 14.7, 1.72, 0, 180.0, 0, 0.942, 10.4, 14.6, 1.66, 0, 180.0, 0, 0.9, 10.4, 14.6, 1.63, 0, 180.0, 0, 0.9, 10.3, 14.3, 1.61, 6.45, 180.0, 0, 0.9, 9.91, 13.8, 1.61, 21.8, 180.0, 0, 0.9, 9.47, 13.1, 1.61, 40.2, 180.0, 0, 0.9, 9.1, 12.6, 1.61, 55.6, 180.0, 0, 0.9, 8.94, 12.4, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.4, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.3, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.2, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.2, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.2, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.2, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.2, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.2, 1.61, 62.0, 180.0, 0, 0.9, 8.94, 12.2, 1.61, 62.0, 180.0, 0, 0.9, 9.1, 12.4, 1.61, 55.6, 180.0, 0, 0.9, 9.31, 13.2, 1.57, 40.2, 180.0, 0, 0.9, 9.38, 14.5, 1.47, 21.8, 180.0, 0, 0.9, 9.31, 15.7, 1.33, 6.45, 180.0, 0, 0.9, 9.1, 16.5, 1.21, 0, 180.0, 0, 0.9, 8.95, 16.8, 1.15, 0, 180.0, 0, 0.9, 8.98, 16.7, 1.18, 0, 180.0, 0, 0.806, 9.05, 16.6, 1.27, 0, 180.0, 0, 0.583, 9.17, 16.3, 1.39, 0, 180.0, 0, 0.317, 9.31, 16.0, 1.53, 0, 180.0, 0, 0.0936, 9.46, 15.8, 1.67, 0, 180.0, 0, 0)
+on_body = true
+material = ExtResource("paint")
+
+[node name="pot" parent="Pot" instance=ExtResource("pot")]
+
+[node name="Stream" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"refill"
+first_frame = 13
+last_frame = 31
+path = PackedFloat32Array(6.34, 12.7, 1.81, 0, 0, 0, 0.8, 6.34, 12.7, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.6, 1.81, 0, 0, 0, 0.8, 6.34, 12.5, 1.81, 0, 0, 0, 0.8, 6.34, 12.5, 1.81, 0, 0, 0, 0.8, 6.34, 12.5, 1.81, 0, 0, 0, 0.8, 6.34, 12.5, 1.81, 0, 0, 0, 0.8, 6.34, 12.5, 1.81, 0, 0, 0, 0.8, 6.34, 12.5, 1.81, 0, 0, 0, 0.8, 6.34, 12.5, 1.81, 0, 0, 0, 0.8)
+on_body = true
+material = ExtResource("paint")
+
+[node name="stream" parent="Stream" instance=ExtResource("stream")]
+
+[node name="Mog" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 27
+last_frame = 63
+path = PackedFloat32Array(0, 0, 6, 0, -90.0, 0, 1.07, 0, 0, 6, 0, -90.0, 0, 1.22, 0, 0, 6, 0, -90.0, 0, 1.22, 0, 0, 6, 0, -90.0, 0, 1.16, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.18, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.12, 0, 0, 6, 0, -90.0, 0, 1.04, 0, 0, 6, 0, -90.0, 0, 0.864, 0, 0, 6, 0, -90.0, 0, 0.648, 0, 0, 6, 0, -90.0, 0, 0.468, 0, 0, 6, 0, -90.0, 0, 0.392)
+turns = false
+replaces_body = true
+material = ExtResource("mog_paint")
+
+[node name="mog" parent="Mog" instance=ExtResource("mog")]
+
+[node name="Rays" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 27
+last_frame = 63
+path = PackedFloat32Array(0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.55, 0, 13.0, -9, 0, 0, 0, 0.62, 0, 13.0, -9, 0, 0, 0, 0.775, 0, 13.0, -9, 0, 0, 0, 0.93, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1, 0, 13.0, -9, 0, 0, 0, 1)
+turns = false
+
+[node name="Quad" type="MeshInstance3D" parent="Rays"]
+mesh = SubResource("RaysQuad")
+material_override = SubResource("Rays")
+
+[node name="Drain" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 21
+last_frame = 66
+path = PackedFloat32Array(0, 0, 0, 0, 0, 0, 1)
+turns = false
+screen_material = SubResource("Drain")
+
+[node name="Rush" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"up_special"
+first_frame = 13
+last_frame = 27
+path = PackedFloat32Array(-17.0, 7.7, 3, 0, 0, 0, 1)
+aims = true
+
+[node name="Quad" type="MeshInstance3D" parent="Rush"]
+mesh = SubResource("RushQuad")
+material_override = SubResource("Rush")

@@ -116,7 +116,7 @@ Any `MoveData` can fire `projectiles` (`ProjectileData`). One in flight is a `Pr
 
 ## Special moves
 
-Neutral, side, up and down special are moveset slots like any other; an empty one does nothing. What the guests' specials needed is available to every move:
+Neutral, side, up and down special are moveset slots like any other; an empty one does nothing. What the guests' specials needed is available to every move. Side and down specials work the same way; nobody has one yet.
 
 | Option | What it does |
 |---|---|
@@ -130,6 +130,17 @@ Neutral, side, up and down special are moveset slots like any other; an empty on
 | `MoveData.motion_aim_speed`, `motion_end_speed` | The motion is a dash wherever the stick points on its first frame, and keeps that share of its speed afterwards. |
 | `MoveData.continues_on_landing` | Landing doesn't interrupt it. |
 | `MoveData.grown`, `grown_from`, `grown_to` | A bigger hurtbox for a while. |
+
+| Special | Fighter | Made of |
+|---|---|---|
+| Bark | Sammy | Three hitboxes further and further out, all pushing `away` and `reflects`; the one at the nose barely pushes |
+| Buttered Cat Paradox | Toast | Four groups of `set_knockback` hits that hold the victim, a launching fifth, `continues_on_landing` |
+| Frame Mog | Gnocci | One very big hitbox, `only_if_watching`, `grown` |
+| 67 | HussHussHuss | Four held hits, then a launch with `jackpot_percent` 67 |
+| Espresso Shot | Gnocci (jab) | A projectile with gravity, `supply` 3, `refill` |
+| Caffeine Rush | Gnocci (up) | `motion_aim_speed` |
+
+A special's props and effects are `MoveVisual` nodes in the fighter's scene: a toaster, a tennis ball, the rings of a bark, another body. They're placed by the move's frame like the clips, so rollbacks and hitlag need no care.
 
 ## Stage hazards
 

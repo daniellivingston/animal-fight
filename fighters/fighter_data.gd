@@ -19,4 +19,4 @@ extends Resource
 
 ## How it's listed in menus: the names are puns, so the animal comes first.
 func menu_name() -> String:
-	return "%s · %s" % [species, display_name] if species else display_name
+	return "%s · %s" % [species, display_name] if species and species != display_name else display_name

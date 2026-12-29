@@ -208,6 +208,7 @@ func _run() -> void:
 		_test_stick_thresholds,
 		_test_stick_sources,
 		_test_roster,
+		_test_font_has_every_character,
 		_test_short_hop_airtime,
 		_test_soft_platforms,
 		_test_ledge_grab,
@@ -492,6 +493,8 @@ func _test_roster() -> void:
 	_check(roster.size() >= 2, "found %d roster characters" % roster.size())
 	for data in roster:
 		_test_model(data)
+		await _test_move_visuals(data)
+		await _test_model_spins_in_place(data)
 		await _test_jump_heights(data)
 		await _test_ground_speeds(data)
 		await _test_fall_speeds(data)
@@ -524,6 +527,110 @@ func _test_keyframed_clips(model: KeyframedFighterModel, data: FighterData) -> v
 		if player.has_animation(property.name):
 			_near(player.get_animation(property.name).length * 60.0, move.total_frames, 1.01,
 					"%s %s: clip length in frames" % [data.display_name, property.name])
+
+
+## Desktops borrow missing characters from the system's fonts, browsers can't:
+## whatever a script or scene writes has to be in the built-in font.
+func _test_font_has_every_character() -> void:
+	var font := ThemeDB.fallback_font
+	var folders: Array[String] = ["res://ui", "res://match", "res://fighters", "res://stages", "res://net", "res://combat"]
+	var files := 0
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for child in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(child))
+		for file in DirAccess.get_files_at(folder):
+			if not file.get_extension() in ["gd", "tscn", "tres"]:
+				continue
+			files += 1
+			var missing := ""
+			for line in FileAccess.get_file_as_string(folder.path_join(file)).split("\n"):
+				if line.strip_edges().begins_with("#"):
+					continue
+				for i in line.length():
+					var code := line.unicode_at(i)
+					if code > 126 and not font.has_char(code):
+						missing += line[i]
+			_check(missing.is_empty(), "%s: the font has every character (not %s)" % [file, missing])
+	_check(files > 50, "looked through the scripts and scenes (%d)" % files)
+
+
+## Props and effects: on their move's frames and no others, and never beside the
+## body they stand in for.
+func _test_move_visuals(data: FighterData) -> void:
+	var slots: Dictionary[StringName, bool] = {}
+	var world := _world()
+	var fighter := _add_fighter(world, data, Vector3.ZERO, func(_f: int) -> InputFrame: return _input())
+	for child in fighter.model.get_children():
+		var visual := child as MoveVisual
+		if not visual:
+			continue
+		var name := "%s's %s" % [data.display_name, visual.name]
+		var move := data.moveset.get_move(visual.slot)
+		_check(move != null, "%s belongs to a move (%s)" % [name, visual.slot])
+		if move:
+			slots[visual.slot] = true
+			_check(visual.first_frame >= 1 and visual.first_frame <= visual.last_frame and visual.last_frame <= move.total_frames,
+					"%s is there during the move (%d-%d of %d)" % [name, visual.first_frame, visual.last_frame, move.total_frames])
+		var rows := visual.path.size() / float(MoveVisual.VALUES)
+		_check(rows == 1.0 or rows == visual.last_frame - visual.first_frame + 1, "%s has a place for every frame (%.1f)" % [name, rows])
+	for slot in slots:
+		for facing: int in [1, -1]:
+			fighter.spawn(Vector3.ZERO)
+			fighter.facing = facing
+			fighter.start_attack(slot, data.moveset.get_move(slot))
+			var wrong := 0
+			while fighter.current_attack():
+				fighter.sync_visuals()
+				var replaced := false
+				for child in fighter.model.get_children():
+					var visual := child as MoveVisual
+					if visual:
+						var frame := fighter.current_attack().frame
+						var due := visual.slot == slot and frame >= visual.first_frame and frame <= visual.last_frame
+						wrong += int(visual.visible != due or not visual.global_transform.is_finite())
+						replaced = replaced or (due and visual.replaces_body)
+				wrong += int((fighter.model.get_node("Pivot") as Node3D).visible == replaced)
+				await _frames(1)
+			fighter.sync_visuals()
+			for child in fighter.model.get_children():
+				wrong += int(child is MoveVisual and (child as MoveVisual).visible)
+			_check(wrong == 0, "%s %s facing %d shows the right things on the right frames (%d wrong)" % [data.display_name, slot, facing, wrong])
+	world.free()
+
+
+## A tumbling body, and one that turns toward its aimed dash, turns about its
+## middle: the picture stays on the hurtbox, whichever way it faces.
+func _test_model_spins_in_place(data: FighterData) -> void:
+	var world := _world()
+	var fighter := _add_fighter(world, data, Vector3(0.0, 20.0, 0.0), func(_f: int) -> InputFrame: return _input())
+	var pivot := fighter.model.get_node("Pivot") as Node3D
+	var middle := Vector3(0.0, Units.to_meters(data.stats.height) * 0.5, 0.0)
+	var special := data.moveset.up_special
+	for facing: int in [1, -1]:
+		var worst := 0.0
+		var turned := 0.0
+		fighter.spawn(Vector3(0.0, 20.0, 0.0))
+		fighter.facing = facing
+		fighter.velocity_knockback = Vector2(facing * -2.0, 1.0)
+		fighter.change_state(HitstunState.new(fighter, 40, true))
+		for i in 40:
+			await _frames(1)
+			fighter.sync_visuals()
+			worst = maxf(worst, (pivot.transform * middle).distance_to(middle))
+			turned = maxf(turned, absf(pivot.rotation.z))
+		_check(turned > 1.0 and worst < 0.01, "%s tumbles in place facing %d (turned %.1f, off by %.2f m)" % [data.display_name, facing, turned, worst])
+		if special and special.motion_aim_speed > 0.0:
+			fighter.spawn(Vector3(0.0, 20.0, 0.0))
+			fighter.facing = facing
+			fighter.start_attack(&"up_special", special)
+			worst = 0.0
+			for i in special.motion_end:
+				await _frames(1)
+				fighter.sync_visuals()
+				worst = maxf(worst, (pivot.transform * middle).distance_to(middle))
+			_check(worst < 0.01, "%s dashes in place facing %d (off by %.2f m)" % [data.display_name, facing, worst])
+	world.free()
 
 
 func _test_jump_heights(data: FighterData) -> void:
@@ -1179,9 +1286,12 @@ func _test_special_hitboxes() -> void:
 func _test_aimed_motion() -> void:
 	var gadget := _gadget()
 	var move := gadget.moveset.up_special
-	for aim: Vector2 in [Vector2.ZERO, Vector2(1.0, 0.0), Vector2(-0.7, 0.7), Vector2(0.0, 1.0)]:
+	for test: Array in [[Vector2.ZERO, 3.0], [Vector2(1.0, 0.0), 3.0], [Vector2(-0.7, 0.7), 3.0], [Vector2(0.0, 1.0), 3.0],
+			[Vector2(1.0, 0.0), 0.0], [Vector2(-0.7, 0.7), 0.0], [Vector2.ZERO, 0.0]]:
+		var aim: Vector2 = test[0]
+		var height: float = test[1]
 		var world := _world()
-		var fighter := _add_fighter(world, gadget, Vector3(0.0, 3.0, 0.0), func(f: int) -> InputFrame:
+		var fighter := _add_fighter(world, gadget, Vector3(0.0, height, 0.0), func(f: int) -> InputFrame:
 			var input := _input(Vector2(0.0, 1.0) if f == 2 else aim if f > 2 else Vector2.ZERO)
 			input.special = f == 2
 			return input)
@@ -1190,7 +1300,7 @@ func _test_aimed_motion() -> void:
 		await _frames(10)
 		var went := (Units.point_to_units(fighter.global_position) - from) / 10.0
 		var expected := (aim.normalized() if aim != Vector2.ZERO else Vector2(0.0, 1.0)) * move.motion_aim_speed
-		_check(went.distance_to(expected) < 0.5, "aimed %s it dashes %s (%s)" % [aim, expected, went])
+		_check(went.distance_to(expected) < 0.5, "aimed %s from %.0f m it dashes %s (%s)" % [aim, height, expected, went])
 		world.free()
 
 #endregion
@@ -3004,6 +3114,9 @@ func _test_recovery_fidelity() -> void:
 		[BEAR, Vector2(100, -40), Vector2(0, -2.8), true, 0, -1, 1],
 		[_gadget(), Vector2(110, -45), Vector2(0, -1.0), false, 1, 1, 12],
 		[_gadget(), Vector2(-118, 4), Vector2(0, -2.0), false, 0, -1, 3],
+		# Beside and above the ledge: a stick that points down too early would fast-fall.
+		[_gadget(), Vector2(91, -3), Vector2(0, 0), false, 1, -1, 1],
+		[_gadget(), Vector2(100, 40), Vector2(-0.5, 0.5), false, 1, -1, 1],
 	]
 	for c in cases:
 		var data: FighterData = c[0]

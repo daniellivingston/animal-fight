@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/sammy/sammy.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/roster/sammy/sammy_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="Shader" path="res://fighters/effects/waves.gdshader" id="waves"]
+[ext_resource type="PackedScene" path="res://fighters/roster/sammy/ball.glb" id="ball"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+
+[sub_resource type="ShaderMaterial" id="Rings"]
+shader = ExtResource("waves")
+shader_parameter/half_angle = 0.5
+
+[sub_resource type="QuadMesh" id="RingsQuad"]
+size = Vector2(3.5, 3.5)
+center_offset = Vector3(1.75, 0, 0)
+
+[node name="SammyModel" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("material")
+camera_tilt = 0.5
+
+[node name="Pivot" type="Node3D" parent="."]
+unique_name_in_owner = true
+
+[node name="sammy" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Rings" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 14
+last_frame = 30
+path = PackedFloat32Array(8.71, 5.21, 4, 4, 0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Rings"]
+mesh = SubResource("RingsQuad")
+material_override = SubResource("Rings")
+
+[node name="Ball" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"up_special"
+first_frame = 1
+last_frame = 44
+path = PackedFloat32Array(7.51, 11.2, 0, 0, 0, -23.0, 1, 5.99, 12.0, 0, 0, 0, -46.0, 1, 4.92, 12.3, 0, 0, 0, -69.0, 1, 4.55, 12.4, 0, 0, 0, -92.0, 1, 4.81, 13.1, 0, 0, 0, -115.0, 1, 5.6, 15.1, 0, 0, 0, -138.0, 1, 6.88, 17.9, 0, 0, 0, -161.0, 1, 8.5, 21.2, 0, 0, 0, -184.0, 1, 10.3, 24.4, 0, 0, 0, -207.0, 1, 12.0, 27.2, 0, 0, 0, -230.0, 1, 13.3, 29.2, 0, 0, 0, -253.0, 1, 13.9, 30.0, 0, 0, 0, -276.0, 1, 13.8, 29.6, 0, 0, 0, -299.0, 1, 13.3, 28.6, 0, 0, 0, -322.0, 1, 12.4, 27.0, 0, 0, 0, -345.0, 1, 11.3, 25.1, 0, 0, 0, -368.0, 1, 10.1, 22.9, 0, 0, 0, -391.0, 1, 8.99, 20.6, 0, 0, 0, -414.0, 1, 8, 18.3, 0, 0, 0, -437.0, 1, 7.39, 17.3, 0, 0, 0, -460.0, 1, 6.65, 16.1, 0, 0, 0, -483.0, 1, 6.25, 15.1, 0, 0, 0, -506.0, 1, 6.14, 14.8, 0, 0, 0, 0, 1, 6.23, 14.7, 0, 0, 0, 0, 1, 6.49, 14.4, 0, 0, 0, 0, 1, 6.84, 14.0, 0, 0, 0, 0, 1, 7.23, 13.5, 0, 0, 0, 0, 1, 7.59, 13.0, 0, 0, 0, 0, 1, 7.9, 12.5, 0, 0, 0, 0, 1, 8.12, 12.0, 0, 0, 0, 0, 1, 8.26, 11.6, 0, 0, 0, 0, 1, 8.31, 11.5, 0, 0, 0, 0, 1, 8.35, 11.4, 0, 0, 0, 0, 1, 8.45, 11.2, 0, 0, 0, 0, 1, 8.59, 10.9, 0, 0, 0, 0, 1, 8.75, 10.4, 0, 0, 0, 0, 1, 8.92, 9.89, 0, 0, 0, 0, 1, 9.08, 9.34, 0, 0, 0, 0, 1, 9.21, 8.79, 0, 0, 0, 0, 1, 9.31, 8.26, 0, 0, 0, 0, 1, 9.38, 7.79, 0, 0, 0, 0, 0.844, 9.42, 7.41, 0, 0, 0, 0, 0.5, 9.45, 7.16, 0, 0, 0, 0, 0.156, 9.46, 7.07, 0, 0, 0, 0, 0)
+on_body = true
+material = ExtResource("paint")
+
+[node name="ball" parent="Ball" instance=ExtResource("ball")]

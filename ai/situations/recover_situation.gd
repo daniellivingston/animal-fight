@@ -234,7 +234,8 @@ func _follow(cpu: CpuController, plan: RecoveryPlanner.Plan) -> void:
 	var run := 0
 	var position := cpu.me.position
 	var special := cpu.fighter.moveset.up_special
-	# An aimed up special reads the stick on the first frame of its motion.
+	# An aimed up special reads the stick on the first frame of its motion. Until
+	# then the stick only drifts: pointing down early would start a fast fall.
 	var aim_at := -1
 	if plan.special_at > 0 and special and special.motion_aim_speed > 0.0:
 		aim_at = plan.special_at + special.motion_start - 1
@@ -251,7 +252,7 @@ func _follow(cpu: CpuController, plan: RecoveryPlanner.Plan) -> void:
 		if i == plan.special_at:
 			stick = Vector2(toward * 0.5, 0.86)
 			buttons = InputPlan.SPECIAL
-		elif aim_at > 0 and i > plan.special_at and i <= aim_at:
+		elif i == aim_at:
 			stick = plan.aim(position, stage, stats)
 		elif i == plan.jump_at:
 			buttons = InputPlan.JUMP

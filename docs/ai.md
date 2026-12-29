@@ -111,10 +111,12 @@ Each CPU copies its character's personality with ±0.15 random variation per mat
 
 | Profile | Characters | Style |
 |---|---|---|
-| `all_rounder` | Chimpanzee, kangaroo, cobra | Likes aerials, a little aggressive. |
+| `all_rounder` | Chimpanzee, kangaroo, cobra, Sammy | Likes aerials, a little aggressive. |
 | `bruiser` | Grizzly | Grounded, smash-happy, shields; kill moves forward and up smash; never down airs offstage. |
 | `speedster` | Puma | Rushes in, dodges rather than shields, impatient, recovers low. |
-| `rushdown` | Tiger, wolverine, cassowary | Pressure and risky kills. |
+| `rushdown` | Tiger, wolverine, cassowary, HussHussHuss | Pressure and risky kills. |
+| `zoner` | Toast | Shoots from afar (`zoning` 0.8), patient, lets you come. |
+| `counter` | Gnocci | Waits and shoots a little (`zoning` 0.35), then punishes. |
 | `floaty` | Golden eagle | Fights in the air, waits, recovers high. |
 | `heavy` | Gorilla, rhino, crocodile | Patient, shields, big punishes; never down airs offstage. |
 

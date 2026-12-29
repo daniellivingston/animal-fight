@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/huss/huss_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/huss/huss_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/rushdown.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 80.0
+height = 11.8
+radius = 5.2
+crouch_height_ratio = 0.78
+walk_speed = 1.2
+walk_acceleration = 0.15
+initial_dash_speed = 2.05
+dash_frames = 10
+run_speed = 2.1
+run_acceleration = 0.12
+run_turn_frames = 13
+traction = 0.12
+full_hop_height = 35.0
+short_hop_height = 17.0
+air_jump_height = 36.0
+air_speed = 1.2
+air_acceleration_additional = 0.075
+gravity = 0.1
+fall_speed = 1.62
+shield_radius = 11.0
+roll_distance = 30.0
+air_dodge_frames = 48
+
+[resource]
+script = ExtResource("data")
+display_name = "HussHussHuss"
+species = "HussHussHuss"
+description = "Rat with two numbers and one joke. The 6 deals six, the 7 deals seven, and finishing the special on somebody at exactly 67% is the best thing that will ever happen to you."
+color = Color(0.96, 0.6, 0.64, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

@@ -12,14 +12,17 @@ extends Node3D
 
 ## How quickly the model turns toward its facing direction (fraction per frame).
 const TURN_RATE := 0.45
-## How far the model turns toward the camera, in radians, so it reads in 3D.
+## How far a model usually turns toward the camera, in radians, so it reads in 3D.
 const CAMERA_TILT := 0.35
 const HITLAG_SHAKE := 0.06
 const TUMBLE_SPIN_SPEED := 0.35
 
+## How far this model turns toward the camera, in radians.
+@export var camera_tilt := CAMERA_TILT
+
 var _meshes: Array[MeshInstance3D] = []
 var _flash_frames := 0
-var _yaw := -CAMERA_TILT
+var _yaw := 0.0
 var _spin := 0.0
 var _flash_material := _overlay_material(Color(1.0, 1.0, 1.0, 0.75))
 var _intangible_material := _overlay_material(Color(0.55, 0.8, 1.0, 0.55))
@@ -30,6 +33,7 @@ var _helpless_material := _overlay_material(Color(0.0, 0.0, 0.0, 0.35))
 
 
 func _ready() -> void:
+	_yaw = _yaw_toward(1)
 	for node in find_children("*", "MeshInstance3D", true, false):
 		_meshes.append(node as MeshInstance3D)
 
@@ -41,10 +45,13 @@ func flash() -> void:
 
 ## Poses the model for the fighter's current frame. Called once per simulation frame.
 func sync(fighter: Fighter) -> void:
-	var target_yaw := -CAMERA_TILT if fighter.facing > 0 else PI + CAMERA_TILT
-	_yaw = lerp_angle(_yaw, target_yaw, TURN_RATE)
+	_yaw = lerp_angle(_yaw, _yaw_toward(fighter.facing), TURN_RATE)
 	_pose(fighter)
 	_apply_overlay(fighter)
+
+
+func _yaw_toward(facing: int) -> float:
+	return -camera_tilt if facing > 0 else PI + camera_tilt
 
 
 ## Poses [code]Pivot[/code] for this frame. Placeholder models squash, lean and spin.
