@@ -1,0 +1,15 @@
+# Concept art generators
+
+Python (numpy, scipy, scikit-image, opencv-python-headless, pillow) and Blender 5.3. Run from this folder, with `BLENDER` set to the Blender binary (default: `blender` on the path).
+
+```sh
+mkdir -p mesh out
+python cats.py tiger          # sculpt one animal into mesh/ (also gorilla.py, beasts.py, birds.py)
+python final.py portrait tiger
+python amazon.py af           # a: build the stage's assets, f: render the full frame
+python stages.py arctic hi    # needs the animals that appear in it; angkor also needs amazon.py a
+```
+
+- `sculpt.py`: signed-distance sculpting, brush-dab painting. `kit.py`: foliage, mountains, haze, skies, compositing.
+- `render.py` runs inside Blender. `paintfx.py` is the painterly filter.
+- Stage frames use the game's camera (30° FOV, 5° pitch, 19 m) and platform sizes in meters. `final.py` holds every fighter's in-game height.
