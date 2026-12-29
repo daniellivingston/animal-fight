@@ -1,0 +1,225 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stages/stage.gd" id="stage"]
+[ext_resource type="Script" path="res://stages/soft_platform.gd" id="platform"]
+[ext_resource type="Script" path="res://stages/stage_ledge.gd" id="ledge"]
+[ext_resource type="Script" path="res://stages/amazon/boa_hazard.gd" id="hazard"]
+[ext_resource type="PackedScene" path="res://stages/amazon/art/amazon.glb" id="set"]
+[ext_resource type="PackedScene" path="res://stages/amazon/art/boa.glb" id="boa"]
+[ext_resource type="Texture2D" path="res://stages/amazon/art/deck_albedo.png" id="deck_albedo"]
+[ext_resource type="Texture2D" path="res://stages/amazon/art/deck_normal.png" id="deck_normal"]
+[ext_resource type="Texture2D" path="res://stages/amazon/art/plat_albedo.png" id="plat_albedo"]
+[ext_resource type="Texture2D" path="res://stages/amazon/art/plat_normal.png" id="plat_normal"]
+[ext_resource type="Texture2D" path="res://stages/amazon/art/boa_albedo.png" id="boa_albedo"]
+[ext_resource type="Texture2D" path="res://stages/amazon/art/boa_normal.png" id="boa_normal"]
+[ext_resource type="Shader" path="res://stages/amazon/foliage.gdshader" id="foliage"]
+[ext_resource type="Shader" path="res://stages/amazon/sky.gdshader" id="sky"]
+[ext_resource type="Shader" path="res://stages/amazon/god_rays.gdshader" id="rays"]
+[ext_resource type="Shader" path="res://stages/amazon/motes.gdshader" id="motes"]
+[ext_resource type="Shader" path="res://stages/amazon/falling_leaves.gdshader" id="falling"]
+
+[sub_resource type="ShaderMaterial" id="Material_sky"]
+shader = ExtResource("sky")
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("Material_sky")
+radiance_size = 0
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.66, 0.68, 1)
+ambient_light_energy = 0.75
+reflected_light_source = 1
+
+[sub_resource type="StandardMaterial3D" id="Material_deck"]
+albedo_color = Color(0.74, 0.76, 0.7, 1)
+albedo_texture = ExtResource("deck_albedo")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("deck_normal")
+
+[sub_resource type="StandardMaterial3D" id="Material_plat"]
+albedo_color = Color(0.78, 0.78, 0.72, 1)
+albedo_texture = ExtResource("plat_albedo")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("plat_normal")
+
+[sub_resource type="StandardMaterial3D" id="Material_boa"]
+albedo_color = Color(0.86, 0.88, 0.84, 1)
+albedo_texture = ExtResource("boa_albedo")
+metallic_specular = 0.6
+roughness = 0.45
+normal_enabled = true
+normal_texture = ExtResource("boa_normal")
+rim_enabled = true
+rim = 0.5
+rim_tint = 0.5
+
+[sub_resource type="ShaderMaterial" id="Material_trees"]
+shader = ExtResource("foliage")
+shader_parameter/sway = 0.0
+
+[sub_resource type="ShaderMaterial" id="Material_leaves"]
+shader = ExtResource("foliage")
+shader_parameter/sway = 0.35
+
+[sub_resource type="ShaderMaterial" id="Material_grass"]
+shader = ExtResource("foliage")
+shader_parameter/sway = 0.8
+shader_parameter/speed = 1.4
+
+[sub_resource type="ShaderMaterial" id="Material_lianas"]
+shader = ExtResource("foliage")
+shader_parameter/sway = 0.5
+shader_parameter/speed = 0.6
+
+[sub_resource type="ShaderMaterial" id="Material_motes"]
+shader = ExtResource("motes")
+
+[sub_resource type="ShaderMaterial" id="Material_falling"]
+resource_local_to_scene = true
+shader = ExtResource("falling")
+
+[sub_resource type="ShaderMaterial" id="Material_rays"]
+shader = ExtResource("rays")
+
+[sub_resource type="QuadMesh" id="Mesh_rays"]
+size = Vector2(44, 26)
+
+[sub_resource type="BoxShape3D" id="Box_main"]
+size = Vector3(16, 2, 6)
+
+[sub_resource type="BoxShape3D" id="Box_under"]
+size = Vector3(12.5, 1.5, 5)
+
+[sub_resource type="BoxShape3D" id="Box_platform"]
+size = Vector3(4.5, 0.3, 3)
+
+[node name="Amazon" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
+script = ExtResource("stage")
+blast_zone = Rect2(-24, -15, 48, 37)
+camera_bounds = Rect2(-16, -8, 32, 21)
+spawn_points = [NodePath("Spawns/P1"), NodePath("Spawns/P2")]
+respawn_marker = NodePath("Respawn")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-1.05, -0.78, 0)
+light_color = Color(1, 0.89, 0.68, 1)
+light_energy = 1.35
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 45.0
+
+[node name="Backlight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.55, -2.55, 0)
+light_color = Color(1, 0.8, 0.45, 1)
+light_energy = 0.8
+light_cull_mask = 1
+
+[node name="MainPlatform" type="StaticBody3D" parent="."]
+
+[node name="Top" type="CollisionShape3D" parent="MainPlatform"]
+position = Vector3(0, -1, 0)
+shape = SubResource("Box_main")
+
+[node name="Under" type="CollisionShape3D" parent="MainPlatform"]
+position = Vector3(0, -2.75, 0)
+shape = SubResource("Box_under")
+
+[node name="LedgeLeft" type="Marker3D" parent="MainPlatform"]
+position = Vector3(-8, 0, 0)
+script = ExtResource("ledge")
+side = -1
+
+[node name="LedgeRight" type="Marker3D" parent="MainPlatform"]
+position = Vector3(8, 0, 0)
+script = ExtResource("ledge")
+
+[node name="PlatformLeft" type="StaticBody3D" parent="."]
+position = Vector3(-3.75, 2.45, 0)
+script = ExtResource("platform")
+
+[node name="Shape" type="CollisionShape3D" parent="PlatformLeft"]
+shape = SubResource("Box_platform")
+
+[node name="PlatformRight" type="StaticBody3D" parent="."]
+position = Vector3(3.75, 2.45, 0)
+script = ExtResource("platform")
+
+[node name="Shape" type="CollisionShape3D" parent="PlatformRight"]
+shape = SubResource("Box_platform")
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="P1" type="Marker3D" parent="Spawns"]
+position = Vector3(-4.5, 0, 0)
+
+[node name="P2" type="Marker3D" parent="Spawns"]
+position = Vector3(4.5, 0, 0)
+
+[node name="Respawn" type="Marker3D" parent="."]
+position = Vector3(0, 7, 0)
+
+[node name="Set" parent="." instance=ExtResource("set")]
+
+[node name="deck" parent="Set" index="0"]
+layers = 2
+material_override = SubResource("Material_deck")
+
+[node name="plat_left" parent="Set" index="1"]
+layers = 2
+material_override = SubResource("Material_plat")
+
+[node name="plat_right" parent="Set" index="2"]
+layers = 2
+material_override = SubResource("Material_plat")
+
+[node name="back" parent="Set" index="3"]
+material_override = SubResource("Material_trees")
+cast_shadow = 0
+
+[node name="leaves" parent="Set" index="4"]
+material_override = SubResource("Material_leaves")
+cast_shadow = 0
+
+[node name="grass" parent="Set" index="5"]
+material_override = SubResource("Material_grass")
+cast_shadow = 0
+
+[node name="lianas" parent="Set" index="6"]
+material_override = SubResource("Material_lianas")
+cast_shadow = 0
+
+[node name="motes" parent="Set" index="7"]
+material_override = SubResource("Material_motes")
+cast_shadow = 0
+
+[node name="falling" parent="Set" index="8"]
+visible = false
+material_override = SubResource("Material_falling")
+cast_shadow = 0
+custom_aabb = AABB(4, -1, -3, 6, 8, 6)
+
+[node name="GodRays" type="MeshInstance3D" parent="."]
+position = Vector3(0, 4, -5)
+material_override = SubResource("Material_rays")
+cast_shadow = 0
+mesh = SubResource("Mesh_rays")
+
+[node name="Boa" type="Node3D" parent="." node_paths=PackedStringArray("skeleton_root", "leaves")]
+script = ExtResource("hazard")
+skeleton_root = NodePath("Body")
+leaves = NodePath("../Set/falling")
+boa_material = SubResource("Material_boa")
+
+[node name="Body" parent="Boa" instance=ExtResource("boa")]
+
+[editable path="Set"]

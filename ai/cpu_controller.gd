@@ -79,6 +79,9 @@ var reaction_delay := 0
 var threat_in := -1
 var threat_end := -1
 var threat_id := -1
+## Frames until the stage's hazard can hit (0: it does), once this CPU has had
+## time to see the warning. -1: nothing to see.
+var hazard_in := -1
 #endregion
 
 #region Decision state
@@ -221,6 +224,9 @@ func _perceive() -> void:
 	stage = world.stage_model
 	my_index = world.index_of(fighter)
 	me.capture(fighter, my_index, world.frame, world.fighters)
+	hazard_in = -1
+	if world.hazard and world.hazard.warned_for() >= params.reaction_frames:
+		hazard_in = world.hazard.danger_in()
 	_choose_target()
 	threat_in = -1
 	threat_end = -1
@@ -734,7 +740,7 @@ func _build_situations() -> void:
 	_situations = [GrabbedSituation.new(), HoldSituation.new(), HitReactionSituation.new(), RecoverSituation.new(), LedgeSituation.new(),
 			GroundedDownSituation.new(), RespawnSituation.new()]
 	if mode == Mode.FIGHT:
-		_situations.append_array([DefendSituation.new(), PunishSituation.new(), AdvantageSituation.new(),
+		_situations.append_array([DefendSituation.new(), HazardSituation.new(), PunishSituation.new(), AdvantageSituation.new(),
 				EdgeguardSituation.new(), NeutralSituation.new()])
 	else:
 		_situations.append(TrainingModeSituation.new())

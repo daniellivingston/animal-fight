@@ -4,8 +4,8 @@ extends Node3D
 ## limits, spawn points, soft platforms and ledges.
 ##
 ## Stages are built on the XY plane (fighters move in X and Y, Z is depth).
-## Put [SoftPlatform]s and [StageLedge]s anywhere under the stage; they are
-## found automatically. Solid ground is any [StaticBody3D] on the world layer.
+## Put [SoftPlatform]s, [StageLedge]s and at most one [StageHazard] anywhere
+## under the stage; they are found automatically. Solid ground is any [StaticBody3D] on the world layer.
 
 ## Fighters past these bounds (meters) are KO'd. Right and top are the end corner.
 @export var blast_zone := Rect2(-24.0, -15.0, 48.0, 37.0)
@@ -18,6 +18,8 @@ extends Node3D
 
 var soft_platforms: Array[SoftPlatform] = []
 var ledges: Array[StageLedge] = []
+## What fights back here, or null.
+var hazard: StageHazard
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _ready() -> void:
 		soft_platforms.append(node as SoftPlatform)
 	for node in find_children("*", "StageLedge", true, false):
 		ledges.append(node as StageLedge)
+	for node in find_children("*", "StageHazard", true, false):
+		hazard = node as StageHazard
 
 
 func spawn_point(index: int) -> Vector3:

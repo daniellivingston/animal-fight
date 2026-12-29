@@ -30,6 +30,9 @@ var _level_row_labels: Array[Label] = []
 var _di_select := OptionButton.new()
 var _di_label: Label
 var _tap_jump_select := OptionButton.new()
+var _stage_select := OptionButton.new()
+var _hazards_toggle := CheckButton.new()
+var _hazards_label: Label
 var _hitboxes_toggle := CheckButton.new()
 var _info_toggle := CheckButton.new()
 var _ai_debug_toggle := CheckButton.new()
@@ -50,6 +53,9 @@ func setup(match_node: Match) -> void:
 		select.clear()
 		for data in _match.roster:
 			select.add_item(data.display_name)
+	_stage_select.clear()
+	for data in _match.stages:
+		_stage_select.add_item(data.display_name)
 
 
 func open() -> void:
@@ -107,6 +113,10 @@ func _build() -> void:
 		_level_row_labels.append(_add_row(grid, "Player %d CPU level" % (i + 1), _build_level_row(i)))
 		_character_selects[i].item_selected.connect(_on_fighter_selected.bind(i))
 		_control_selects[i].item_selected.connect(_on_control_selected.bind(i))
+	_add_row(grid, "Stage", _stage_select)
+	_hazards_label = _add_row(grid, "Hazard", _hazards_toggle)
+	_stage_select.item_selected.connect(_on_stage_selected)
+	_hazards_toggle.toggled.connect(_on_hazards_toggled)
 	_di_label = _add_row(grid, "Dummy DI", _di_select, _DI_OPTIONS)
 	_add_row(grid, "Tap jump", _tap_jump_select, _TAP_JUMP_OPTIONS)
 	_add_row(grid, "Hitboxes (F1)", _hitboxes_toggle)
@@ -202,6 +212,22 @@ func _on_fighter_selected(index: int, slot: int) -> void:
 	_refresh_stats()
 
 
+func _on_stage_selected(index: int) -> void:
+	_match.stage_index = index
+	_match.start()
+	_match.save_settings()
+	_refresh_slots()
+
+
+func _on_hazards_toggled(on: bool) -> void:
+	if on == _match.hazards:
+		return
+	_match.hazards = on
+	# A new fight, so the hazard starts over too.
+	_match.start()
+	_match.save_settings()
+
+
 func _on_control_selected(index: int, slot: int) -> void:
 	var option: Array = _CONTROL_OPTIONS[index]
 	_match.slots[slot].kind = option[1]
@@ -238,6 +264,12 @@ func _refresh_slots() -> void:
 		var level := data.cpu_level
 		_level_labels[i].text = "Lv %d%s" % [level, " (frame-perfect)" if level == CpuController.DEBUG_LEVEL else ""]
 		_level_labels[i].add_theme_color_override(&"font_color", PlayerSlot.level_color(level).lightened(0.25))
+	_stage_select.select(_match.stage_index)
+	_hazards_toggle.button_pressed = _match.hazards
+	var hazard := _match.stages[_match.stage_index].hazard_name
+	_hazards_label.text = "Hazard: %s" % hazard.to_lower()
+	_hazards_label.visible = not hazard.is_empty()
+	_hazards_toggle.visible = not hazard.is_empty()
 	_di_select.select(int(_match.slots[1].dummy_di))
 	# DI is a setting of the training dummy modes only.
 	var p2 := _match.slots[1]

@@ -1,8 +1,8 @@
 class_name FightSimulation
 extends RefCounted
 ## The rules of a fight, one frame at a time: advances every fighter, resolves
-## hits between them, pushes overlapping fighters apart and KOs those outside
-## the blast zone. No visuals, no input devices.
+## hits between them, lets the stage's hazard act, pushes overlapping fighters
+## apart and KOs those outside the blast zone. No visuals, no input devices.
 ##
 ## The whole state can be saved and loaded, so online play ([RollbackSession])
 ## can go back a few frames and play them again with the right inputs.
@@ -26,23 +26,29 @@ func step() -> void:
 		fighter.tick()
 	var damage_ratio := SmashFormulas.ONE_ON_ONE_DAMAGE if fighters.size() == 2 else 1.0
 	HitResolver.resolve(fighters, damage_ratio)
+	if stage.hazard:
+		stage.hazard.step(fighters, damage_ratio)
 	_separate_fighters()
 	for fighter in fighters:
 		if not fighter.state is KOState and fighter.is_outside_blast_zone(stage.blast_zone):
 			fighter.knock_out()
 
 
-## A snapshot of every fighter, as plain values.
+## A snapshot as plain values: one array per fighter, then the hazard's (empty
+## on stages without one).
 func save_state() -> Array:
 	var state: Array = []
 	for fighter in fighters:
 		state.append(fighter.save_state())
+	state.append(stage.hazard.save_state() if stage.hazard else [])
 	return state
 
 
 func load_state(state: Array) -> void:
 	for i in fighters.size():
 		fighters[i].load_state(state[i], fighters)
+	if stage.hazard:
+		stage.hazard.load_state(state[fighters.size()])
 
 
 ## A number that two copies of a match agree on while their snapshots do.
@@ -50,12 +56,13 @@ func load_state(state: Array) -> void:
 ## float's last digit, which doesn't matter until it adds up.
 static func checksum(state: Array) -> int:
 	var values: Array[int] = []
-	for fighter: Array in state:
+	for fighter: Array in state.slice(0, -1):
 		var position: Vector3 = fighter[4]
 		var speed: Vector2 = fighter[7] + fighter[8]
 		values.append_array([fighter[0], fighter[1], fighter[6], fighter[12], fighter[16], fighter[17],
 				fighter[20], fighter[21], roundi(position.x * 1000.0), roundi(position.y * 1000.0),
 				roundi(speed.x * 100.0), roundi(speed.y * 100.0), roundi(fighter[14] * 100.0), roundi(fighter[15] * 100.0)])
+	values.append_array(state[-1])
 	return hash(values) & 0xffffffff
 
 

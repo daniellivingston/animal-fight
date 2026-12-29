@@ -15,6 +15,7 @@ const BULL := preload("res://fighters/roster/bull/bull.tres")
 const BadNetwork := preload("res://tests/bad_network.gd")
 const ROSTER_DIR := "res://fighters/roster/"
 const STAGE := preload("res://stages/meadow/meadow.tscn")
+const AMAZON := preload("res://stages/amazon/amazon.tscn")
 const FIGHTER := preload("res://fighters/fighter.tscn")
 
 var _checks := 0
@@ -46,6 +47,8 @@ class TestWorld extends Node3D:
 		for fighter in fighters:
 			fighter.tick()
 		HitResolver.resolve(fighters, SmashFormulas.ONE_ON_ONE_DAMAGE)
+		if stage.hazard:
+			stage.hazard.step(fighters, SmashFormulas.ONE_ON_ONE_DAMAGE)
 		for fighter in fighters:
 			if not fighter.state is KOState and fighter.is_outside_blast_zone(stage.blast_zone):
 				fighter.knock_out()
@@ -209,6 +212,8 @@ func _run() -> void:
 		_test_mash_out,
 		_test_grab_interrupted,
 		_test_ko_and_respawn,
+		_test_stage_list,
+		_test_boa,
 		_test_dummy,
 		_test_random_inputs,
 		_test_input_codec,
@@ -237,6 +242,7 @@ func _run() -> void:
 		_test_cpu_grabs_shields,
 		_test_cpu_mash_out,
 		_test_cpu_answers_grabs,
+		_test_cpu_leaves_hazard,
 	]
 	var shard := _shard()
 	for i in tests.size():
@@ -262,10 +268,10 @@ func _near(actual: float, expected: float, tolerance: float, message: String) ->
 	_check(absf(actual - expected) <= tolerance, "%s: expected %.3f ± %.3f, got %.3f" % [message, expected, tolerance, actual])
 
 
-func _world() -> TestWorld:
+func _world(stage_scene: PackedScene = STAGE) -> TestWorld:
 	var world := TestWorld.new()
 	root.add_child(world)
-	world.stage = STAGE.instantiate() as Stage
+	world.stage = stage_scene.instantiate() as Stage
 	world.add_child(world.stage)
 	world.ai_world = AiWorld.new(world.stage, world.fighters)
 	return world
@@ -935,6 +941,81 @@ func _test_ko_and_respawn() -> void:
 	world.free()
 
 
+func _load_stages() -> Array[StageData]:
+	var stages: Array[StageData] = []
+	for dir in DirAccess.get_directories_at("res://stages/"):
+		stages.append(load("res://stages/%s/%s.tres" % [dir, dir]) as StageData)
+	return stages
+
+
+## Every stage can be loaded, stood on and recovered to, and its hazard gives
+## 1.5-2 seconds of warning.
+func _test_stage_list() -> void:
+	for data in _load_stages():
+		var world := _world(data.load_scene())
+		var stage := world.stage
+		var model := world.ai_world.stage_model
+		_check(stage.ledges.size() == 2, "%s has two ledges" % data.display_name)
+		_check((stage.hazard != null) == (not data.hazard_name.is_empty()), "%s names its hazard" % data.display_name)
+		for i in 2:
+			var fighter := _add_fighter(world, CAT, stage.spawn_point(i), func(_f: int) -> InputFrame: return null)
+			await _frames(5)
+			_check(fighter.grounded, "%s: spawn point %d is on the ground" % [data.display_name, i + 1])
+		for ledge in stage.ledges:
+			var corner := Units.point_to_units(ledge.global_position)
+			_near(model.ground_below(corner + Vector2(-ledge.side, 1.0)), corner.y, 0.01, "%s: ground at the ledge" % data.display_name)
+			_check(not model.is_over_ground(corner.x + ledge.side), "%s: none past it" % data.display_name)
+		if stage.hazard:
+			var warning := 0
+			for i in 3600:
+				if stage.hazard.danger_in() > 0:
+					warning += 1
+				elif stage.hazard.danger_in() == 0:
+					break
+				stage.hazard.step([], 1.0)
+			_check(warning >= 90 and warning <= 120, "%s: the hazard warns for %d frames" % [data.display_name, warning])
+		world.free()
+
+
+## The Amazon's boa bites whoever stands in its zone, once per visit, and only
+## while it strikes. Shields stop it, and it can be switched off.
+func _test_boa() -> void:
+	# Where the fighter stands, whether it shields, whether the boa is on, and the expected outcome.
+	var cases: Array[Array] = [
+		[7.0, false, true, "hit"], [6.5, false, true, "hit"], [4.0, false, true, "missed"], [0.0, false, true, "missed"],
+		[7.0, true, true, "shielded"], [7.0, false, false, "missed"],
+	]
+	for case in cases:
+		var world := _world(AMAZON)
+		var boa := world.stage.hazard as BoaHazard
+		boa.enabled = case[2]
+		var strike := BoaHazard.wait_before(0) + BoaHazard.WARNING
+		boa.frame = strike - 60
+		var shields: bool = case[1]
+		var fighter := _add_fighter(world, CAT, Vector3(case[0], 0.0, 0.0), func(f: int) -> InputFrame:
+			var input := InputFrame.new()
+			input.shield = shields and f > 40
+			return input)
+		var hits: Array[HitInfo] = []
+		var hit_at := [-1]
+		fighter.hit_taken.connect(func(info: HitInfo) -> void:
+			hits.append(info)
+			hit_at[0] = boa.bite_frame())
+		var highest := 0.0
+		for i in 160:
+			await physics_frame
+			highest = maxf(highest, fighter.global_position.y)
+		var outcome := "missed" if hits.is_empty() else "shielded" if hits[0].shielded else "hit"
+		var label := "boa on a fighter at %.1f m%s%s" % [case[0], ", shielding" if shields else "", "" if case[2] else ", switched off"]
+		_check(outcome == case[3], "%s: %s, not %s" % [label, case[3], outcome])
+		_check(hits.size() <= 1, "%s: one hit at most (%d)" % [label, hits.size()])
+		if outcome == "hit":
+			_check(hit_at[0] >= 0 and hit_at[0] < BoaHazard.STRIKE, "%s: during the strike (%d)" % [label, hit_at[0]])
+			_check(fighter.last_hit.attacker_name == "Tree boa", "%s: by name" % label)
+			_check(highest > 1.0 and fighter.global_position.x < case[0], "%s: launched up and inward" % label)
+		world.free()
+
+
 ## The training dummy is a CPU in one of Smash's training modes.
 func _test_dummy() -> void:
 	var world := _world()
@@ -1367,10 +1448,13 @@ func _test_online_session() -> void:
 	var host := pair.sessions[0]
 	var guest := pair.sessions[1]
 
+	host.stage = 1
+	host.hazards = false
 	var code := host.host_room(3)
 	guest.join_room(code.to_lower(), 5)
 	_check(await pair.run_until(func() -> bool: return pair.frames() > 60, 10.0), "a room code starts a fight")
 	_check(host.characters == [3, 5] and guest.characters == [3, 5], "both know both characters")
+	_check(guest.stage == 1 and not guest.hazards, "the guest plays on the host's stage, without hazards")
 	_check(pair.rounds == [1, 1], "one round started on each device: %s" % str(pair.rounds))
 
 	guest.request_round(7)
@@ -1537,6 +1621,8 @@ func _test_game_fingerprint() -> void:
 	_check(GameFingerprint.of([changed, BEAR]) == fingerprint, "an equal copy doesn't")
 	changed.moveset.jab.hitboxes[0].damage += 0.1
 	_check(GameFingerprint.of([changed, BEAR]) != fingerprint, "a changed move does")
+	var stages := _load_stages()
+	_check(GameFingerprint.of(roster, stages) != GameFingerprint.of(roster, [stages[1], stages[0]]), "another stage order does")
 
 
 func _test_input_codec() -> void:
@@ -1595,8 +1681,9 @@ func _random_inputs(seed: int, frames: int, grabby: int = 0) -> PackedInt32Array
 
 
 ## A two-player simulation driven by [NetController]s, face to face if [param close].
-func _simulation(first: FighterData, second: FighterData, close: bool = false) -> FightSimulation:
-	var stage := STAGE.instantiate() as Stage
+func _simulation(first: FighterData, second: FighterData, close: bool = false,
+		stage_scene: PackedScene = STAGE) -> FightSimulation:
+	var stage := stage_scene.instantiate() as Stage
 	root.add_child(stage)
 	var fighters: Array[Fighter] = []
 	for data: FighterData in [first, second]:
@@ -1631,14 +1718,15 @@ func _test_rollback_restores_everything() -> void:
 		var a := _random_inputs(100 + run, frames, 1 if run >= 6 else 0)
 		var b := _random_inputs(200 + run, frames, 2 if run >= 6 else 0)
 		await physics_frame
-		var straight := _simulation(first, second, run >= 6)
+		var stage := AMAZON if run % 2 == 1 else STAGE
+		var straight := _simulation(first, second, run >= 6, stage)
 		var expected: Array[Array] = []
 		for frame in frames:
 			expected.append(straight.save_state())
 			_step(straight, a[frame], b[frame])
 		straight.stage.free()
 
-		var rolled := _simulation(first, second, run >= 6)
+		var rolled := _simulation(first, second, run >= 6, stage)
 		var wrong := _random_inputs(300 + run, frames + 16)
 		var difference := ""
 		for frame in frames:
@@ -1646,7 +1734,7 @@ func _test_rollback_restores_everything() -> void:
 			if state != expected[frame]:
 				difference = "frame %d: %s" % [frame, _first_difference(expected[frame], state)]
 				break
-			for fighter_state: Array in state:
+			for fighter_state: Array in state.slice(0, -1):
 				seen[fighter_state[0]] = true
 			if frame % 5 == 0:
 				for i in 3 + frame % 10:
@@ -1661,13 +1749,14 @@ func _test_rollback_restores_everything() -> void:
 
 
 ## Two devices with a fight each, in separate physics worlds.
-func _online_pair(network: BadNetwork, first: FighterData, second: FighterData, seed: int) -> OnlinePair:
+func _online_pair(network: BadNetwork, first: FighterData, second: FighterData, seed: int,
+		stage_scene: PackedScene = STAGE) -> OnlinePair:
 	var simulations: Array[FightSimulation] = []
 	for i in 2:
 		var world := SubViewport.new()
 		world.own_world_3d = true
 		root.add_child(world)
-		var simulation := _simulation(first, second)
+		var simulation := _simulation(first, second, false, stage_scene)
 		simulation.stage.reparent(world)
 		simulations.append(simulation)
 	await physics_frame
@@ -1700,7 +1789,8 @@ func _test_online_connections() -> void:
 		network.loss = case[3]
 		network.burst = case[4]
 		network.duplicates = 0.02
-		var pair := await _online_pair(network, roster[i * 2], roster[(i * 5 + 3) % roster.size()], 40 + i * 10)
+		var pair := await _online_pair(network, roster[i * 2], roster[(i * 5 + 3) % roster.size()], 40 + i * 10,
+				AMAZON if i % 2 == 1 else STAGE)
 		var frames := 1800
 		var disagreed := 0
 		for frame in frames:
@@ -1778,7 +1868,9 @@ func _test_online_repairs_desync() -> void:
 
 
 func _first_difference(expected: Array, actual: Array) -> String:
-	for i in expected.size():
+	if expected[-1] != actual[-1]:
+		return "the hazard is %s, not %s" % [actual[-1], expected[-1]]
+	for i in expected.size() - 1:
 		for j in (expected[i] as Array).size():
 			if expected[i][j] != actual[i][j]:
 				return "P%d field %d is %s, not %s (state %s)" % [i + 1, j, actual[i][j], expected[i][j],
@@ -2320,7 +2412,7 @@ func _test_cpu_no_self_destructs() -> void:
 	var total := 0
 	var details: PackedStringArray = []
 	for level in range(1, 10):
-		var world := _world()
+		var world := _world(AMAZON if level % 2 == 0 else STAGE)
 		var dummy := _add_cpu(world, BEAR, Vector3(3.0, 0.0, 0.0), 3, CpuController.Mode.STAND, level)
 		var cpu := _add_cpu(world, CAT, Vector3(-3.0, 0.0, 0.0), level, CpuController.Mode.FIGHT, 700 + level)
 		var fighter := world.fighters[1]
@@ -2586,3 +2678,27 @@ func _test_cpu_answers_grabs() -> void:
 	_check(shielded == 0, "a CPU doesn't shield a grab it sees (%d/12)" % shielded)
 
 #endregion
+
+
+## High-level CPUs get out of a hazard's way once they've had time to see its
+## warning; low levels often don't notice.
+func _test_cpu_leaves_hazard() -> void:
+	var bitten: Dictionary[int, int] = {}
+	for level: int in [1, 9]:
+		bitten[level] = 0
+		for i in 16:
+			var world := _world(AMAZON)
+			_add_cpu(world, BEAR, Vector3(-6.5, 0.0, 0.0), 3, CpuController.Mode.STAND, i)
+			_add_cpu(world, CAT, Vector3(7.0, 0.0, 0.0), level, CpuController.Mode.FIGHT, 40 + i)
+			var boa := world.stage.hazard as BoaHazard
+			# 1 second before the strike.
+			boa.frame = BoaHazard.wait_before(0) + BoaHazard.WARNING - 60
+			var was_hit := [false]
+			world.fighters[1].hit_taken.connect(func(info: HitInfo) -> void:
+				if info.attacker_name == "Tree boa" and not info.shielded:
+					was_hit[0] = true)
+			await _frames(80)
+			bitten[level] += int(was_hit[0])
+			world.free()
+	_check(bitten[9] <= 1, "level 9 gets out of the boa's way (bitten %d of 16 times)" % bitten[9])
+	print("bitten by the boa: level 1 %d/16, level 9 %d/16" % [bitten[1], bitten[9]])

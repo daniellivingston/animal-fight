@@ -10,6 +10,8 @@ const HISTORY := 64
 
 var fighters: Array[Fighter]
 var stage_model: StageModel
+## The stage's hazard, or null. CPUs notice its warning after their reaction time.
+var hazard: StageHazard
 ## Number of frames captured so far.
 var frame := 0
 
@@ -20,6 +22,7 @@ var _edgeguard_claims: Dictionary[int, Vector2i] = {}
 
 func _init(stage: Stage, p_fighters: Array[Fighter]) -> void:
 	stage_model = StageModel.new(stage)
+	hazard = stage.hazard
 	fighters = p_fighters
 	clear()
 

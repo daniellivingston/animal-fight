@@ -56,7 +56,7 @@ sequenceDiagram
     loop every 0.2 s until answered
         G->>H: HELLO: versions, character
     end
-    H->>G: START: round, both characters
+    H->>G: START: round, both characters, stage
     Note over H,G: brokers disconnected, inputs flow
 ```
 

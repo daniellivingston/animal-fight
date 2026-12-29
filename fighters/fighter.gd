@@ -612,7 +612,8 @@ func enter_hitlag(frames: int) -> void:
 ## Called by [HitResolver] when a hit lands on this fighter.
 func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 	last_hit = info
-	last_attacker = attacker
+	if attacker:
+		last_attacker = attacker
 	percent = minf(percent + info.damage, 999.0)
 	release_ledge()
 	air_dodge_used = false
@@ -632,15 +633,15 @@ func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 
 
 ## Called by [HitResolver] when a hit lands on this fighter's shield.
-## [param damage] excludes the 1v1 multiplier.
-func receive_shield_hit(info: HitInfo, hitbox: HitboxData, damage: float, attacker: Fighter) -> void:
+## [param damage] excludes the 1v1 multiplier; [param from_x] (meters) is where it came from.
+func receive_shield_hit(info: HitInfo, hitbox: HitboxData, damage: float, from_x: float) -> void:
 	last_hit = info
 	shield_hp -= SmashFormulas.shield_damage(damage, hitbox.shield_damage)
 	hitlag_frames = maxi(hitlag_frames, info.hitlag)
 	_hitlag_victim = false
 	var stun := SmashFormulas.shieldstun_frames(damage, hitbox.shieldstun_multiplier)
 	info.hitstun = stun
-	var away := signf(global_position.x - attacker.global_position.x)
+	var away := signf(global_position.x - from_x)
 	if away == 0.0:
 		away = -facing
 	if state is ShieldState:

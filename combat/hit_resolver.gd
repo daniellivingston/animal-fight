@@ -49,6 +49,32 @@ static func resolve(fighters: Array[Fighter], damage_multiplier: float) -> void:
 			holding.release()
 
 
+## A stage's hazard hits [param victim] with [param hitbox], if they touch and it can
+## be hit. Shields and dodges work as against fighters. [param facing] is the way
+## launch angles point. Returns whether it connected. Nobody gets the credit,
+## so a KO still counts for the last fighter who hit the victim.
+static func hit_by_stage(hitbox: ActiveHitbox, facing: int, hazard_name: String, victim: Fighter,
+		damage_multiplier: float) -> bool:
+	if not victim.can_be_hit():
+		return false
+	var hit := _first_contact([hitbox], victim)
+	if hit.is_empty():
+		return false
+	var data := hitbox.data
+	var info := HitInfo.new()
+	info.attacker_name = hazard_name
+	info.move_name = "hazard"
+	info.damage = data.damage * damage_multiplier
+	if hit["shield"]:
+		info.shielded = true
+		info.hitlag = SmashFormulas.hitlag_frames(data.damage, data.hitlag_multiplier, false, true)
+		victim.receive_shield_hit(info, data, data.damage, Units.to_meters(hitbox.to.x))
+		return true
+	_launch_info(info, 0.0, facing, victim, data, data.damage, 1.0)
+	victim.receive_hit(info, data, null)
+	return true
+
+
 ## The highest-priority hitbox touching [param victim]'s shield or hurtbox.
 static func _first_contact(hitboxes: Array[ActiveHitbox], victim: Fighter) -> Dictionary:
 	var hurt := victim.get_hurt_segment()
@@ -88,31 +114,31 @@ static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitb
 		info.hitlag = SmashFormulas.hitlag_frames(base_damage * stale, hitbox.hitlag_multiplier, false, true)
 		attacker.stale_queue.push(move_id, true)
 		attacker.enter_hitlag(info.hitlag)
-		victim.receive_shield_hit(info, hitbox, base_damage * stale, attacker)
+		victim.receive_shield_hit(info, hitbox, base_damage * stale, attacker.global_position.x)
 		return
 
-	_launch_info(info, attacker, victim, hitbox, base_damage, stale)
+	_launch_info(info, attacker.percent, attacker.facing, victim, hitbox, base_damage, stale)
 	attacker.stale_queue.push(move_id)
 	attacker.enter_hitlag(info.hitlag)
 	victim.receive_hit(info, hitbox, attacker)
 
 
 ## Fills [param info]'s knockback, angle, hitstun and hitlag for an unshielded hit.
-static func _launch_info(info: HitInfo, attacker: Fighter, victim: Fighter, hitbox: HitboxData,
+static func _launch_info(info: HitInfo, attacker_percent: float, facing: int, victim: Fighter, hitbox: HitboxData,
 		base_damage: float, stale: float) -> void:
 	var crouching := victim.is_crouching()
 	var knockback_damage := base_damage * (1.0 + (stale - 1.0) * SmashFormulas.STALENESS_KNOCKBACK_SHARE)
 	var percent_after := victim.percent + info.damage
 	var knockback := SmashFormulas.knockback(percent_after, knockback_damage, victim.stats.weight,
 			hitbox.knockback_growth, hitbox.base_knockback, hitbox.set_knockback,
-			SmashFormulas.rage(attacker.percent))
+			SmashFormulas.rage(attacker_percent))
 	if crouching:
 		knockback *= SmashFormulas.CROUCH_CANCEL_KNOCKBACK
 
 	var angle := float(hitbox.angle)
 	if hitbox.angle == SmashFormulas.SAKURAI_ANGLE:
 		angle = SmashFormulas.sakurai_angle(knockback, victim.grounded)
-	var direction := attacker.facing * (-1 if hitbox.reverse else 1)
+	var direction := facing * (-1 if hitbox.reverse else 1)
 	if direction < 0:
 		angle = 180.0 - angle
 
@@ -154,7 +180,7 @@ static func _apply_held_hit(attacker: Fighter, holding: HoldingState, hitbox: Hi
 	info.damage = hitbox.damage * stale * damage_multiplier
 	attacker.stale_queue.push(move_id)
 	if throwing:
-		_launch_info(info, attacker, victim, hitbox, hitbox.damage, stale)
+		_launch_info(info, attacker.percent, attacker.facing, victim, hitbox, hitbox.damage, stale)
 		info.hitlag = 0
 		holding.let_go()
 		victim.receive_hit(info, hitbox, attacker)

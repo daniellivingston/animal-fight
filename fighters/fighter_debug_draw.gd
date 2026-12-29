@@ -6,9 +6,9 @@ extends Node3D
 var _fighter: Fighter
 var _hurtbox: MeshInstance3D
 var _hitboxes: Array[MeshInstance3D] = []
-var _hurt_material := _material(Color(1.0, 0.85, 0.2, 0.12))
-var _intangible_material := _material(Color(0.4, 0.7, 1.0, 0.3))
-var _hit_material := _material(Color(1.0, 0.1, 0.1, 0.5))
+var _hurt_material := shape_material(Color(1.0, 0.85, 0.2, 0.12))
+var _intangible_material := shape_material(Color(0.4, 0.7, 1.0, 0.3))
+var _hit_material := shape_material(Color(1.0, 0.1, 0.1, 0.5))
 
 
 func setup(fighter: Fighter) -> void:
@@ -58,7 +58,7 @@ func sync() -> void:
 
 
 ## Drawn on top of everything (the hurtbox would z-fight with the body mesh otherwise).
-static func _material(color: Color) -> StandardMaterial3D:
+static func shape_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

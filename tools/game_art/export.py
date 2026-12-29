@@ -38,9 +38,24 @@ animation/fps=60
 animation/trimming=false
 animation/remove_immutable_tracks=false
 '''
-for n in sys.argv[1:]:
+TEXTURE = '''[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=1
+compress/lossy_quality=0.9
+mipmaps/generate=true
+detect_3d/compress_to=0
+'''
+STATIC = IMPORT.replace('meshes/create_shadow_meshes=true', 'meshes/create_shadow_meshes=false').replace('animation/import=true', 'animation/import=false')
+for n in sys.argv[1:] if __name__ == '__main__' else []:
     f = FIGHTERS[n]; d = f'{ROOT}/fighters/roster/{n}'; os.makedirs(d, exist_ok=True); w = lambda name, t: open(f'{d}/{name}', 'w').write(t); P = f'res://fighters/roster/{n}/{n}'
     for e in ('.glb','_albedo.png','_normal.png'): shutil.copy(f'glb/{n}/{n}{e}', d)
+    for e in ('_albedo.png','_normal.png'):
+        if not os.path.exists(f'{d}/{n}{e}.import'): w(f'{n}{e}.import', TEXTURE)
     if not os.path.exists(f'{d}/{n}.glb.import'): w(f'{n}.glb.import', IMPORT)
     w(f'{n}_moveset.tres', moveset(n, importlib.import_module(n+'_moves').moves()))
     w(f'{n}_material.tres', f'[gd_resource type="StandardMaterial3D" format=3]\n\n[ext_resource type="Texture2D" path="{P}_albedo.png" id="albedo"]\n[ext_resource type="Texture2D" path="{P}_normal.png" id="normal"]\n\n[resource]\ndiffuse_mode = 2\nalbedo_texture = ExtResource("albedo")\nmetallic_specular = 0.25\nroughness = 0.85\nnormal_enabled = true\nnormal_texture = ExtResource("normal")\nrim_enabled = true\nrim = 0.35\nrim_tint = 0.4\n')

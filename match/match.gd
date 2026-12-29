@@ -15,7 +15,8 @@ const _MAX_GLIDE := 3.0
 ## Where the slot settings (human or CPU, level, mode) are kept between runs.
 const SETTINGS_PATH := "user://settings.cfg"
 
-@export var stage_scene: PackedScene
+## The stage list. The first is the default.
+@export var stages: Array[StageData] = []
 @export var fighter_scene: PackedScene
 @export var roster: Array[FighterData] = []
 
@@ -24,6 +25,10 @@ var slots: Array[PlayerSlot] = []
 ## Seeds every CPU's random choices (with its slot), so a match can be
 ## reproduced. New at each start and reset; shown in the training overlay.
 var match_seed := 0
+## The stage of offline fights (an index in [member stages]) and whether its
+## hazard is on. Online, the host's choice counts.
+var stage_index := 0
+var hazards := true
 var stage: Stage
 var fighters: Array[Fighter] = []
 ## The rules of the fight, shared with online play.
@@ -34,6 +39,8 @@ var ai_world: AiWorld
 
 ## Whoever plays online uses the controls of player 1, on either side.
 var _local_controls := PlayerController.new(1)
+# The entry of [member stages] that [member stage] was made from.
+var _stage_data: StageData
 
 @onready var _fighters_root: Node3D = %Fighters
 @onready var _camera: FightCamera = %FightCamera
@@ -45,18 +52,14 @@ var _local_controls := PlayerController.new(1)
 
 
 func _ready() -> void:
-	stage = stage_scene.instantiate() as Stage
-	add_child(stage)
-	move_child(stage, 0)
-	simulation = FightSimulation.new(stage, fighters)
-	ai_world = AiWorld.new(stage, fighters)
+	_default_slots()
+	load_settings()
+	_use_stage(stage_index, hazards)
 	var ai_debug := AiDebugDraw.new()
 	add_child(ai_debug)
 	ai_debug.setup(self)
-	_default_slots()
-	load_settings()
 	_pause_menu.setup(self)
-	online.fingerprint = GameFingerprint.of(roster)
+	online.fingerprint = GameFingerprint.of(roster, stages)
 	online.start_round = _start_online_round
 	online.ended.connect(_on_online_ended)
 	add_child(online)
@@ -81,9 +84,33 @@ func is_online() -> bool:
 
 ## (Re)creates every fighter from [member slots] at their spawn points.
 func start() -> void:
+	_use_stage(stage_index, hazards)
+	online.stage = stage_index
+	online.hazards = hazards
 	_create_fighters(slots)
 	reset()
 	_camera.setup(stage, fighters)
+
+
+## Switches to stage [param index] (if it isn't there already), with its hazard on or
+## off. Create the fighters afterwards.
+func _use_stage(index: int, with_hazards: bool) -> void:
+	var data := stages[clampi(index, 0, stages.size() - 1)]
+	if data != _stage_data:
+		for fighter in fighters:
+			fighter.queue_free()
+		fighters.clear()
+		if stage:
+			remove_child(stage)
+			stage.queue_free()
+		_stage_data = data
+		stage = data.load_scene().instantiate() as Stage
+		add_child(stage)
+		move_child(stage, 0)
+		simulation = FightSimulation.new(stage, fighters)
+		ai_world = AiWorld.new(stage, fighters)
+	if stage.hazard:
+		stage.hazard.enabled = with_hazards
 
 
 func _create_fighters(players: Array[PlayerSlot]) -> void:
@@ -112,6 +139,8 @@ func reset() -> void:
 
 
 func _place_fighters() -> void:
+	if stage.hazard:
+		stage.hazard.reset()
 	for i in fighters.size():
 		var fighter := fighters[i]
 		fighter.spawn(stage.spawn_point(i))
@@ -146,6 +175,8 @@ func save_settings() -> void:
 	config.load(SETTINGS_PATH)
 	for i in slots.size():
 		slots[i].save(config, "p%d" % (i + 1))
+	config.set_value("match", "stage", stages[stage_index].display_name)
+	config.set_value("match", "hazards", hazards)
 	config.save(SETTINGS_PATH)
 
 
@@ -155,6 +186,11 @@ func load_settings() -> void:
 		return
 	for i in slots.size():
 		slots[i].load_from(config, "p%d" % (i + 1))
+	hazards = config.get_value("match", "hazards", hazards)
+	# By name, so the choice survives changes to the list.
+	for i in stages.size():
+		if stages[i].display_name == config.get_value("match", "stage", ""):
+			stage_index = i
 
 
 func _physics_process(_delta: float) -> void:
@@ -164,6 +200,8 @@ func _physics_process(_delta: float) -> void:
 	simulation.step()
 	for fighter in fighters:
 		fighter.sync_visuals()
+	if stage.hazard:
+		stage.hazard.sync_visuals()
 	ai_world.capture()
 
 
@@ -177,6 +215,7 @@ func _start_online_round(characters: Array[int], local_index: int) -> FightSimul
 		var player := PlayerSlot.new(kind, clampi(characters[i], 0, roster.size() - 1))
 		player.tag = "You" if i == local_index else "Online"
 		players.append(player)
+	_use_stage(online.stage, online.hazards)
 	_create_fighters(players)
 	for fighter in fighters:
 		fighter.controller = NetController.new()
@@ -202,6 +241,8 @@ func _tick_online() -> void:
 		fighters[i].visual_offset = glide if glide.length() < _MAX_GLIDE else Vector3.ZERO
 		if advanced or corrections[i] != Vector3.ZERO:
 			fighters[i].sync_visuals()
+	if stage.hazard and advanced:
+		stage.hazard.sync_visuals()
 
 #endregion
 

@@ -68,6 +68,10 @@ var is_host := false
 var room_code := ""
 ## Roster indexes of both players' characters, host first.
 var characters: Array[int] = [0, 0]
+## The round's stage (index in [member Match.stages]) and whether its hazard is on.
+## The host's [Match] sets them before a round; the guest gets them with it.
+var stage := 0
+var hazards := true
 ## The running round, or null.
 var rollback: RollbackSession
 ## Attempts to connect that failed although both sides found each other. A few
@@ -427,26 +431,29 @@ func _receive_packet(packet: PackedByteArray, now: int) -> void:
 				characters = [_character, packet[6]]
 				# A restarted host continues with the guest's round number.
 				_begin_round((_round if rollback else packet[8]) + 1)
-		Packet.START when not is_host and packet.size() >= 5:
+		Packet.START when not is_host and packet.size() >= 7:
 			var ahead := (packet[1] - _round) & 0xff
 			_greeted = true
 			if not rollback or ahead > 0 and ahead < 128:
 				characters = [packet[2], packet[3]]
 				_answered_request = packet[4]
+				stage = packet[5]
+				hazards = packet[6] != 0
 				_begin_round(packet[1])
 		Packet.BYE:
 			_stop(REASON_VERSION if packet.size() > 1 and packet[1] == Goodbye.VERSION else REASON_LEFT)
 
 
 # HELLO: kind, protocol, fingerprint u32, character, request number, round. Asks for a round.
-# START: kind, round, both characters, the request it answers.
+# START: kind, round, both characters, the request it answers, stage, hazards.
 func _send_packets(now: int) -> void:
 	if now - _packet_at < _RESEND_PACKET or not _link.is_open():
 		return
 	_packet_at = now
 	if is_host:
 		if rollback and not _round_confirmed:
-			_link.send(PackedByteArray([Packet.START, _round, characters[0], characters[1], _answered_request & 0xff]))
+			_link.send(PackedByteArray([Packet.START, _round, characters[0], characters[1], _answered_request & 0xff,
+					stage, int(hazards)]))
 	elif _request != _answered_request or not _greeted:
 		var hello := PackedByteArray([Packet.HELLO, NetConfig.PROTOCOL, 0, 0, 0, 0, _character, _request, _round])
 		hello.encode_u32(2, fingerprint)
