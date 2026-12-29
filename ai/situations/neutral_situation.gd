@@ -70,6 +70,7 @@ func _think(cpu: CpuController) -> void:
 					func(plan: InputPlan) -> void: cpu.build_attack(plan, option), true, option))
 	if cpu.needs_refill() and gap > 35.0 and cpu.fighter.grounded:
 		tactics.append(Tactic.new(&"refill", 1.8 + zoning, func(plan: InputPlan) -> void: plan.tilt(cpu.book.supplied.slot, me.facing)))
+	_add_specials(cpu, gap, tactics)
 	var their_reach := cpu.target_book.quick_reach(12)
 	var my_reach := cpu.book.quick_reach(12)
 	var ideal := their_reach + 4.0
@@ -79,6 +80,9 @@ func _think(cpu: CpuController) -> void:
 	if t.is_shielding() and p.move_pool >= CpuController.GRAB_TIER and cpu.book.get_profile(Moveset.GRAB):
 		# A shield is an invitation to walk up and grab.
 		ideal = minf(ideal, cpu.book.get_profile(Moveset.GRAB).reach.end.x - me.hurt_half_width() - 3.0)
+	if t.charging and t.move and t.move.charge_trigger.z > 0.0 and p.move_pool >= CpuController.GRAB_TIER:
+		# Open jaws: stay out of them.
+		ideal = maxf(ideal, t.move.charge_trigger.x + t.move.charge_trigger.z + 6.0)
 	ideal = maxf(ideal, 2.0)
 	var hazard_room := HazardSituation.room_before(cpu, direction)
 	var room_toward := minf(stage.edge_distance_toward(me.position.x, direction), hazard_room)
@@ -142,6 +146,32 @@ func _think(cpu: CpuController) -> void:
 				and stage.ground_below(me.position) > -INF:
 			tactics.append(Tactic.new(&"fast fall", 0.8 + aggression * 0.5, func(plan: InputPlan) -> void: plan.fast_fall(drift)))
 	cpu.use(cpu.pick(tactics))
+
+
+## Specials that aren't a matter of reach: waiting in a trap for somebody on the
+## way in, creeping up on somebody, and getting ready for a harder hit.
+func _add_specials(cpu: CpuController, gap: float, tactics: Array[CpuSituation.Tactic]) -> void:
+	if cpu.params.move_pool < 3 or not cpu.fighter.grounded:
+		return
+	var t := cpu.target
+	var facing := cpu.toward_target()
+	var closing := -signf(t.position.x - cpu.me.position.x) * t.velocity().x
+	var trap := cpu.book.trap
+	if trap and gap > 6.0 and gap < 75.0 and (closing > 0.3 or not t.grounded):
+		var wait := roundi(clampf(gap / maxf(closing, 1.0), 10.0, 60.0)) + cpu.rng.randi_range(10, 30)
+		tactics.append(Tactic.new(&"trap", 0.9 + cpu.personality.patience * 0.7, func(plan: InputPlan) -> void:
+			if cpu.me.facing != facing:
+				plan.turn(facing)
+			plan.held_special(InputPlan.special_stick(trap.slot, facing), trap.move.charge_frame + wait)))
+	var creep := cpu.book.creep
+	if creep and gap > 8.0 and gap < 60.0 and t.grounded:
+		var frames := mini(roundi((gap + 4.0) / creep.move.charge_speed), creep.move.charge_max - 1)
+		tactics.append(Tactic.new(&"creep up", 0.9 + cpu.personality.aggression * 0.4 + cpu.personality.patience * 0.3,
+				func(plan: InputPlan) -> void: plan.held_special(InputPlan.special_stick(creep.slot, facing), creep.move.charge_frame + frames, facing), true))
+	var booster := cpu.book.booster
+	if booster and cpu.fighter.boost <= 1.0 and gap > 45.0:
+		tactics.append(Tactic.new(&"power up", 1.5, func(plan: InputPlan) -> void:
+			plan.special(InputPlan.special_stick(booster.slot, facing)).wait(booster.total)))
 
 
 ## Whether a jumping approach comes down on the stage (no accidental trips offstage).

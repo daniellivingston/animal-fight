@@ -21,6 +21,35 @@ extends Resource
 @export var grown := 1.0
 @export var grown_from := 0
 @export var grown_to := 0
+## How flat the fighter lies from [member low_from] to [member low_to]: the hurtbox's
+## share of its standing height. High attacks go over it.
+@export var low := 1.0
+@export var low_from := 0
+@export var low_to := 0
+## Nothing touches the fighter on these frames (0 = none).
+@export var intangible_from := 0
+@export var intangible_to := 0
+## The stretches of a move that goes on only while its button is pressed again. Empty: all in one go.
+@export var parts: Array[MovePart] = []
+## From [member boost_frame] on, the fighter's next hit is this much harder,
+## whenever it lands (see [member Fighter.boost]).
+@export var boost := 1.0
+@export var boost_frame := 0
+
+@export_group("Armor")
+## Hits that land on these frames do their damage, but don't launch or
+## interrupt (0 = none): this many of them. Grabs still work.
+@export var armor_from := 0
+@export var armor_to := 0
+@export var armor_hits := 1
+
+@export_group("Throw")
+## In a throw: where the held fighter's feet are, as (frame, x, y) in units from
+## the thrower's feet, +x forward; straight lines in between. Empty: held in front.
+@export var held_path := PackedVector3Array()
+## Above 0, in the special throw: the fighter first walks around with whoever it
+## caught, this fast at most (units/frame), until it presses a button (see [CarryState]).
+@export var carry_speed := 0.0
 
 @export_group("Aerial")
 ## Landing lag when landing during the move (aerials, specials).
@@ -38,8 +67,17 @@ extends Resource
 @export var refill_frame := 0
 
 @export_group("Charge")
-## Frame where holding the attack starts a smash charge (0 = can't charge).
+## Frame where holding the button starts a charge (0 = can't charge). The move
+## waits there, up to [member charge_max] frames.
 @export var charge_frame := 0
+@export var charge_max := SmashFormulas.SMASH_CHARGE_MAX_FRAMES
+## Damage of a fully charged hit, as a multiple.
+@export var charge_power := SmashFormulas.SMASH_CHARGE_FULL
+## How fast the stick moves the fighter along the ground meanwhile, in units/frame.
+@export var charge_speed := 0.0
+## A trap: a circle (x, y, radius) in units from the feet, +x forward. The charge
+## ends by itself when somebody touches it.
+@export var charge_trigger := Vector3.ZERO
 
 @export_group("Motion")
 ## First and last frame of the move's own motion (0 = none).
@@ -79,6 +117,47 @@ func active_hitboxes(frame: int) -> Array[HitboxData]:
 ## Whether the move catches fighters instead of hitting them.
 func is_grab() -> bool:
 	return not hitboxes.is_empty() and hitboxes[0].grab
+
+
+## A throw's hitbox that lands on [param frame], or null. All but the last keep hold of the fighter.
+func throw_hit(frame: int) -> HitboxData:
+	for hitbox in hitboxes:
+		if hitbox.start_frame == frame:
+			return hitbox
+	return null
+
+
+## The throw's last hit, which lets go.
+func release() -> HitboxData:
+	return hitboxes.back()
+
+
+## Last frame if the button isn't pressed again.
+func first_end() -> int:
+	return parts[0].last_frame if not parts.is_empty() else total_frames
+
+
+func is_armored(frame: int) -> bool:
+	return armor_from > 0 and frame >= armor_from and frame <= armor_to
+
+
+func is_intangible(frame: int) -> bool:
+	return intangible_from > 0 and frame >= intangible_from and frame <= intangible_to
+
+
+func is_low(frame: int) -> bool:
+	return low < 1.0 and frame >= low_from and frame <= low_to
+
+
+## Where a throw holds the other fighter on [param frame] (see [member held_path]).
+func held_at(frame: int) -> Vector2:
+	var before := held_path[0]
+	for point in held_path:
+		if point.x >= frame:
+			var t := (frame - before.x) / maxf(point.x - before.x, 1.0)
+			return Vector2(before.y, before.z).lerp(Vector2(point.y, point.z), clampf(t, 0.0, 1.0))
+		before = point
+	return Vector2(before.y, before.z)
 
 
 func has_motion() -> bool:

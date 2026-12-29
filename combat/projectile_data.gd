@@ -20,6 +20,9 @@ extends Resource
 @export_range(0.0, 1.0) var end_strength := 1.0
 ## Whether a reflecting hitbox can send it back.
 @export var reflectable := true
+## An empty skin, say: it touches nobody, but an attack that meets it hits it
+## instead of a fighter, and stops for a moment (see [constant SmashFormulas.DECOY_HITLAG]).
+@export var decoy := false
 ## What it does to whoever it touches: the radius and the values under Hit and
 ## Shield. Its frames and offset are unused.
 @export var hit: HitboxData

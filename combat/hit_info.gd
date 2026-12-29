@@ -16,6 +16,8 @@ var hitstun := 0
 var hitlag := 0
 var tumble := false
 var shielded := false
+## Took the damage without flinching (see [member MoveData.armor_from]).
+var armored := false
 var crouch_cancelled := false
 ## Landed on exactly the percent the move likes best (see [member HitboxData.jackpot_percent]).
 var jackpot := false

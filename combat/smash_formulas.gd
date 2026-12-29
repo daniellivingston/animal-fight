@@ -69,6 +69,12 @@ const STALE_SHIELD_WEIGHT := 0.85
 const SMASH_CHARGE_MAX_FRAMES := 60
 ## Damage multiplier of a fully charged smash attack.
 const SMASH_CHARGE_FULL := 1.4
+## Frames between two percent of poison (see [member HitboxData.poison]). This game's own.
+const POISON_INTERVAL := 30
+## How much longer than a hit on a fighter an attack hangs in an empty decoy
+## (see [member ProjectileData.decoy]), and how long at least. This game's own.
+const DECOY_HITLAG := 1.6
+const DECOY_HITLAG_MIN := 14
 
 #endregion
 
@@ -123,6 +129,8 @@ const GRAB_AIRBORNE_SCALE := 0.5
 ## Approximations (no published values): frames before a new grab can throw or
 ## pummel, and the push-off speed and hop of a release, in units/frame.
 const GRAB_PULL_FRAMES := 8
+## Throwing in the air, both fighters sink no faster than this, in units/frame. This game's own.
+const THROW_SINK_SPEED := 0.6
 const GRAB_RELEASE_SPEED := 1.2
 const GRAB_RELEASE_POP := 1.5
 

@@ -3,7 +3,8 @@ extends CpuSituation
 ## Holding a grabbed opponent: pummel a few times when its percent makes the
 ## hold long enough, then throw. Throws are scored by damage, KOs, sending the
 ## opponent toward the nearer blast zone, and leaving a follow-up at low
-## knockback; the softmax keeps the choice from being fixed (rule R2).
+## knockback; the softmax keeps the choice from being fixed (rule R2). Carrying
+## somebody, walk to the nearer edge first and throw from there, before it breaks free.
 
 var _decided := false
 
@@ -28,6 +29,9 @@ func enter(cpu: CpuController) -> void:
 func update(cpu: CpuController) -> void:
 	if cpu.fighter.state is ThrowState:
 		return
+	if cpu.fighter.state is CarryState:
+		_carry(cpu)
+		return
 	if _decided and not cpu.plan.is_empty():
 		return
 	if cpu.book.throws.is_empty() or not cpu.has_target():
@@ -49,6 +53,28 @@ func update(cpu: CpuController) -> void:
 	cpu.tactic_score = chosen.utility
 	cpu.remember(chosen.name)
 	cpu.telemetry.count_move(StringName(chosen.name.trim_prefix("throw ")))
+
+
+func _carry(cpu: CpuController) -> void:
+	if not cpu.plan.is_empty():
+		return
+	var x := cpu.me.position.x
+	var direction := 1 if x >= cpu.stage.center_x() else -1
+	var room := cpu.stage.edge_distance_toward(x, direction)
+	var held := cpu.target.actionable_in if cpu.target.activity == FighterSnapshot.Activity.GRABBED else 60
+	var patience := roundi(lerpf(20.0, 34.0, cpu.skill)) + cpu.rng.randi_range(0, 10)
+	cpu.plan.clear()
+	if room > 14.0 and held > patience:
+		cpu.plan.hold(2, Vector2(direction, 0.0))
+	else:
+		# Turned toward the edge first.
+		cpu.plan.hold(1, Vector2(direction * 0.5, 0.0))
+		cpu.plan.hold(1, Vector2.ZERO, InputPlan.ATTACK)
+		cpu.plan.hold(1)
+		cpu.telemetry.count_move(Moveset.SPECIAL_THROW)
+	cpu.plan.label = "carry off"
+	cpu.plan.committed = true
+	cpu.tactic = &"carry off"
 
 
 func _throw_tactics(cpu: CpuController) -> Array[CpuSituation.Tactic]:

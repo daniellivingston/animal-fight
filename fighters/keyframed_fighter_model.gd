@@ -33,6 +33,9 @@ const _LOOPS: Array[StringName] = [
 	&"hold", &"held",
 ]
 
+## Only for fighters whose special walks off with others (see [CarryState]).
+const _CARRY_LOOPS: Array[StringName] = [&"carry", &"carry_walk"]
+
 ## The baked paint. Set here because the .glb carries only the mesh and its clips.
 @export var material: Material
 ## Bones that always show the camera their front, like the numerals of a fighter
@@ -65,8 +68,9 @@ func _ready() -> void:
 	_player = _pivot.find_children("*", "AnimationPlayer", true, false).front() as AnimationPlayer
 	assert(_player, "KeyframedFighterModel needs an AnimationPlayer in its model")
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	for clip in _LOOPS:
-		_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	for clip in _LOOPS + _CARRY_LOOPS:
+		if clip in _LOOPS or _player.has_animation(clip):
+			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_player.play(&"idle")
 
 
@@ -86,6 +90,9 @@ func _pose(fighter: Fighter) -> void:
 		_place((state as ThrowState).slot, state.frame, ATTACK_BLEND, entered)
 	elif state is PummelState:
 		_place(Moveset.PUMMEL, state.frame, ATTACK_BLEND, entered)
+	elif state is CarryState:
+		var pace := absf(fighter.velocity_self.x) / (state as CarryState).move.carry_speed
+		_loop(fighter, &"carry" if pace < 0.1 else &"carry_walk", 1.0 if pace < 0.1 else clampf(pace, 0.4, 1.2))
 	elif state is GrabHoldState:
 		_loop(fighter, &"hold")
 	elif state is GrabbedState:

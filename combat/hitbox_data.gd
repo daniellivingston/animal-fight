@@ -24,6 +24,9 @@ extends Resource
 ## A grab box: it catches fighters instead of hitting them, and goes through
 ## shields. The values under Hit and Shield are unused.
 @export var grab := false
+## A special move's catch: no holding and pummeling, but straight into
+## [member Moveset.special_throw], or first for a walk (see [member MoveData.carry_speed]).
+@export var special_catch := false
 
 @export_group("Hit")
 @export var damage := 5.0
@@ -46,6 +49,10 @@ extends Resource
 @export var jackpot := 1.0
 ## Only hits fighters who are looking at the attacker.
 @export var only_if_watching := false
+## Only hits fighters who are standing on the ground.
+@export var only_grounded := false
+## Poison: percent that follows afterwards, 1 at a time (see [constant SmashFormulas.POISON_INTERVAL]).
+@export var poison := 0
 ## Sends projectiles back.
 @export var reflects := false
 @export var hitlag_multiplier := 1.0

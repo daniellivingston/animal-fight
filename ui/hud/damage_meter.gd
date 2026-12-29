@@ -1,11 +1,12 @@
 class_name DamageMeter
 extends PanelContainer
 ## A fighter's damage percent, Smash style: the number reddens as it climbs and
-## shakes when hit. Also shows KOs and falls, and what's left of a limited supply (coffee).
+## shakes when hit. Poison turns it green. Also shows KOs and falls, and what's left of a limited supply (coffee).
 
 ## Percent at which the number is fully red.
 const RED_PERCENT := 150.0
 const SHAKE_FRAMES := 12
+const POISONED := Color(0.62, 0.95, 0.25)
 
 var fighter: Fighter
 
@@ -64,8 +65,8 @@ func _process(_delta: float) -> void:
 	var knocked_out := fighter.state is KOState
 	_percent_label.text = "—" if knocked_out else "%d%%" % floori(fighter.percent)
 	var t := clampf(fighter.percent / RED_PERCENT, 0.0, 1.0)
-	_percent_label.add_theme_color_override(&"font_color",
-			Color.WHITE.lerp(Color(1.0, 0.75, 0.2), minf(t * 2.0, 1.0)).lerp(Color(0.8, 0.05, 0.05), maxf(t * 2.0 - 1.0, 0.0)))
+	var color := Color.WHITE.lerp(Color(1.0, 0.75, 0.2), minf(t * 2.0, 1.0)).lerp(Color(0.8, 0.05, 0.05), maxf(t * 2.0 - 1.0, 0.0))
+	_percent_label.add_theme_color_override(&"font_color", POISONED if fighter.poison > 0 else color)
 	if _supply.visible:
 		var supply := MoveBook.of(fighter.moveset).supplied.move.supply
 		var left := clampi(supply - fighter.supply_used, 0, supply)

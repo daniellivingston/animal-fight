@@ -50,6 +50,14 @@ var dash_grab: MoveProfile
 ## The throws this moveset has. Not in [member profiles]: they need a grab first.
 var throws: Array[MoveProfile] = []
 var up_special: MoveProfile
+## The throw after a special move's catch, or null.
+var special_throw: MoveProfile
+## Specials that need more than a press (see [MoveProfile]), or null: a trap to
+## wait in, a creep up on somebody, a boost to take in peace, a way out.
+var trap: MoveProfile
+var creep: MoveProfile
+var booster: MoveProfile
+var escape: MoveProfile
 ## Whether any move fires projectiles.
 var shoots := false
 ## The first move that needs refills (see [member MoveData.supply]), or null.
@@ -101,9 +109,19 @@ func _init(p_moveset: Moveset) -> void:
 			_by_slot[slot] = throw_profile
 			throws.append(throw_profile)
 			throw_damage = maxf(throw_damage, throw_profile.damage)
+	if moveset.special_throw:
+		special_throw = MoveProfile.new(Moveset.SPECIAL_THROW, moveset.special_throw)
 	for profile in profiles:
 		if profile.is_grab:
-			profile.damage = throw_damage
+			profile.damage = special_throw.damage if profile.is_special and special_throw else throw_damage
+		if profile.is_trap:
+			trap = profile
+		elif profile.creeps:
+			creep = profile
+		elif profile.evades:
+			escape = profile
+		if profile.move.boost > 1.0:
+			booster = profile
 	up_special = _by_slot.get(Moveset.UP_SPECIAL)
 	for profile in air:
 		_air_extent = maxf(_air_extent, profile.max_extent)
@@ -170,7 +188,7 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 				# Out of shield: up special or grab straight away, jump-cancelled up smash
 				# one frame later. Anything else needs the shield dropped first.
 				var delay := -1
-				if profile.slot == Moveset.UP_SPECIAL or profile.is_grab:
+				if profile.slot == Moveset.UP_SPECIAL or profile.slot == Moveset.GRAB:
 					delay = 0
 				elif profile.slot == Moveset.UP_SMASH:
 					delay = 1

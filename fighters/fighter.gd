@@ -77,6 +77,10 @@ var stale_queue := StaleMoveQueue.new()
 var projectiles: Array[Projectile] = []
 ## Uses of moves with a [member MoveData.supply] since the last refill.
 var supply_used := 0
+## How much harder the next hit that connects is (see [member MoveData.boost]).
+var boost := 1.0
+## Percent of poison still to come (see [member HitboxData.poison]).
+var poison := 0
 var last_hit: HitInfo
 var last_attacker: Fighter
 var kos := 0
@@ -98,6 +102,8 @@ var _pending_angle := 0.0
 var _pending_tumble := false
 var _sdi_multiplier := 1.0
 var _landing_speed := 0.0
+## Frames until the next percent of poison.
+var _poison_timer := 0
 var _ledge_cooldown := 0
 var _ledge_grabs_in_air := 0
 var _floor_platform: SoftPlatform
@@ -223,6 +229,12 @@ func _tick_timers() -> void:
 		grab_immune_frames -= 1
 	if _ledge_cooldown > 0:
 		_ledge_cooldown -= 1
+	if poison > 0:
+		_poison_timer -= 1
+		if _poison_timer <= 0:
+			_poison_timer = SmashFormulas.POISON_INTERVAL
+			poison -= 1
+			percent = minf(percent + 1.0, 999.0)
 	if not state is ShieldState and not state is ShieldBreakState:
 		shield_hp = minf(shield_hp + SmashFormulas.SHIELD_REGEN, SmashFormulas.SHIELD_MAX)
 
@@ -658,6 +670,17 @@ func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 	if attacker:
 		last_attacker = attacker
 	percent = minf(percent + info.damage, 999.0)
+	if hitbox.poison > poison:
+		# A new dose doesn't add up with the old one.
+		poison = hitbox.poison
+		_poison_timer = SmashFormulas.POISON_INTERVAL
+	var attack := current_attack()
+	if attack and attack.is_armored():
+		attack.absorb_hit()
+		info.armored = true
+		enter_hitlag(info.hitlag)
+		_announce_hit(info, true)
+		return
 	release_ledge()
 	air_dodge_used = false
 	fast_falling = false
@@ -695,10 +718,16 @@ func receive_shield_hit(info: HitInfo, hitbox: HitboxData, damage: float, from_x
 
 
 ## Called by [HitResolver] when this fighter's grab catches [param victim].
-func catch_fighter(victim: Fighter) -> void:
+## [param special]: a special move's catch goes on with the special throw, at once or after a walk.
+func catch_fighter(victim: Fighter, special: bool = false) -> void:
 	victim.last_attacker = self
 	victim.change_state(GrabbedState.new(victim, self))
-	change_state(GrabHoldState.new(self, victim, true))
+	if special and moveset.special_throw.carry_speed > 0.0:
+		change_state(CarryState.new(self, victim))
+	elif special:
+		change_state(ThrowState.new(self, victim, Moveset.SPECIAL_THROW, moveset.special_throw))
+	else:
+		change_state(GrabHoldState.new(self, victim, true))
 
 
 ## Called by [HitResolver] when the holder's pummel lands: damage and hitlag, no launch.
@@ -773,6 +802,11 @@ func can_be_hit() -> bool:
 	return not (state is KOState or state is RespawnState) and not is_intangible()
 
 
+## Frames until the poison takes its next percent.
+func poison_bites_in() -> int:
+	return _poison_timer
+
+
 ## Whether this fighter is looking [param other]'s way.
 func is_watching(other: Fighter) -> bool:
 	return (other.global_position.x - global_position.x) * facing >= 0.0
@@ -818,6 +852,8 @@ func get_hurt_pill() -> Vector3:
 	if state is KnockdownState:
 		return stats.hurt_pill(LYING_HEIGHT)
 	var attack := current_attack()
+	if attack and attack.move.is_low(attack.frame):
+		return stats.hurt_pill(attack.move.low)
 	if attack and attack.move.is_grown(attack.frame):
 		return stats.hurt_pill() * attack.move.grown
 	return stats.hurt_pill()
@@ -963,6 +999,8 @@ func _reset_body() -> void:
 	intangible_frames = 0
 	grab_immune_frames = 0
 	supply_used = 0
+	boost = 1.0
+	poison = 0
 	shield_hp = SmashFormulas.SHIELD_MAX
 	jumps_used = 0
 	air_dodge_used = false
@@ -1006,7 +1044,7 @@ func save_state() -> Array:
 		_pending_angle, _pending_tumble, _sdi_multiplier, _landing_speed,
 		_ledge_cooldown, _ledge_grabs_in_air, stage.soft_platforms.find(_floor_platform),
 		stage.soft_platforms.find(_drop_platform), ignored, _tech_window_until, _tech_lockout_until,
-		input.save_state(), stale_queue.save_state(), flying, supply_used,
+		input.save_state(), stale_queue.save_state(), flying, supply_used, boost, poison, _poison_timer,
 	]
 
 
@@ -1057,6 +1095,9 @@ func load_state(data: Array, fighters: Array[Fighter]) -> void:
 	for saved: Array in data[40]:
 		projectiles.append(Projectile.from_state(saved, fighters))
 	supply_used = data[41]
+	boost = data[42]
+	poison = data[43]
+	_poison_timer = data[44]
 
 	var kind: FighterStateCodec.Kind = data[0]
 	state = FighterStateCodec.create(kind, self)

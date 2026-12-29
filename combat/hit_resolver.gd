@@ -13,6 +13,7 @@ class_name HitResolver
 static func resolve(fighters: Array[Fighter], damage_multiplier: float) -> void:
 	var hits: Array[Dictionary] = []
 	var grabs: Array[Dictionary] = []
+	_spring_traps(fighters)
 	var shots := _touching_projectiles(fighters)
 	for attacker in fighters:
 		var attack := attacker.current_attack()
@@ -79,14 +80,33 @@ static func hit_by_stage(hitbox: ActiveHitbox, facing: int, hazard_name: String,
 	return true
 
 
+## Whoever is waiting with a trap snaps when somebody steps into it. The hit
+## itself comes with the move's next frames.
+static func _spring_traps(fighters: Array[Fighter]) -> void:
+	for owner in fighters:
+		var attack := owner.current_attack()
+		var circle := attack.trigger_circle() if attack else Vector3.ZERO
+		if circle.z <= 0.0:
+			continue
+		for victim in fighters:
+			if victim == owner or not victim.can_be_hit():
+				continue
+			var hurt := victim.get_hurt_segment()
+			if _segment_point_distance(hurt[0], hurt[1], Vector2(circle.x, circle.y)) <= circle.z + victim.get_hurt_radius():
+				attack.spring()
+				break
+
+
 ## The hitboxes that may still hit [param victim]: not of a group that already has,
-## nor meant for someone who is watching while it looks away.
+## nor meant for someone who is watching while it looks away, or standing while it's in the air.
 static func _able_to_hit(hitboxes: Array[ActiveHitbox], attacker: Fighter, attack: AttackState, victim: Fighter) -> Array[ActiveHitbox]:
 	var able: Array[ActiveHitbox] = []
 	for hitbox in hitboxes:
 		if attack.has_hit(victim, hitbox.data.group):
 			continue
 		if hitbox.data.only_if_watching and not victim.is_watching(attacker):
+			continue
+		if hitbox.data.only_grounded and not victim.grounded:
 			continue
 		able.append(hitbox)
 	return able
@@ -100,7 +120,7 @@ static func _touching_projectiles(fighters: Array[Fighter]) -> Array[Dictionary]
 		if owner.projectiles.is_empty():
 			continue
 		for shot: Projectile in owner.projectiles.duplicate():
-			if _is_stopped(shot, owner, fighters):
+			if _is_stopped(shot, owner, fighters) or shot.data.decoy:
 				continue
 			var ball := ActiveHitbox.new(shot.data.hit, shot.previous, shot.position)
 			for victim in fighters:
@@ -122,6 +142,12 @@ static func _is_stopped(shot: Projectile, owner: Fighter, fighters: Array[Fighte
 			var data := hitbox.data
 			if data.grab or _segment_distance(hitbox.from, hitbox.to, shot.previous, shot.position) > data.radius + shot.data.hit.radius:
 				continue
+			if shot.data.decoy:
+				# Biting into an empty skin.
+				owner.projectiles.erase(shot)
+				fighter.enter_hitlag(maxi(roundi(SmashFormulas.hitlag_frames(data.damage) * SmashFormulas.DECOY_HITLAG),
+						SmashFormulas.DECOY_HITLAG_MIN))
+				return true
 			if data.reflects and shot.data.reflectable:
 				owner.projectiles.erase(shot)
 				shot.reflect(fighter.facing)
@@ -158,7 +184,7 @@ static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitb
 		on_shield: bool, damage_multiplier: float) -> void:
 	attack.mark_hit(victim, hitbox.group)
 	var stale := attack.use_staleness(on_shield)
-	var base_damage := hitbox.damage * attack.charge_multiplier()
+	var base_damage := hitbox.damage * attack.charge_multiplier() * attack.use_boost()
 
 	var info := HitInfo.new()
 	info.attacker_name = attacker.data.display_name
@@ -248,29 +274,35 @@ static func _apply_grab(grab: Dictionary, grabs: Array[Dictionary], damage_multi
 			attacker.parry_grab(victim, damage)
 			victim.parry_grab(attacker, damage)
 			return
-	attacker.catch_fighter(victim)
+	attacker.catch_fighter(victim, grab["hitbox"].special_catch)
 
 
-## A pummel or throw landing on the held fighter. Throws have no hitlag and
-## launch at once.
+## A pummel or throw landing on the held fighter. The hit of a throw that lets
+## go has no hitlag and launches at once; any before it are like pummels.
 static func _apply_held_hit(attacker: Fighter, holding: HoldingState, hitbox: HitboxData, damage_multiplier: float) -> void:
 	var victim := holding.victim
 	var throwing := holding as ThrowState
+	var releases := throwing != null and hitbox == throwing.move.release()
 	var move_id := throwing.slot if throwing else Moveset.PUMMEL
 	var stale := attacker.stale_queue.multiplier(move_id)
+	var base_damage := hitbox.damage
+	if releases:
+		base_damage *= attacker.boost
+		attacker.boost = 1.0
 	var info := HitInfo.new()
 	info.attacker_name = attacker.data.display_name
 	info.move_name = holding.state_name()
 	info.stale_multiplier = stale
-	info.damage = hitbox.damage * stale * damage_multiplier
-	attacker.stale_queue.push(move_id)
-	if throwing:
-		_launch_info(info, attacker.percent, attacker.facing, victim, hitbox, hitbox.damage, stale)
+	info.damage = base_damage * stale * damage_multiplier
+	if releases or not throwing:
+		attacker.stale_queue.push(move_id)
+	if releases:
+		_launch_info(info, attacker.percent, attacker.facing, victim, hitbox, base_damage, stale)
 		info.hitlag = 0
 		holding.let_go()
 		victim.receive_hit(info, hitbox, attacker)
 	else:
-		info.hitlag = SmashFormulas.hitlag_frames(hitbox.damage * stale, hitbox.hitlag_multiplier)
+		info.hitlag = SmashFormulas.hitlag_frames(base_damage * stale, hitbox.hitlag_multiplier)
 		attacker.enter_hitlag(info.hitlag)
 		victim.receive_pummel(info, attacker)
 

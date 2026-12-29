@@ -10,7 +10,7 @@ extends RefCounted
 
 ## How a step ends: after its frames, or as soon as a condition holds (checked
 ## before each frame; [member Step.frames] is then a time limit).
-enum Until { FRAMES, ACTIONABLE, AIRBORNE, GROUNDED, FALLING, LEDGE_READY }
+enum Until { FRAMES, ACTIONABLE, AIRBORNE, GROUNDED, FALLING, LEDGE_READY, PRESS_WINDOW }
 
 const ATTACK := 1
 const SPECIAL := 2
@@ -253,6 +253,20 @@ func special(direction: Vector2, steer_x: float = 0.0, steer_frames: int = 0) ->
 	return hold(steer_frames, Vector2(steer_x, 0.0))
 
 
+## Special in [param direction], keeping the button down for [param frames] with the stick at [param steer_x].
+func held_special(direction: Vector2, frames: int, steer_x: float = 0.0) -> InputPlan:
+	hold(1, direction, SPECIAL)
+	hold(frames, Vector2(steer_x, 0.0), SPECIAL)
+	return hold(1)
+
+
+## Presses special again as soon as the move takes it (see [member MoveData.parts]), within [param limit] frames.
+func press_on(limit: int) -> InputPlan:
+	hold_until(Until.PRESS_WINDOW, limit)
+	hold(1, Vector2.ZERO, SPECIAL)
+	return hold(1)
+
+
 ## Standing grab, or a shield grab when [param out_of_shield].
 func grab(out_of_shield: bool = false) -> InputPlan:
 	hold(1, Vector2.ZERO, GRAB | (SHIELD if out_of_shield else 0))
@@ -412,4 +426,7 @@ static func _met(until: Until, fighter: Fighter) -> bool:
 			return not fighter.grounded and fighter.velocity_self.y + fighter.velocity_knockback.y <= 0.0
 		Until.LEDGE_READY:
 			return fighter.state is LedgeHangState and fighter.state.frame > LedgeHangState.GRAB_LAG
+		Until.PRESS_WINDOW:
+			var attack := fighter.current_attack()
+			return attack != null and fighter.hitlag_frames == 0 and attack.in_press_window()
 	return false

@@ -100,9 +100,12 @@ func _react(cpu: CpuController) -> void:
 			if _escapes_by_jumping(cpu, away):
 				tactics.append(Tactic.new(&"jump away", 1.3 + style * 0.5,
 						func(p: InputPlan) -> void: p.full_hop(float(away), 20)))
+			_slip_away(cpu, t, until, tactics)
+			# Hitting what's armored doesn't stop it.
+			var armored := threat != null and threat.move.armor_from > 0 and cpu.target.state_frame <= threat.move.armor_to
 			for option in cpu.hit_options(1 << MoveBook.Approach.STAND | 1 << MoveBook.Approach.TURN
 					| 1 << MoveBook.Approach.OUT_OF_SHIELD, t - 1):
-				if option.frames < t:
+				if option.frames < t and not armored:
 					tactics.append(Tactic.new(&"beat it out", 2.4 + option.profile.damage * 0.1 + cpu.personality.aggression * 0.5,
 							func(p: InputPlan) -> void: cpu.build_attack(p, option), false, option))
 	else:
@@ -133,6 +136,20 @@ func _react(cpu: CpuController) -> void:
 		if chosen.name == &"shield":
 			cpu.telemetry.shields += 1
 			_hold_until = cpu.frame + until + 4
+
+
+## A special that gets it out of the way untouched, backwards and not off the stage.
+func _slip_away(cpu: CpuController, arrives: int, until: int, tactics: Array[CpuSituation.Tactic]) -> void:
+	var escape := cpu.book.escape
+	if not escape or cpu.is_shielding() or cpu.me.facing != cpu.toward_target() or not cpu.allowed_move(escape):
+		return
+	if arrives < escape.move.intangible_from or until > escape.move.intangible_to + 4:
+		return
+	var travel := absf(escape.displacement[escape.total].x)
+	if cpu.stage.edge_distance_toward(cpu.me.position.x, -cpu.me.facing) < travel + 10.0:
+		return
+	tactics.append(Tactic.new(&"slip away", 2.3 + cpu.personality.defense_style * 0.6, func(p: InputPlan) -> void:
+		p.special(InputPlan.special_stick(escape.slot, cpu.me.facing))))
 
 
 ## A reflecting move that is out when the projectile arrives.

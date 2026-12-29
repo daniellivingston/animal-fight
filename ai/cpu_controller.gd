@@ -39,6 +39,8 @@ const DASH_GRAB_TIER := 4
 const GRAB_SHIELD_BONUS := 2.5
 ## Simulated frames the R3 checks may spend per poll (see [method recoverable_after]).
 const R3_BUDGET := 600
+## How much longer than planned it waits for a move's press window: hitlag comes in between.
+const PRESS_PATIENCE := 40
 
 ## Prints recovery plans and R3 checks (ladder harness --log-plans).
 static var debug_log := false
@@ -328,7 +330,7 @@ func _detect_shots() -> void:
 	_fill_my_path(PATH_FRAMES)
 	for shot in target.shots:
 		var t := shot.first_contact(reaction_delay, _my_path, me.hurt + THREAT_MARGIN)
-		if t < 0 or threat_in >= 0 and threat_in <= t:
+		if shot.data.decoy or t < 0 or threat_in >= 0 and threat_in <= t:
 			continue
 		threat_in = t
 		threat_end = t + 2
@@ -424,6 +426,9 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 				return false
 			if tier < 2 or offstage:
 				return false
+			# Pressed and let go, a trap or a creep is only a weak version of itself.
+			if move_profile.creeps or move_profile.is_grab and target.grab_immune:
+				return false
 		MoveProfile.Category.GRAB:
 			# Out of shield needs tier 5 like everything else (approaches_now).
 			if tier < (DASH_GRAB_TIER if move_profile.slot == Moveset.DASH_GRAB else GRAB_TIER):
@@ -433,6 +438,8 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 		MoveProfile.Category.THROW:
 			return false
 	if move_profile.only_if_watching and not _watching(target, me):
+		return false
+	if move_profile.only_grounded and not target.grounded:
 		return false
 	# Out of ammunition, it would only refill.
 	if move_profile.move.supply > 0 and fighter.supply_used >= move_profile.move.supply:
@@ -597,7 +604,7 @@ func option_value(option: MoveBook.Option, kill_bonus: float = 6.0) -> float:
 	var value := move_profile.damage * 0.35 - option.frames * 0.04
 	var kill_key := Vector2i(move_profile.get_instance_id(), option.facing)
 	if not _kills.has(kill_key):
-		_kills[kill_key] = throw_kills(option.facing) if move_profile.is_grab \
+		_kills[kill_key] = throw_kills(option.facing, move_profile.is_special) if move_profile.is_grab \
 				else move_profile.kills(target, toward_target() if move_profile.strongest.away else option.facing, stage)
 	if _kills[kill_key]:
 		value += kill_bonus
@@ -622,8 +629,10 @@ func option_value(option: MoveBook.Option, kill_bonus: float = 6.0) -> float:
 	return value
 
 
-## Whether any throw would KO the target from where it is.
-func throw_kills(facing: int) -> bool:
+## Whether any throw would KO the target from where it is, or the [param special] one.
+func throw_kills(facing: int, special: bool = false) -> bool:
+	if special and book.special_throw:
+		return book.special_throw.kills(target, facing, stage)
 	for throw_profile in book.throws:
 		if throw_profile.kills(target, facing, stage):
 			return true
@@ -734,6 +743,7 @@ func build_attack(target_plan: InputPlan, option: MoveBook.Option, charge: int =
 		MoveBook.Approach.AIR:
 			if move_profile.is_special:
 				target_plan.special(InputPlan.special_stick(slot, me.facing), option.drift, option.frames)
+				_press_on(target_plan, move_profile)
 			else:
 				target_plan.aerial(slot, me.facing, option.drift, option.frames)
 			target_plan.hold_until(InputPlan.Until.GROUNDED, move_profile.total)
@@ -756,12 +766,23 @@ func _build_ground_move(target_plan: InputPlan, move_profile: MoveProfile, facin
 	var slot := move_profile.slot
 	if move_profile.is_smash:
 		target_plan.smash_attack(slot, facing, charge, move_profile.move.charge_frame)
-	elif move_profile.is_grab:
-		target_plan.grab()
 	elif move_profile.is_special:
 		target_plan.special(InputPlan.special_stick(slot, facing))
+		_press_on(target_plan, move_profile)
+	elif move_profile.is_grab:
+		target_plan.grab()
 	else:
 		target_plan.tilt(slot, facing)
+
+
+## Presses again for the further parts of a move. The lower the level, the sooner it misses one.
+func _press_on(target_plan: InputPlan, move_profile: MoveProfile) -> void:
+	var before := 0
+	for part in move_profile.move.parts:
+		if part.press_to == 0 or rng.randf() > 0.35 + 0.65 * skill:
+			return
+		target_plan.press_on(part.press_to - before + PRESS_PATIENCE)
+		before = part.last_frame
 
 
 ## The direction toward the middle of the nearest ground.

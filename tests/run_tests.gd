@@ -227,6 +227,14 @@ func _run() -> void:
 		_test_projectiles_meet_attacks,
 		_test_supply_and_refill,
 		_test_special_hitboxes,
+		_test_special_trap,
+		_test_special_armor_and_throw,
+		_test_special_carry,
+		_test_special_creep,
+		_test_special_parts,
+		_test_special_quake_and_boost,
+		_test_special_poison,
+		_test_special_decoy,
 		_test_aimed_motion,
 		_test_ko_and_respawn,
 		_test_stage_list,
@@ -1111,6 +1119,92 @@ static func _gadget() -> FighterData:
 	return data
 
 
+static var _contraption_data: FighterData
+
+## Cat with the rest of what special moves can do. Specials: a trap, an armored
+## lunge that catches and throws at once, and a creep that ends in a burst.
+## Jab goes on for three beats, forward tilt shakes the ground, up tilt poisons,
+## down tilt boosts the next hit, neutral air leaves a decoy behind.
+static func _contraption() -> FighterData:
+	if _contraption_data:
+		return _contraption_data
+	var data := CAT.duplicate() as FighterData
+	data.display_name = "Contraption"
+	var moves := CAT.moveset.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as Moveset
+	data.moveset = moves
+	moves.neutral_special = _move("Trap", 30, [_box(10, 13, Vector2(12, 8), 7.0, 10.0)])
+	moves.neutral_special.charge_frame = 8
+	moves.neutral_special.charge_max = 100
+	moves.neutral_special.charge_power = 2.0
+	moves.neutral_special.charge_trigger = Vector3(12, 8, 5)
+	moves.neutral_special.continues_on_landing = true
+	moves.side_special = _move("Lunge", 44, [_box(8, 20, Vector2(9, 8), 6.0, 0.0)])
+	moves.side_special.hitboxes[0].grab = true
+	moves.side_special.hitboxes[0].special_catch = true
+	moves.side_special.armor_from = 3
+	moves.side_special.armor_to = 20
+	moves.side_special.motion_start = 6
+	moves.side_special.motion_end = 20
+	moves.side_special.motion_velocity = Vector2(2.0, 0.0)
+	moves.side_special.motion_end_speed = 0.2
+	moves.special_throw = _move("Slam", 50, [_box(10, 10, Vector2.ZERO, 1.0, 2.0), _box(20, 20, Vector2.ZERO, 1.0, 2.0), _box(30, 30, Vector2.ZERO, 1.0, 8.0)])
+	moves.special_throw.hitboxes[2].angle = 45
+	moves.special_throw.hitboxes[2].base_knockback = 60.0
+	moves.special_throw.held_path = PackedVector3Array([Vector3(1, 10, 0), Vector3(20, 0, 20), Vector3(30, 12, 0)])
+	moves.down_special = _move("Creep", 40, [_box(9, 12, Vector2(0, 6), 14.0, 12.0)])
+	moves.down_special.hitboxes[0].away = true
+	moves.down_special.charge_frame = 6
+	moves.down_special.charge_max = 80
+	moves.down_special.charge_speed = 0.8
+	moves.down_special.low = 0.4
+	moves.down_special.low_from = 4
+	moves.down_special.low_to = 6
+	moves.down_special.continues_on_landing = true
+	moves.jab = _move("Beats", 90, [_box(6, 8, Vector2(8, 8), 7.0, 3.0), _box(36, 38, Vector2(8, 8), 9.0, 4.0), _box(66, 68, Vector2(8, 8), 11.0, 6.0)])
+	for i in 3:
+		moves.jab.hitboxes[i].group = i
+		moves.jab.hitboxes[i].set_knockback = 5.0
+		var part := MovePart.new()
+		part.last_frame = 30 * (i + 1)
+		if i < 2:
+			part.press_from = 30 * i + 14
+			part.press_to = 30 * i + 20
+			part.on_the_beat = true
+		moves.jab.parts.append(part)
+	moves.forward_tilt = _move("Quake", 30, [_box(8, 10, Vector2(0, 2), 30.0, 6.0)])
+	moves.forward_tilt.hitboxes[0].only_grounded = true
+	moves.up_tilt = _move("Spit", 24, [])
+	moves.up_tilt.projectiles = [_shot(8, Vector2(8, 8), Vector2(2, 0), 0.0, 50, 2.0)]
+	moves.up_tilt.projectiles[0].hit.poison = 6
+	moves.down_tilt = _move("Flex", 30, [])
+	moves.down_tilt.boost = 1.5
+	moves.down_tilt.boost_frame = 20
+	moves.neutral_air = _move("Slip", 30, [])
+	moves.neutral_air.intangible_from = 3
+	moves.neutral_air.intangible_to = 20
+	moves.neutral_air.projectiles = [_shot(4, Vector2(0, 8), Vector2.ZERO, 0.0, 60, 0.0)]
+	moves.neutral_air.projectiles[0].decoy = true
+	moves.neutral_air.motion_start = 4
+	moves.neutral_air.motion_end = 14
+	moves.neutral_air.motion_velocity = Vector2(-2.0, 0.0)
+	_contraption_data = data
+	return data
+
+
+static var _carrier_data: FighterData
+
+## A [method _contraption] that walks off with whoever it catches.
+static func _carrier() -> FighterData:
+	if not _carrier_data:
+		_carrier_data = _contraption().duplicate() as FighterData
+		_carrier_data.display_name = "Carrier"
+		_carrier_data.moveset = _contraption().moveset.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as Moveset
+		_carrier_data.moveset.special_throw.carry_speed = 0.9
+		for hitbox in _carrier_data.moveset.grab.hitboxes:
+			hitbox.special_catch = true
+	return _carrier_data
+
+
 static func _move(name: String, frames: int, boxes: Array[HitboxData]) -> MoveData:
 	var move := MoveData.new()
 	move.display_name = name
@@ -1281,6 +1375,276 @@ func _test_special_hitboxes() -> void:
 		await _frames(20)
 		_check((victim.last_hit != null) == watching, "it only hits who is watching (%s)" % watching)
 		world.free()
+
+
+## Holds the special button from frame 2 until [param until], with the stick at [param stick].
+func _hold_special(until: int, stick := Vector2.ZERO, then := Vector2.ZERO) -> Callable:
+	return func(f: int) -> InputFrame:
+		var input := _input(stick if f == 2 else then if f > 2 and f < until else Vector2.ZERO)
+		input.special = f >= 2 and f < until
+		return input
+
+
+## A trap waits as long as the button is held, snaps on whoever steps in, and hits harder the longer it waited.
+func _test_special_trap() -> void:
+	var trap := _contraption().moveset.neutral_special
+	var world := _world()
+	var owner := _add_fighter(world, _contraption(), Vector3.ZERO, _hold_special(90))
+	var walker := _add_fighter(world, CAT, Vector3(4.0, 0.0, 0.0), func(f: int) -> InputFrame:
+		return _input(Vector2(-0.6, 0.0) if f > 40 else Vector2.ZERO))
+	owner.facing = 1
+	var waited := 0
+	var snapped_at := -1
+	for i in 200:
+		await physics_frame
+		var attack := owner.current_attack()
+		if attack and attack.is_charging():
+			waited += 1
+		elif waited > 0 and snapped_at < 0:
+			snapped_at = i
+			var gap := Units.to_units(walker.global_position.x - owner.global_position.x) - walker.get_hurt_radius()
+			_check(gap <= trap.charge_trigger.x + trap.charge_trigger.z, "it snaps when somebody is in it (%.1f units away)" % gap)
+		if walker.last_hit:
+			break
+	_check(waited > 40 and waited < 88, "it waits, but not until the button is let go (%d frames)" % waited)
+	_check(walker.last_hit != null, "and bites who stepped in")
+	if walker.last_hit:
+		var strength := lerpf(1.0, 2.0, waited / 100.0)
+		_near(walker.last_hit.damage, 10.0 * strength * SmashFormulas.FRESHNESS_BONUS * SmashFormulas.ONE_ON_ONE_DAMAGE, 0.3, "harder after %d frames" % waited)
+	world.free()
+
+	# With nobody around it closes when the button goes up, or by itself in the end. It falls meanwhile.
+	for release: int in [30, 400]:
+		world = _world()
+		owner = _add_fighter(world, _contraption(), Vector3(0.0, 6.0, 0.0), _hold_special(release))
+		waited = 0
+		var top := owner.global_position.y
+		for i in 160:
+			await physics_frame
+			var attack := owner.current_attack()
+			waited += 1 if attack and attack.is_charging() else 0
+		_near(waited, minf(release - 9.0, trap.charge_max), 2.0, "it waits until the button goes up, at most %d frames" % trap.charge_max)
+		_check(owner.global_position.y < top - 1.0, "it falls while it waits in the air")
+		world.free()
+
+
+## An armored lunge takes a hit without flinching, catches through a shield and goes straight into its throw.
+func _test_special_armor_and_throw() -> void:
+	var world := _world()
+	var owner := _add_fighter(world, _contraption(), Vector3(-1.4, 0.0, 0.0), _press({2: "special"}, Vector2(1.0, 0.0)))
+	var victim := _add_fighter(world, CAT, Vector3(1.4, 0.0, 0.0), func(_f: int) -> InputFrame:
+		var input := _input()
+		input.shield = true
+		return input)
+	var hits: Array[HitInfo] = []
+	victim.hit_taken.connect(func(info: HitInfo) -> void: hits.append(info))
+	await _frames(6)
+	var move := owner.moveset.side_special
+	_check(owner.current_attack() != null and owner.current_attack().is_armored(), "the lunge is armored")
+	var blow := HitInfo.new()
+	blow.damage = 9.0
+	blow.hitlag = 8
+	owner.receive_hit(blow, victim.moveset.forward_tilt.hitboxes[0], victim)
+	_check(owner.current_attack() != null and owner.percent == 9.0 and blow.armored and owner.hitlag_frames == 8, "it takes the damage and carries on")
+	_check(not owner.current_attack().is_armored(), "once")
+	var highest := 0.0
+	for i in 90:
+		await physics_frame
+		if victim.state is GrabbedState:
+			highest = maxf(highest, victim.global_position.y)
+			_check(owner.state is ThrowState and (owner.state as ThrowState).slot == Moveset.SPECIAL_THROW, "no holding: straight into the throw")
+	_check(hits.size() == 3 and victim.shield_hp > SmashFormulas.SHIELD_MAX - 5.0, "through the shield, and all three hits land (%d)" % hits.size())
+	_check(hits.size() == 3 and hits[1].knockback == 0.0 and hits[2].knockback > 40.0, "only the last one launches")
+	_near(highest, 2.0, 0.25, "held along the throw's path (up to %.2f m)" % highest)
+	_check(owner.state is IdleState and not victim.state is GrabbedState, "both are free afterwards (%s)" % victim.state.state_name())
+	_check(move.is_grab() and MoveBook.of(owner.moveset).get_profile(Moveset.SIDE_SPECIAL).damage == 8.0, "CPUs know what the catch is worth")
+	world.free()
+
+	# In the air, both sink slowly instead of dropping like stones.
+	world = _world()
+	owner = _add_fighter(world, _contraption(), Vector3(0.0, 5.0, 0.0), _press({2: "special"}, Vector2(1.0, 0.0)))
+	victim = _add_fighter(world, CAT, Vector3(1.8, 4.6, 0.0), _press({}))
+	var caught_at := INF
+	for i in 60:
+		await physics_frame
+		if owner.state is ThrowState and caught_at == INF:
+			caught_at = owner.global_position.y
+	_check(caught_at < INF and owner.global_position.y > caught_at - 3.0, "caught in the air, they sink slowly (%.1f to %.1f m)" % [caught_at, owner.global_position.y])
+	world.free()
+
+
+## Walking off with somebody: the stick walks and turns, a button throws, mashing breaks free, and the edge is the end.
+func _test_special_carry() -> void:
+	for mashing: bool in [false, true]:
+		var world := _world()
+		var owner := _add_fighter(world, _carrier(), Vector3(-1.4, 0.0, 0.0), func(f: int) -> InputFrame:
+			var input := _input(Vector2(1.0, 0.0) if f == 2 else Vector2(-1.0, 0.0) if f > 25 and f < 60 else Vector2.ZERO)
+			input.special = f == 2
+			input.attack = f == 62
+			return input)
+		var victim := _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), func(f: int) -> InputFrame:
+			var input := _input()
+			input.attack = mashing and f > 24 and f % 4 == 0
+			input.jump = mashing and f > 24 and f % 4 == 2
+			return input)
+		await _frames(24)
+		_check(owner.state is CarryState and victim.state is GrabbedState, "the catch becomes a carry (%s)" % owner.state.state_name())
+		var from := owner.global_position.x
+		await _frames(30)
+		if mashing:
+			_check(not owner.state is CarryState and not victim.state is GrabbedState, "mashing breaks free (%s)" % victim.state.state_name())
+			world.free()
+			continue
+		_check(owner.facing == -1 and owner.global_position.x < from - 1.5, "it walks where the stick points (%.1f m)" % (owner.global_position.x - from))
+		_near(Units.to_units(victim.global_position.x - owner.global_position.x), -_carrier().moveset.special_throw.held_at(1).x, 0.1, "with the other under its arm")
+		await _frames(10)
+		_check(owner.state is ThrowState, "and throws when it likes (%s)" % owner.state.state_name())
+		var before := victim.global_position.x
+		await _frames(60)
+		_check(victim.global_position.x < before - 1.0 and victim.percent > 10.0, "the way it's facing")
+		world.free()
+	var world := _world()
+	var edge := world.stage.ledges[0].global_position.x
+	var owner := _add_fighter(world, _carrier(), Vector3(edge + 3.0, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input(Vector2(-1.0, 0.0) if f > 1 else Vector2.ZERO)
+		input.special = f == 2
+		return input)
+	var victim := _add_fighter(world, CAT, Vector3(edge + 1.0, 0.0, 0.0), _press({}))
+	victim.percent = 100.0
+	await _frames(80)
+	_check(owner.state is CarryState and owner.grounded and owner.global_position.x > edge - 0.5, "it stops at the edge (%s)" % owner.state.state_name())
+	world.free()
+
+
+## Flat on the ground it goes under a high attack, creeps where the stick points and bursts when the button goes up.
+func _test_special_creep() -> void:
+	var data := _contraption()
+	var world := _world()
+	var owner := _add_fighter(world, data, Vector3(-3.0, 0.0, 0.0), _hold_special(46, Vector2(0.0, -1.0), Vector2(1.0, 0.0)))
+	var tall := owner.get_hurt_pill().y
+	await _frames(20)
+	var from := owner.global_position.x
+	_check(owner.get_hurt_pill().y <= maxf(tall * 0.4, data.stats.radius * 2.0) + 0.01, "it lies low (%.1f of %.1f units)" % [owner.get_hurt_pill().y, tall])
+	await _frames(20)
+	_near(Units.to_units(owner.global_position.x - from), 16.0, 1.0, "it creeps 0.8 units a frame")
+	await _frames(8)
+	_check(owner.current_attack() != null and not owner.current_attack().is_charging(), "it bursts out when the button goes up")
+	_check(is_equal_approx(owner.get_hurt_pill().y, tall), "at full height again")
+	world.free()
+
+	# It doesn't creep off the stage.
+	world = _world()
+	var edge := world.stage.ledges[1].global_position.x
+	owner = _add_fighter(world, data, Vector3(edge - 1.0, 0.0, 0.0), _hold_special(80, Vector2(0.0, -1.0), Vector2(1.0, 0.0)))
+	await _frames(78)
+	_check(owner.grounded and owner.global_position.x < edge + 0.5, "it stops at the edge (%.1f, edge %.1f)" % [owner.global_position.x, edge])
+	world.free()
+
+
+## A move in parts goes on only for a press on the beat: neither mashing nor waiting works.
+func _test_special_parts() -> void:
+	var cases := {"on the beat": [[2, 18, 37], 3], "once": [[2, 18], 2], "left alone": [[2], 1], "too early": [[2, 9, 18], 1]}
+	for label: String in cases:
+		var presses := {}
+		for f: int in cases[label][0]:
+			presses[f] = "attack"
+		var world := _world()
+		var owner := _add_fighter(world, _contraption(), Vector3.ZERO, _press(presses))
+		owner.facing = 1
+		await _frames(1)
+		var slots := {}
+		var busy := 0
+		for i in 100:
+			await physics_frame
+			var attack := owner.current_attack()
+			if attack:
+				busy += 1
+				for hitbox in attack.active_hitboxes:
+					slots[hitbox.data.group] = true
+		_check(slots.size() == cases[label][1], "%s: %d parts (%d)" % [label, cases[label][1], slots.size()])
+		_check(busy < 100, "%s: it ends (%d frames)" % [label, busy])
+		if label == "left alone":
+			_near(busy, 30.0, 1.0, "left alone it ends with its first part")
+		world.free()
+
+
+## A quake misses whoever is in the air. A boost makes the next hit harder, once.
+func _test_special_quake_and_boost() -> void:
+	for height: float in [0.0, 1.5]:
+		var world := _world()
+		var owner := _add_fighter(world, _contraption(), Vector3.ZERO, _press({6: "attack"}, Vector2(0.6, 0.0)))
+		var victim := _add_fighter(world, CAT, Vector3(1.5, 0.0, 0.0), func(f: int) -> InputFrame:
+			var input := _input()
+			input.jump = height > 0.0 and f >= 5 and f < 14
+			return input)
+		await _frames(25)
+		_check((victim.last_hit != null) == (height == 0.0), "a quake hits %s" % ("who stands" if height == 0.0 else "nobody in the air"))
+		_check(owner.current_attack() != null, "it was a quake")
+		world.free()
+
+	var damages: Array[float] = []
+	for boosted: bool in [false, true]:
+		var world := _world()
+		var owner := _add_fighter(world, _contraption(), Vector3.ZERO, func(f: int) -> InputFrame:
+			var input := _input(Vector2(0.0, -0.6) if boosted and f == 2 else Vector2(0.6, 0.0) if f == 50 or f == 110 else Vector2.ZERO)
+			input.attack = boosted and f == 2 or f == 50 or f == 110
+			return input)
+		var victim := _add_fighter(world, CAT, Vector3(1.5, 0.0, 0.0), _press({}))
+		victim.hit_taken.connect(func(info: HitInfo) -> void: damages.append(info.damage))
+		await _frames(40)
+		_check(owner.boost == (1.5 if boosted else 1.0), "a boost waits for the next hit (%.1f)" % owner.boost)
+		await _frames(110)
+		_check(owner.boost == 1.0, "and is used up by it")
+		world.free()
+	_check(damages.size() == 4, "all four hits landed (%d)" % damages.size())
+	if damages.size() == 4:
+		_near(damages[2] / damages[0], 1.5, 0.001, "the boosted hit does 1.5 times the damage")
+		_near(damages[3] / damages[1], 1.0, 0.001, "the one after it doesn't")
+
+
+## Poison takes 1% at a time, doesn't add up, and ends with the stock.
+func _test_special_poison() -> void:
+	var world := _world()
+	var owner := _add_fighter(world, _contraption(), Vector3(-2.0, 0.0, 0.0), _press({2: "attack", 60: "attack"}, Vector2(0.0, 0.6)))
+	var victim := _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), _press({}))
+	owner.facing = 1
+	var splashes: Array[float] = []
+	victim.hit_taken.connect(func(info: HitInfo) -> void: splashes.append(info.damage))
+	await _frames(45)
+	_check(splashes.size() == 1 and victim.poison > 0, "the spit poisons (%d to come)" % victim.poison)
+	await _frames(60)
+	_check(splashes.size() == 2 and victim.poison <= 6, "a second dose doesn't add up (%d to come)" % victim.poison)
+	var before := victim.percent
+	var left := victim.poison
+	await _frames(30 * 6 + 10)
+	_check(victim.poison == 0, "it wears off")
+	_near(victim.percent - before, float(left), 0.001, "1% at a time")
+	_check(not victim.state is HitstunState, "without a flinch")
+	victim.poison = 5
+	victim.knock_out()
+	victim.respawn()
+	_check(victim.poison == 0, "a new stock starts clean")
+	world.free()
+
+
+## Whoever hits the decoy hangs in it for a moment. The one who left it behind can't be touched while it slips away.
+func _test_special_decoy() -> void:
+	var world := _world()
+	var owner := _add_fighter(world, _contraption(), Vector3(0.0, 0.4, 0.0), _press({2: "attack"}))
+	var attacker := _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), _press({12: "attack"}, Vector2(-0.7, 0.0)))
+	owner.facing = 1
+	attacker.facing = -1
+	await _frames(6)
+	_check(owner.projectiles.size() == 1 and owner.is_intangible(), "it leaves a decoy and can't be touched")
+	var stuck := 0
+	for i in 40:
+		await physics_frame
+		stuck = maxi(stuck, attacker.hitlag_frames)
+	_check(stuck >= SmashFormulas.DECOY_HITLAG_MIN - 1 and owner.percent == 0.0, "the attack hangs in the decoy (%d frames)" % stuck)
+	_check(owner.projectiles.is_empty() and attacker.percent == 0.0, "which is gone then, and hurts nobody")
+	var profile := MoveBook.of(owner.moveset).get_profile(Moveset.NEUTRAL_AIR)
+	_check(not profile.shoots and not profile.has_hitboxes() and profile.evades, "CPUs don't take it for a weapon")
+	world.free()
 
 
 func _test_aimed_motion() -> void:
@@ -2281,9 +2645,13 @@ func _step(simulation: FightSimulation, first: int, second: int) -> void:
 
 ## Lays the second fighter of the first run on the floor, and makes that of the second one skid.
 ## Whether random inputs ever lead to a missed tech or a skid depends on who is
-## in the roster.
+## in the roster. A carrier picks the other one up now and then.
 func _knock_down(simulation: FightSimulation, run: int, frame: int) -> void:
 	var fighter := simulation.fighters[1]
+	var carrier := simulation.fighters[0]
+	if carrier.data == _carrier_data and frame % 150 == 100 and carrier.grounded and carrier.hitlag_frames == 0 \
+			and not carrier.state is HoldingState and fighter.can_be_grabbed():
+		carrier.catch_fighter(fighter, true)
 	if run > 1 or frame < 60 or frame >= 900 or not fighter.grounded or frame % 60 != 0:
 		return
 	fighter.change_state(KnockdownState.new(fighter) if run == 0 else RunBrakeState.new(fighter, frame % 120 == 0))
@@ -2306,12 +2674,15 @@ func _test_rollback_restores_everything() -> void:
 	for data in _load_stages():
 		stages.append(data.load_scene())
 	var shots_seen := 0
-	for run in maxi(stages.size(), 8) + 1:
+	for run in maxi(stages.size(), 8) + 2:
 		var first := roster[run * 2 % roster.size()]
 		var second := roster[(run * 3 + 1) % roster.size()]
 		if run == maxi(stages.size(), 8):
 			first = _gadget()
 			second = _gadget()
+		elif run == maxi(stages.size(), 8) + 1:
+			first = _carrier()
+			second = _contraption()
 		var frames := 2400
 		var a := _random_inputs(100 + run, frames, 1 if run >= 6 else 0)
 		var b := _random_inputs(200 + run, frames, 2 if run >= 6 else 0)

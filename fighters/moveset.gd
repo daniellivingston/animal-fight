@@ -26,6 +26,7 @@ const FORWARD_THROW := &"forward_throw"
 const BACK_THROW := &"back_throw"
 const UP_THROW := &"up_throw"
 const DOWN_THROW := &"down_throw"
+const SPECIAL_THROW := &"special_throw"
 const REFILL := &"refill"
 
 @export_group("Ground")
@@ -54,6 +55,8 @@ const REFILL := &"refill"
 @export var down_special: MoveData
 ## Comes out instead of a move whose [member MoveData.supply] has run out.
 @export var refill: MoveData
+## The throw after a special move's catch (see [member HitboxData.special_catch]).
+@export var special_throw: MoveData
 
 @export_group("Grab")
 @export var grab: MoveData
@@ -63,6 +66,10 @@ const REFILL := &"refill"
 @export var back_throw: MoveData
 @export var up_throw: MoveData
 @export var down_throw: MoveData
+
+
+static func is_special(slot: StringName) -> bool:
+	return slot == NEUTRAL_SPECIAL or slot == SIDE_SPECIAL or slot == UP_SPECIAL or slot == DOWN_SPECIAL
 
 
 ## The move in [param slot] (one of the constants above), or null.

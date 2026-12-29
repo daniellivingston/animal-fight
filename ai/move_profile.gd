@@ -47,6 +47,14 @@ var shoots := false
 var reflects := false
 ## Only hits fighters who are looking at the attacker.
 var only_if_watching := false
+## Only hits fighters who are standing on the ground.
+var only_grounded := false
+## A trap: waits with the button held until somebody touches it (see [member MoveData.charge_trigger]).
+var is_trap := false
+## Creeps along while the button is held.
+var creeps := false
+## Gets the fighter away untouched instead of hitting.
+var evades := false
 ## The hardest-hitting hitbox (most knockback at 100%).
 var strongest: HitboxData
 ## Largest hitbox damage, added up over the groups of a move that hits several times.
@@ -82,11 +90,14 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		category = Category.TILT
 	elif slot == Moveset.DASH_ATTACK:
 		category = Category.DASH_ATTACK
-	total = move.total_frames
+	total = move.first_end()
 	landing_lag = move.landing_lag
 	chargeable = move.charge_frame > 0
 	ends_in_helpless = move.ends_in_helpless
 	ledge_grab_frame = move.ledge_grab_frame
+	is_trap = move.charge_trigger.z > 0.0
+	creeps = move.charge_speed > 0.0
+	evades = move.intangible_from > 0 and move.hitboxes.is_empty()
 
 	startup = 1 << 20
 	var last_group := -1
@@ -94,9 +105,14 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	var last_start := 0
 	var strongest_knockback := -1.0
 	only_if_watching = not move.hitboxes.is_empty()
+	only_grounded = not move.hitboxes.is_empty()
+	# What comes when the button is pressed again is a bonus (see [method CpuController.build_attack]).
+	var hitboxes: Array[HitboxData] = move.hitboxes
+	if not move.parts.is_empty():
+		hitboxes = hitboxes.filter(func(hitbox: HitboxData) -> bool: return hitbox.start_frame <= total)
 	# Group -> (damage, first frame) of a swing.
 	var swings: Dictionary[int, Vector2] = {}
-	for hitbox in move.hitboxes:
+	for hitbox in hitboxes:
 		var box := Rect2(hitbox.offset - Vector2.ONE * hitbox.radius, Vector2.ONE * hitbox.radius * 2.0)
 		reach = box if reach.size == Vector2.ZERO else reach.merge(box)
 		startup = mini(startup, hitbox.start_frame)
@@ -111,6 +127,7 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		swings[hitbox.group] = swing
 		reflects = reflects or hitbox.reflects
 		only_if_watching = only_if_watching and hitbox.only_if_watching
+		only_grounded = only_grounded and hitbox.only_grounded
 		var knockback := SmashFormulas.knockback(100.0, hitbox.damage, 100.0, hitbox.knockback_growth,
 				hitbox.base_knockback, hitbox.set_knockback)
 		if knockback > strongest_knockback:
@@ -119,6 +136,8 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	for group in swings:
 		damage += swings[group].x
 	for shot in move.projectiles:
+		if shot.decoy:
+			continue
 		var hit := shot.hit
 		shoots = true
 		if move.hitboxes.is_empty():
@@ -126,7 +145,7 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 			reach = box if reach.size == Vector2.ZERO else reach.merge(box)
 		startup = mini(startup, shot.spawn_frame)
 		active_end = maxi(active_end, shot.spawn_frame)
-		damage += hit.damage
+		damage += hit.damage + hit.poison
 		last_damage = hit.damage
 		last_start = maxi(last_start, shot.spawn_frame)
 		if not strongest:
@@ -165,6 +184,8 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		travel = maxf(travel, absf(displacement[f].x))
 	max_extent = maxf(absf(reach.position.x), absf(reach.end.x)) + travel
 	for shot in move.projectiles:
+		if shot.decoy:
+			continue
 		max_extent = maxf(max_extent, travel + absf(shot.offset.x) + absf(shot.velocity.x) * shot.lifetime + shot.hit.radius)
 
 

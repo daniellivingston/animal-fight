@@ -16,6 +16,10 @@ const TURN_RATE := 0.45
 const CAMERA_TILT := 0.35
 const HITLAG_SHAKE := 0.06
 const TUMBLE_SPIN_SPEED := 0.35
+## The glow of a boosted fighter comes and goes this often, in frames.
+const BOOST_PULSE := 40
+## Frames a poisoned fighter shows green each time the poison bites.
+const POISON_BLINK := 9
 
 ## How far this model turns toward the camera, in radians.
 @export var camera_tilt := CAMERA_TILT
@@ -28,6 +32,8 @@ var _flash_material := _overlay_material(Color(1.0, 1.0, 1.0, 0.75))
 var _intangible_material := _overlay_material(Color(0.55, 0.8, 1.0, 0.55))
 var _charge_material := _overlay_material(Color(1.0, 0.9, 0.3, 0.5))
 var _helpless_material := _overlay_material(Color(0.0, 0.0, 0.0, 0.35))
+var _poison_material := _overlay_material(Color(0.45, 0.85, 0.1, 0.5))
+var _boost_material := _overlay_material(Color(1.0, 0.72, 0.2, 0.3))
 
 @onready var _pivot: Node3D = %Pivot
 
@@ -69,7 +75,7 @@ func _pose(fighter: Fighter) -> void:
 		tilt = 0.25
 	elif state is KnockdownState:
 		tilt = -PI / 2.0
-	elif state is GrabHoldState or state is ThrowState:
+	elif state is GrabHoldState or state is ThrowState or state is CarryState:
 		tilt = 0.15
 	elif state is PummelState:
 		tilt = -0.25
@@ -118,6 +124,11 @@ func _apply_overlay(fighter: Fighter) -> void:
 		overlay = _charge_material
 	elif fighter.state is AirState and (fighter.state as AirState).helpless:
 		overlay = _helpless_material
+	elif fighter.poison > 0 and fighter.poison_bites_in() > SmashFormulas.POISON_INTERVAL - POISON_BLINK:
+		overlay = _poison_material
+	elif fighter.boost > 1.0:
+		_boost_material.albedo_color.a = 0.12 + 0.2 * absf(sin(PI * fighter.frame_count / BOOST_PULSE))
+		overlay = _boost_material
 	for mesh in _meshes:
 		mesh.material_overlay = overlay
 

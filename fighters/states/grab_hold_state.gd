@@ -41,13 +41,8 @@ func update() -> void:
 		hand_over(PummelState.new(f, victim, f.moveset.pummel))
 
 
-func place_victim() -> void:
-	if not victim:
-		return
-	var from := victim.global_position
-	super()
-	if frame < _pull_frames:
-		victim.global_position = from.lerp(victim.global_position, 1.0 / (_pull_frames - frame + 1))
+func pull_frames() -> int:
+	return _pull_frames
 
 
 func frames_until_actionable() -> int:

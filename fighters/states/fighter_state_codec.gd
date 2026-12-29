@@ -7,7 +7,7 @@ class_name FighterStateCodec
 enum Kind {
 	IDLE, WALK, DASH, RUN, RUN_BRAKE, CROUCH, JUMP_SQUAT, AIR, LANDING, ATTACK,
 	SHIELD, SHIELD_BREAK, DODGE, AIR_DODGE, HITSTUN, KNOCKDOWN, GRAB_HOLD, PUMMEL,
-	THROW, GRABBED, GRAB_RELEASE, LEDGE_HANG, LEDGE_ACTION, KO, RESPAWN,
+	THROW, GRABBED, GRAB_RELEASE, LEDGE_HANG, LEDGE_ACTION, KO, RESPAWN, CARRY,
 }
 
 static var _kinds: Dictionary[Script, Kind] = {}
@@ -24,7 +24,7 @@ static func kind_of(state: FighterState) -> Kind:
 			GrabHoldState: Kind.GRAB_HOLD, PummelState: Kind.PUMMEL, ThrowState: Kind.THROW,
 			GrabbedState: Kind.GRABBED, GrabReleaseState: Kind.GRAB_RELEASE,
 			LedgeHangState: Kind.LEDGE_HANG, LedgeActionState: Kind.LEDGE_ACTION, KOState: Kind.KO,
-			RespawnState: Kind.RESPAWN,
+			RespawnState: Kind.RESPAWN, CarryState: Kind.CARRY,
 		}
 	return _kinds[state.get_script() as Script]
 
@@ -83,4 +83,6 @@ static func create(kind: Kind, fighter: Fighter) -> FighterState:
 			return KOState.new(fighter)
 		Kind.RESPAWN:
 			return RespawnState.new(fighter)
+		Kind.CARRY:
+			return CarryState.new(fighter, null)
 	return IdleState.new(fighter)

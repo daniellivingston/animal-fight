@@ -70,8 +70,16 @@ func victim_offset() -> Vector2:
 func place_victim() -> void:
 	if not victim:
 		return
+	var from := victim.global_position
 	var offset := victim_offset()
 	victim.global_position = fighter.global_position + Vector3(offset.x, offset.y, 0.0) / Units.PER_METER
+	if frame < pull_frames():
+		victim.global_position = from.lerp(victim.global_position, 1.0 / (pull_frames() - frame + 1))
+
+
+## Frames in which the victim is drawn in from where it was caught.
+func pull_frames() -> int:
+	return 0
 
 
 func stops_at_edges() -> bool:
