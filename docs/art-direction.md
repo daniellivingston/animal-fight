@@ -47,7 +47,7 @@ Names and weights are proposals. Heights are of the concept pose, in Smash units
 | Outback gorge | Ochre, turquoise; noon | Two cliffs, 4 m gap, log bridge | Flash flood in the gap |
 | Yellowstone geysers | Sulphur, sky blue; morning | Terrace, triangle of platforms | Geyser launches whoever is over it |
 | Flooded Angkor | Jade, moonlight; midnight | Causeway, one wide lintel | Paving stones sink |
-| Tokyo rooftop | Magenta, cyan; rain | Sheer walls, two scaffolds, moving beam | Neon sign arcs across a scaffold |
+| Tokyo rooftop | Magenta, cyan; rain | Three rooftops: 11 m centre, a 4 m roof each side, 1 m lower, across 3 m gaps; two scaffolds and a moving beam over the centre | Neon sign arcs across a scaffold |
 
 Angkor's stone faces and the Himalayan prayer flags are scenery only: never platforms, targets or breakable.
 
