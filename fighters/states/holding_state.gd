@@ -63,7 +63,7 @@ func take_hit() -> HitboxData:
 
 ## Where the victim's feet are held, relative to the holder's, in units.
 func victim_offset() -> Vector2:
-	return Vector2((fighter.stats.radius + victim.stats.radius) * fighter.facing, 0.0)
+	return Vector2((fighter.stats.half_width() + victim.stats.half_width()) * fighter.facing, 0.0)
 
 
 ## Carries the victim along. Called by the fighter after it moves.

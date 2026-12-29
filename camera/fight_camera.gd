@@ -4,8 +4,8 @@ extends Camera3D
 ## never shows past the stage's camera bounds.
 
 ## Space kept around the fighters, in meters (x: sides, y: above and below).
-@export var margin := Vector2(4.5, 3.0)
-@export var min_distance := 19.0
+@export var margin := Vector2(3.8, 2.4)
+@export var min_distance := 15.0
 @export var max_distance := 38.0
 ## Downward tilt in degrees.
 @export var pitch_degrees := 5.0

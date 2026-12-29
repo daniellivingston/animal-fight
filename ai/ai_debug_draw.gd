@@ -52,10 +52,10 @@ func _process(_delta: float) -> void:
 
 func _draw_cpu(cpu: CpuController) -> void:
 	var target := cpu.target
-	# Ghost: the perceived hurt capsule, as a box.
+	# Ghost: the perceived hurtbox, as a box.
 	var feet := target.position
-	var r := target.hurt_radius
-	_box(Rect2(feet.x - r, feet.y, r * 2.0, target.hurt_height), _GHOST)
+	var r := target.hurt_half_width()
+	_box(Rect2(feet.x - r, feet.y, r * 2.0, target.hurt.y), _GHOST)
 	# Its predicted path.
 	if cpu.stage:
 		Predict.trajectory(target, 30, cpu.stage, _scratch)

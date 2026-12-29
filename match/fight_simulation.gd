@@ -69,7 +69,7 @@ func _separate_fighters() -> void:
 				continue
 			var dx := Units.to_units(b.global_position.x - a.global_position.x)
 			var dy := Units.to_units(absf(b.global_position.y - a.global_position.y))
-			var overlap := a.stats.radius + b.stats.radius - absf(dx)
+			var overlap := a.stats.half_width() + b.stats.half_width() - absf(dx)
 			if overlap <= 0.0 or dy > a.stats.height * 0.5:
 				continue
 			var direction := signf(dx) if dx != 0.0 else 1.0

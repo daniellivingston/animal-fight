@@ -63,7 +63,7 @@ func _think(cpu: CpuController) -> void:
 	ideal += cpu.spacing_noise() - aggression * 6.0
 	if t.is_shielding() and p.move_pool >= CpuController.GRAB_TIER and cpu.book.get_profile(Moveset.GRAB):
 		# A shield is an invitation to walk up and grab.
-		ideal = minf(ideal, cpu.book.get_profile(Moveset.GRAB).reach.end.x - me.hurt_radius - 3.0)
+		ideal = minf(ideal, cpu.book.get_profile(Moveset.GRAB).reach.end.x - me.hurt_half_width() - 3.0)
 	ideal = maxf(ideal, 2.0)
 	var room_toward := stage.edge_distance_toward(me.position.x, direction)
 	var room_away := stage.edge_distance_toward(me.position.x, -direction)

@@ -141,8 +141,7 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 	var result: Array[Option] = []
 	var horizon := mini(within, target_path.size() - 1)
 	var toward := 1 if target_path[horizon].x >= me.position.x else -1
-	var height := target.hurt_height
-	var radius := target.hurt_radius
+	var hurt := target.hurt
 	var stats := me.stats
 	var left := stage.main_left if me.grounded else -INF
 	var right := stage.main_right if me.grounded else INF
@@ -151,7 +150,7 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 	var min_gap := INF
 	for i in horizon + 1:
 		min_gap = minf(min_gap, absf(target_path[i].x - me.position.x))
-	min_gap -= radius
+	min_gap -= target.hurt_half_width()
 	var air_travel := maxf(stats.air_speed, stats.jump_max_x) * horizon
 
 	if approaches & (1 << Approach.STAND | 1 << Approach.TURN | 1 << Approach.OUT_OF_SHIELD):
@@ -169,16 +168,16 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 					delay = 1
 				if delay < 0:
 					continue
-				var t := profile.first_contact(me.position, no_path, me.facing, delay, target_path, height, radius, left, right)
+				var t := profile.first_contact(me.position, no_path, me.facing, delay, target_path, hurt, left, right)
 				if t >= 0 and t <= horizon:
 					result.append(Option.new(profile, Approach.OUT_OF_SHIELD, me.facing, t, delay))
 				continue
 			var facing := toward if profile.turns_to_stick else me.facing
-			var t := profile.first_contact(me.position, no_path, facing, 0, target_path, height, radius, left, right)
+			var t := profile.first_contact(me.position, no_path, facing, 0, target_path, hurt, left, right)
 			if t >= 0 and t <= horizon:
 				result.append(Option.new(profile, Approach.STAND, facing, t, 0))
 			elif not profile.turns_to_stick and approaches & (1 << Approach.TURN) and facing != toward:
-				t = profile.first_contact(me.position, no_path, toward, 1, target_path, height, radius, left, right)
+				t = profile.first_contact(me.position, no_path, toward, 1, target_path, hurt, left, right)
 				if t >= 0 and t <= horizon:
 					result.append(Option.new(profile, Approach.TURN, toward, t, 1))
 
@@ -189,7 +188,7 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 			# A neutral frame, the dash frame, then the attack's first frame at dash speed.
 			var origin := me.position + Vector2(toward * stats.initial_dash_speed * 2.0, 0.0)
 			origin.x = clampf(origin.x, left, right)
-			var t := profile.first_contact(origin, no_path, toward, 2, target_path, height, radius, left, right)
+			var t := profile.first_contact(origin, no_path, toward, 2, target_path, hurt, left, right)
 			if t >= 0 and t <= horizon:
 				result.append(Option.new(profile, Approach.DASH, toward, t, 2))
 
@@ -215,7 +214,7 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 						if not profile.is_aerial or not allowed.call(profile):
 							continue
 						var facing := me.facing
-						var t := profile.first_contact(me.position, path, facing, press, target_path, height, radius)
+						var t := profile.first_contact(me.position, path, facing, press, target_path, hurt)
 						if t >= 0 and t <= horizon:
 							var approach := Approach.FULL_HOP if full else Approach.SHORT_HOP
 							if approaches & (1 << Approach.OUT_OF_SHIELD):
@@ -232,7 +231,7 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 			for profile in air:
 				if not allowed.call(profile):
 					continue
-				var t := profile.first_contact(me.position, path, me.facing, 0, target_path, height, radius)
+				var t := profile.first_contact(me.position, path, me.facing, 0, target_path, hurt)
 				if t >= 0 and t <= horizon:
 					result.append(Option.new(profile, Approach.AIR, me.facing, t, 0, drift))
 	return result

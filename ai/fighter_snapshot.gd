@@ -50,9 +50,9 @@ var state_started := 0
 var ledge_side := 0
 ## Index of whoever hit this fighter last (-1 = nobody since respawning).
 var last_attacker := -1
-## Hurt capsule height and radius in units (smaller while crouching or lying down).
-var hurt_height := 0.0
-var hurt_radius := 0.0
+## Hurtbox pill in units (see [method FighterStats.hurt_pill]), smaller while
+## crouching or lying down.
+var hurt := Vector3.ZERO
 ## Character knowledge: what anyone who knows the character can tell.
 var stats: FighterStats
 var moveset: Moveset
@@ -93,16 +93,8 @@ func capture(fighter: Fighter, p_index: int, p_frame: int, fighters: Array[Fight
 	state_started = p_frame - state.frame + 1
 	ledge_side = fighter.ledge.side if fighter.ledge else 0
 	last_attacker = fighters.find(fighter.last_attacker) if fighter.last_attacker else -1
-	# The hurt capsule's height, as Fighter.get_hurt_segment() shapes it.
-	var fighter_stats := fighter.stats
-	var height := fighter_stats.height
-	if activity == Activity.CROUCH:
-		height *= fighter_stats.crouch_height_ratio
-	elif activity == Activity.KNOCKDOWN:
-		height *= 0.4
-	hurt_radius = fighter.get_hurt_radius()
-	hurt_height = maxf(height, hurt_radius * 2.0)
-	stats = fighter_stats
+	hurt = fighter.get_hurt_pill()
+	stats = fighter.stats
 	moveset = fighter.moveset
 
 
@@ -133,10 +125,14 @@ func copy_from(other: FighterSnapshot) -> void:
 	state_started = other.state_started
 	ledge_side = other.ledge_side
 	last_attacker = other.last_attacker
-	hurt_height = other.hurt_height
-	hurt_radius = other.hurt_radius
+	hurt = other.hurt
 	stats = other.stats
 	moveset = other.moveset
+
+
+## How far the hurtbox reaches to each side of the feet.
+func hurt_half_width() -> float:
+	return hurt.x + hurt.z
 
 
 func velocity() -> Vector2:

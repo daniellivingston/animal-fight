@@ -69,7 +69,7 @@ func _appetite(cpu: CpuController) -> float:
 ## intangibility runs out.
 func _cover_getup(cpu: CpuController, ledge: Vector2, side: int) -> bool:
 	var t := cpu.target
-	var body := Units.to_units(0.05) + t.hurt_radius
+	var body := Units.to_units(0.05) + t.stats.radius
 	var end := Vector2(ledge.x - side * body, ledge.y)
 	if t.state_name == &"LedgeRoll":
 		end.x -= side * t.stats.roll_distance

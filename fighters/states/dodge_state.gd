@@ -39,6 +39,10 @@ func update() -> void:
 		f.velocity_self.x = 0.0
 
 
+func moves_backward() -> bool:
+	return _distance < 0.0
+
+
 func is_intangible() -> bool:
 	return frame >= _intangible.x and frame <= _intangible.y
 

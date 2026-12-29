@@ -1,0 +1,4 @@
+mesh/
+out/
+__pycache__/
+glb/

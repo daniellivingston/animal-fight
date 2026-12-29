@@ -1,6 +1,6 @@
 class_name FighterDebugDraw
 extends Node3D
-## Training-mode shapes: the hurtbox capsule (yellow, blue while intangible)
+## Training-mode shapes: the hurtbox pill (yellow, blue while intangible)
 ## and the active hitboxes (red), shown while [member DebugSettings.show_hitboxes] is on.
 
 var _fighter: Fighter
@@ -15,8 +15,6 @@ func setup(fighter: Fighter) -> void:
 	_fighter = fighter
 	_hurtbox = MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
-	capsule.radius = Units.to_meters(fighter.stats.radius)
-	capsule.height = 1.0
 	_hurtbox.mesh = capsule
 	_hurtbox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_hurtbox)
@@ -29,11 +27,13 @@ func sync() -> void:
 	var feet := Units.point_to_units(_fighter.global_position)
 
 	var hurt := _fighter.get_hurt_segment()
-	var radius := Units.to_meters(_fighter.get_hurt_radius())
-	var bottom := Units.to_meters(hurt[0].y - feet.y) - radius
-	var top := Units.to_meters(hurt[1].y - feet.y) + radius
-	(_hurtbox.mesh as CapsuleMesh).height = top - bottom
-	_hurtbox.position = Vector3(0.0, (top + bottom) / 2.0, 0.0)
+	var capsule := _hurtbox.mesh as CapsuleMesh
+	var axis := (hurt[1] - hurt[0]) / Units.PER_METER
+	capsule.radius = Units.to_meters(_fighter.get_hurt_radius())
+	capsule.height = axis.length() + capsule.radius * 2.0
+	var middle := ((hurt[0] + hurt[1]) * 0.5 - feet) / Units.PER_METER
+	_hurtbox.position = Vector3(middle.x, middle.y, 0.0)
+	_hurtbox.rotation.z = PI / 2.0 if absf(axis.x) > absf(axis.y) else 0.0
 	_hurtbox.material_override = _intangible_material if _fighter.is_intangible() else _hurt_material
 
 	var active := _fighter.get_active_hitboxes()

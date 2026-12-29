@@ -148,5 +148,5 @@ func _hits_path(cpu: CpuController, path: PackedVector2Array) -> bool:
 	var shift := threat.displacement[mini(t.state_frame, threat.total)]
 	var origin := t.position - Vector2(shift.x * t.facing, shift.y)
 	var attacker := PackedVector2Array() if t.grounded else cpu.predicted_path()
-	return threat.first_contact(origin, attacker, t.facing, -t.state_frame, path, cpu.me.hurt_height + 2.0,
-			cpu.me.hurt_radius + 1.0) >= 0
+	return threat.first_contact(origin, attacker, t.facing, -t.state_frame, path,
+			cpu.me.hurt + CpuController.THREAT_MARGIN) >= 0

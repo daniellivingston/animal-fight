@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/tiger/tiger_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/tiger/tiger_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/rushdown.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 100.0
+height = 14.0
+radius = 6.5
+body_length = 23.0
+crouch_height_ratio = 0.74
+walk_speed = 1.35
+walk_acceleration = 0.16
+initial_dash_speed = 2.2
+dash_frames = 11
+run_speed = 2.35
+run_acceleration = 0.12
+run_turn_frames = 15
+traction = 0.12
+full_hop_height = 35.0
+short_hop_height = 17.0
+air_jump_height = 35.0
+air_speed = 1.15
+air_acceleration_additional = 0.065
+gravity = 0.11
+fall_speed = 1.75
+shield_radius = 13.5
+roll_distance = 30.0
+air_dodge_frames = 50
+
+[resource]
+script = ExtResource("data")
+display_name = "Symmetry"
+description = "Tiger. Rushdown: the fastest feet here and quick, low-commitment swipes. Lives in your face. Long and low, so a big target from the side; recovers mostly upward."
+color = Color(0.96, 0.52, 0.12, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")

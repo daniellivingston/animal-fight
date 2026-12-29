@@ -468,8 +468,30 @@ func _test_model(data: FighterData) -> void:
 		var player := players.front() as AnimationPlayer
 		for anim in animated.animation_names():
 			_check(player != null and player.has_animation(anim), "%s model has animation %s" % [data.display_name, anim])
+	if model is KeyframedFighterModel:
+		_test_keyframed_clips(model as KeyframedFighterModel, data)
 	if model:
 		model.free()
+
+
+## A clip for every state, and one for every move, exactly as long as the move:
+## that's what lines the picture up with the hitboxes.
+func _test_keyframed_clips(model: KeyframedFighterModel, data: FighterData) -> void:
+	var player := model.find_children("*", "AnimationPlayer", true, false).front() as AnimationPlayer
+	_check(player != null, "%s model has an AnimationPlayer" % data.display_name)
+	if not player:
+		return
+	for clip in KeyframedFighterModel.STATE_CLIPS:
+		_check(player.has_animation(clip), "%s has the clip %s" % [data.display_name, clip])
+	for property in data.moveset.get_property_list():
+		var value: Variant = data.moveset.get(property.name)
+		if not value is MoveData:
+			continue
+		var move := value as MoveData
+		_check(player.has_animation(property.name), "%s has a clip for %s" % [data.display_name, property.name])
+		if player.has_animation(property.name):
+			_near(player.get_animation(property.name).length * 60.0, move.total_frames, 1.01,
+					"%s %s: clip length in frames" % [data.display_name, property.name])
 
 
 func _test_jump_heights(data: FighterData) -> void:
@@ -826,7 +848,7 @@ func _test_move_reach() -> void:
 			for i in world.attackers.size():
 				var attacker := world.attackers[i]
 				var victim := world.victims[i]
-				var gap := (attacker.stats.radius + victim.stats.radius) * spacing
+				var gap := (attacker.stats.half_width() + victim.stats.half_width()) * spacing
 				attacker.spawn(Vector3.ZERO)
 				victim.spawn(Vector3(Units.to_meters(gap), 0.0, 0.0))
 				attacker.facing = 1
@@ -853,15 +875,15 @@ func _check_reach(attacker: Fighter, victim: Fighter, slot: StringName, move: Mo
 			move.display_name, victim.data.display_name, spacing]
 	if spacing == 1.0 and not move.anti_air_only and not MoveProfile.SPECIAL_SLOTS.has(slot):
 		_check(hit_frame > 0, "%s connects" % label)
-	var gap := (attacker.stats.radius + victim.stats.radius) * spacing
+	var gap := (attacker.stats.half_width() + victim.stats.half_width()) * spacing
 	var profile := MoveBook.of(attacker.moveset).get_profile(slot)
 	var target_path := PackedVector2Array()
 	target_path.resize(profile.active_end + 1)
 	target_path.fill(Vector2(gap, 0.0))
 	var predicted := profile.first_contact(Vector2.ZERO, PackedVector2Array(), 1, 0, target_path,
-			victim.stats.height, victim.stats.radius)
+			victim.stats.hurt_pill())
 	_check(predicted == hit_frame, "%s: CPU reach data predicts frame %d, HitResolver hit on %d" % [label, predicted, hit_frame])
-	_check(hit_frame < 0 or profile.max_extent >= gap - victim.stats.radius,
+	_check(hit_frame < 0 or profile.max_extent >= gap - victim.stats.hurt_pill().x - victim.stats.hurt_pill().z,
 			"%s: within the CPU's max_extent" % label)
 
 
@@ -989,7 +1011,7 @@ func _test_grab_beats_shield() -> void:
 				var input := _input()
 				input.shield = true
 				return input
-			var gap := Units.to_meters(grabber_data.stats.radius + data.stats.radius) + 0.1
+			var gap := Units.to_meters(grabber_data.stats.half_width() + data.stats.half_width()) + 0.1
 			var pair := _grab_pair(world, _grab_script(10), holding_shield, grabber_data, data, gap)
 			await _frames(9)
 			_check(pair[1].is_shielding(), "%s is shielding" % data.display_name)

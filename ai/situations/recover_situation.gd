@@ -106,7 +106,7 @@ func update(cpu: CpuController) -> void:
 func _drift_home(cpu: CpuController) -> void:
 	cpu.plan.clear()
 	cpu.plan.label = "recover"
-	cpu.plan.hold(1, Vector2(cpu.stage.home_direction(cpu.me.position, cpu.me.hurt_radius), 0.0))
+	cpu.plan.hold(1, Vector2(cpu.stage.home_direction(cpu.me.position, cpu.me.stats.radius), 0.0))
 
 
 ## Picks among the plans the search found, shifted to now, and follows it.
@@ -163,9 +163,9 @@ func _choose(cpu: CpuController, options: Array[RecoveryPlanner.Plan]) -> Recove
 ## How close a path comes to where the edgeguarder will be (0 far, 1 touching).
 func _exposure(cpu: CpuController, path: PackedVector2Array) -> float:
 	var worst := 0.0
-	var reach := cpu.target_book.quick_reach(12) + cpu.me.hurt_radius + 6.0
+	var reach := cpu.target_book.quick_reach(12) + cpu.me.hurt_half_width() + 6.0
 	for i in range(0, mini(path.size(), cpu.predicted_path().size()), 3):
-		var distance := path[i].distance_to(cpu.predicted_path()[i] + Vector2(0.0, cpu.target.hurt_height * 0.5))
+		var distance := path[i].distance_to(cpu.predicted_path()[i] + Vector2(0.0, cpu.target.hurt.y * 0.5))
 		worst = maxf(worst, clampf(1.0 - distance / reach, 0.0, 1.0))
 	return worst
 

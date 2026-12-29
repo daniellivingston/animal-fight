@@ -31,6 +31,8 @@ const HELPLESS_DRIFT := 0.75
 ## bounces instead of knocking down.
 const GROUND_BOUNCE_SPEED := 1.5
 const BOUNCE_DAMPING := 0.8
+## Hurtbox height while lying on the ground, as a fraction of the standing height.
+const LYING_HEIGHT := 0.4
 ## Soft platforms within this distance below the feet still count as underfoot (meters).
 const PLATFORM_TOLERANCE := 0.1
 ## Share of [member visual_offset] left after each frame.
@@ -759,21 +761,26 @@ func is_tumbling() -> bool:
 	return air != null and air.tumbling
 
 
-## Hurtbox capsule axis (bottom, top) in units.
+## Hurtbox pill as it is now: smaller while crouching or lying down
+## (see [method FighterStats.hurt_pill]).
+func get_hurt_pill() -> Vector3:
+	if is_crouching():
+		return stats.hurt_pill(stats.crouch_height_ratio)
+	if state is KnockdownState:
+		return stats.hurt_pill(LYING_HEIGHT)
+	return stats.hurt_pill()
+
+
+## Axis of the hurtbox pill in units: bottom and top, or left and right for a
+## body that lies along the ground.
 func get_hurt_segment() -> PackedVector2Array:
 	var feet := Units.point_to_units(global_position)
-	var height := stats.height
-	if is_crouching():
-		height *= stats.crouch_height_ratio
-	elif state is KnockdownState:
-		height *= 0.4
-	var bottom := feet + Vector2(0.0, stats.radius)
-	var top := feet + Vector2(0.0, maxf(height - stats.radius, stats.radius))
-	return PackedVector2Array([bottom, top])
+	var pill := get_hurt_pill()
+	return PackedVector2Array([feet + Vector2(-pill.x, pill.z), feet + Vector2(pill.x, pill.y - pill.z)])
 
 
 func get_hurt_radius() -> float:
-	return stats.radius
+	return get_hurt_pill().z
 
 
 ## Shield bubble as (center x, center y, radius) in units; radius 0 when not shielding.

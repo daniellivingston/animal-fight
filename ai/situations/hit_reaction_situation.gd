@@ -100,7 +100,7 @@ func _hitstun(cpu: CpuController) -> void:
 	var stick_x := 0.0
 	if cpu.mode == CpuController.Mode.FIGHT and cpu.params.di_quality >= 0.35 and stage \
 			and (stage.is_offstage(cpu.me.position) or stage.blast_margin(cpu.me.position) < 60.0):
-		stick_x = stage.home_direction(cpu.me.position, cpu.me.hurt_radius)
+		stick_x = stage.home_direction(cpu.me.position, cpu.me.stats.radius)
 
 	if state.tumble and not _tech_decided and stage and cpu.me.velocity().y < 1.0:
 		var land := Predict.frames_to_land_fast(cpu.me, stage, 24, _scratch)

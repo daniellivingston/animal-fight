@@ -7,6 +7,9 @@ extends Resource
 ## units/frame², durations frames at 60 fps. docs/fighter-stats.md explains
 ## every stat and gives the range across Ultimate's cast.
 
+## Share of [member body_length] that keeps others away (see [method half_width]).
+const BODY_REACH := 0.4
+
 @export_group("Body")
 ## How hard the fighter is to launch. Ultimate: 62 (Pichu) to 135 (Bowser), Mario 98.
 @export var weight := 98.0
@@ -14,6 +17,10 @@ extends Resource
 @export var height := 15.0
 ## Hurtbox and collision capsule radius, in units.
 @export var radius := 4.0
+## Length of a four-legged fighter's body along the ground, in units. Its
+## hurtbox is then a pill lying on its side, [member height] thick. 0 = upright
+## capsule from [member height] and [member radius].
+@export var body_length := 0.0
 ## Hurtbox height while crouching, as a fraction of [member height].
 @export_range(0.3, 1.0) var crouch_height_ratio := 0.6
 
@@ -101,6 +108,23 @@ extends Resource
 @export var ledge_roll_frames := 45
 @export var ledge_jump_intangible := 12
 @export var ledge_jump_frames := 14
+
+
+## The hurtbox pill at [param height_scale] of its height: half the length of its
+## axis along the ground (0 when upright), its height and its radius.
+func hurt_pill(height_scale: float = 1.0) -> Vector3:
+	var tall := height * height_scale
+	if body_length <= 0.0:
+		return Vector3(0.0, maxf(tall, radius * 2.0), radius)
+	var thickness := tall * 0.5
+	return Vector3(maxf(body_length * 0.5 - thickness, 0.0), tall, thickness)
+
+
+## How far the body keeps others away on the ground: standing fighters rest this
+## far apart, added up, and a grabbed fighter is held there. A long body lets
+## others overlap its head and rump a little.
+func half_width() -> float:
+	return radius if body_length <= 0.0 else body_length * BODY_REACH
 
 
 func fast_fall_speed() -> float:

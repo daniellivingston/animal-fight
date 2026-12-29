@@ -185,14 +185,14 @@ func kills(target: FighterSnapshot, facing: int, stage: StageModel, stale: float
 ## the target, or -1. The move starts after [param delay] frames; the attacker's
 ## feet are at [param attacker_path][t] on frame t if given, otherwise at
 ## [param origin] plus the move's own motion. [param target_path][t] is the
-## target's feet on frame t.
+## target's feet on frame t, and [param hurt] its hurtbox pill
+## ([method FighterStats.hurt_pill]).
 func first_contact(origin: Vector2, attacker_path: PackedVector2Array, facing: int, delay: int,
-		target_path: PackedVector2Array, hurt_height: float, hurt_radius: float, edge_left: float = -INF,
-		edge_right: float = INF) -> int:
+		target_path: PackedVector2Array, hurt: Vector3, edge_left: float = -INF, edge_right: float = INF) -> int:
 	if not has_hitboxes():
 		return -1
-	var bottom_offset := hurt_radius
-	var top_offset := maxf(hurt_height - hurt_radius, hurt_radius)
+	var bottom_offset := hurt.z
+	var top_offset := maxf(hurt.y - hurt.z, hurt.z)
 	for f in range(startup, active_end + 1):
 		var t := delay + f
 		if t < 1:
@@ -209,8 +209,8 @@ func first_contact(origin: Vector2, attacker_path: PackedVector2Array, facing: i
 		for hitbox: HitboxData in hitboxes_by_frame[f]:
 			var center := feet + Vector2(hitbox.offset.x * facing, hitbox.offset.y)
 			var dy := center.y - clampf(center.y, target.y + bottom_offset, target.y + top_offset)
-			var dx := center.x - target.x
-			var reach_sum := hitbox.radius + hurt_radius
+			var dx := maxf(absf(center.x - target.x) - hurt.x, 0.0)
+			var reach_sum := hitbox.radius + hurt.z
 			if dx * dx + dy * dy <= reach_sum * reach_sum:
 				return t
 	return -1

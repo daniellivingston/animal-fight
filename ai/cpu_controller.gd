@@ -23,6 +23,8 @@ const MAX_LEVEL := 9
 const DEBUG_LEVEL := 10
 ## Frames of prediction kept for the target's path.
 const PATH_FRAMES := 45
+## Added to its own hurtbox pill when checking threats, to stay on the safe side.
+const THREAT_MARGIN := Vector3(0.0, 2.0, 1.0)
 ## How much a recently used tactic's score drops, and how fast that fades
 ## (per frame).
 const REPEAT_PENALTY := 1.2
@@ -296,7 +298,7 @@ func _detect_threat() -> void:
 	var shift := move_profile.displacement[mini(target.state_frame, move_profile.total)]
 	var origin := target.position - Vector2(shift.x * target.facing, shift.y)
 	var t := move_profile.first_contact(origin, attacker_path, target.facing, -target.state_frame,
-			_my_path, me.hurt_height + 2.0, me.hurt_radius + 1.0)
+			_my_path, me.hurt + THREAT_MARGIN)
 	if t < 0:
 		return
 	threat_in = t
@@ -366,7 +368,7 @@ func distance_to_target() -> float:
 
 ## Horizontal gap between the two bodies.
 func gap_to_target() -> float:
-	return absf(target.position.x - me.position.x) - me.hurt_radius - target.hurt_radius
+	return absf(target.position.x - me.position.x) - me.hurt_half_width() - target.hurt_half_width()
 
 
 ## Whether the level's move pool (and the character profile) allows [param move_profile] now.
@@ -448,7 +450,7 @@ func recoverable_after(option: MoveBook.Option) -> bool:
 	var body := Predict.Body.new(me.stats, after[switch], after[switch] - after[switch - 1])
 	body.fast_falling = me.fast_falling and not jumping
 	for i in range(switch, frames):
-		Predict.air_frame(body, stage, stage.home_direction(body.position, me.hurt_radius))
+		Predict.air_frame(body, stage, stage.home_direction(body.position, me.stats.radius))
 		if body.grounded:
 			break
 	var end := body.position

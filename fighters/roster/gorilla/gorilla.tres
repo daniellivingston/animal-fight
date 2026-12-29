@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="PackedScene" path="res://fighters/roster/gorilla/gorilla_model.tscn" id="model"]
+[ext_resource type="Resource" path="res://fighters/roster/gorilla/gorilla_moveset.tres" id="moveset"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
+[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://ai/profiles/heavy.tres" id="cpu_profile"]
+
+[sub_resource type="Resource" id="fighter_stats"]
+script = ExtResource("stats")
+weight = 118.0
+height = 19.5
+radius = 7.5
+crouch_height_ratio = 0.78
+walk_speed = 1.1
+walk_acceleration = 0.12
+initial_dash_speed = 1.9
+dash_frames = 13
+run_speed = 1.75
+run_acceleration = 0.09
+run_turn_frames = 17
+traction = 0.11
+full_hop_height = 34.0
+short_hop_height = 16.2
+air_jump_height = 34.0
+jump_initial_x = 0.3
+jump_max_x = 1.4
+air_speed = 1.1
+air_acceleration_additional = 0.05
+air_friction = 0.01
+gravity = 0.1
+fall_speed = 1.65
+hard_landing_frames = 5
+shield_radius = 13.5
+spot_dodge_intangible = Vector2i(3, 18)
+spot_dodge_frames = 27
+forward_roll_intangible = Vector2i(4, 16)
+forward_roll_frames = 31
+back_roll_intangible = Vector2i(5, 17)
+back_roll_frames = 36
+roll_distance = 31.0
+air_dodge_intangible = Vector2i(4, 31)
+air_dodge_frames = 49
+air_dodge_speed = 2.35
+
+[resource]
+script = ExtResource("data")
+display_name = "Silver Lining"
+description = "Gorilla. Grappler: long arms, armfuls of throws and an overhead smash that ends stocks. Heavy, but slow to start and easy to juggle."
+color = Color(0.42, 0.62, 0.72, 1)
+model_scene = ExtResource("model")
+stats = SubResource("fighter_stats")
+moveset = ExtResource("moveset")
+cpu_profile = ExtResource("cpu_profile")
