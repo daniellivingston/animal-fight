@@ -143,8 +143,9 @@ func moves_hitting(me: FighterSnapshot, target: FighterSnapshot, target_path: Pa
 	var toward := 1 if target_path[horizon].x >= me.position.x else -1
 	var hurt := target.hurt
 	var stats := me.stats
-	var left := stage.main_left if me.grounded else -INF
-	var right := stage.main_right if me.grounded else INF
+	var floor_here := stage.ground_at(me.position.x)
+	var left := floor_here.x if me.grounded else -INF
+	var right := floor_here.y if me.grounded else INF
 	var no_path := PackedVector2Array()
 	# Closest the target gets horizontally, to skip moves that can't reach.
 	var min_gap := INF

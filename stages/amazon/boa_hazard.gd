@@ -1,5 +1,5 @@
 class_name BoaHazard
-extends StageHazard
+extends TimedHazard
 ## The Amazon's tree boa. It sleeps on a branch over the right edge. Now and
 ## then it wakes: leaves rain down for 1.75 seconds while it draws its head
 ## back, then it strikes straight down past the platform, and climbs back up.
@@ -7,11 +7,6 @@ extends StageHazard
 ## The fight only knows a frame counter and who was already hit; the snake's
 ## body is a curve drawn from those.
 
-## Frames between two visits (it varies, the same way in every fight).
-const MIN_WAIT := 840
-const MAX_WAIT := 1440
-## Leaves fall and the head draws back.
-const WARNING := 105
 ## The head comes down, one point of [constant _STRIKE_PATH] per frame, and bites.
 const STRIKE := 9
 ## It hangs there for a moment, harmless.
@@ -37,19 +32,12 @@ const _COIL_RADIUS := 0.42
 @export var leaves: MeshInstance3D
 @export var boa_material: Material
 
-## Which visit this is, frames since the last one ended, and a bit per player
-## slot already bitten this time.
-var visit := 0
-var frame := 0
-var bitten := 0
-
 var _bite := HitboxData.new()
 var _skeleton: Skeleton3D
 var _bones := 0
 var _jaw := -1
 var _jaw_offset := Transform3D()
 var _age := 0
-var _debug: MeshInstance3D
 
 
 func _init() -> void:
@@ -77,63 +65,21 @@ func _ready() -> void:
 
 #region Simulation
 
-func reset() -> void:
-	visit = 0
-	frame = 0
-	bitten = 0
+func strike_length() -> int:
+	return STRIKE + HOLD + RETURN
 
 
-func step(fighters: Array[Fighter], damage_multiplier: float) -> void:
-	if not enabled:
-		return
-	frame += 1
-	var bite := bite_frame()
-	if bite >= 0 and bite < STRIKE:
-		var to := _STRIKE_PATH[bite]
-		var from := _STRIKE_PATH[maxi(bite - 1, 0)]
-		var hitbox := ActiveHitbox.new(_bite, from, to)
-		for fighter in fighters:
-			var bit := 1 << fighter.player_slot
-			if bitten & bit == 0 and HitResolver.hit_by_stage(hitbox, -1, "Tree boa", fighter, damage_multiplier):
-				bitten |= bit
-	elif bite >= STRIKE + HOLD + RETURN:
-		visit += 1
-		frame = 0
-		bitten = 0
+func danger_length() -> int:
+	return STRIKE
 
 
-## Frames it sleeps before visit [param number]. Spread by a multiplier, so
-## fights don't settle into a beat.
-static func wait_before(number: int) -> int:
-	return MIN_WAIT + (number * 389 + 211) % (MAX_WAIT - MIN_WAIT + 1)
-
-
-## Frames since the strike began; negative before it.
-func bite_frame() -> int:
-	return frame - wait_before(visit) - WARNING
-
-
-func save_state() -> Array:
-	return [visit, frame, bitten]
-
-
-func load_state(state: Array) -> void:
-	visit = state[0]
-	frame = state[1]
-	bitten = state[2]
+func strike(at: int, fighters: Array[Fighter], damage_multiplier: float) -> void:
+	if at < STRIKE:
+		hit_all(_bite, _STRIKE_PATH[maxi(at - 1, 0)], _STRIKE_PATH[at], -1, "Tree boa", fighters, damage_multiplier)
 
 
 func danger_zone() -> Rect2:
 	return Rect2(62.0, 0.0, 16.0, 46.0)
-
-
-func warned_for() -> int:
-	var since := bite_frame() + WARNING
-	return since if enabled and since >= 0 and since < WARNING + STRIKE else -1
-
-
-func danger_in() -> int:
-	return maxi(-bite_frame(), 0) if warned_for() >= 0 else -1
 
 #endregion
 
@@ -142,7 +88,7 @@ func danger_in() -> int:
 
 func sync_visuals() -> void:
 	_age += 1
-	var bite := bite_frame() if enabled else -WARNING - 1
+	var bite := strike_frame() if enabled else -WARNING - 1
 	var warned := bite + WARNING
 	var breath := sin(_age * 0.035)
 	var head := _ASLEEP + Vector3(0.05 * sin(_age * 0.021), 0.05 * breath, 0.05 * cos(_age * 0.017))
@@ -168,7 +114,7 @@ func sync_visuals() -> void:
 	leaves.visible = warned >= 0 and bite < STRIKE + HOLD + RETURN
 	if leaves.visible:
 		(leaves.material_override as ShaderMaterial).set_shader_parameter(&"age", warned / 60.0)
-	_draw_debug(warned, bite)
+	draw_debug()
 
 
 ## Bends the snake along a curve: tail along the branch, [param turns] coils
@@ -235,33 +181,5 @@ static func _length(points: PackedVector3Array) -> float:
 	for i in points.size() - 1:
 		total += points[i].distance_to(points[i + 1])
 	return total
-
-
-## With hitboxes shown: the zone while it warns, the bite while it's out.
-func _draw_debug(warned: int, bite: int) -> void:
-	var shown := DebugSettings.show_hitboxes and warned >= 0 and bite < STRIKE
-	if _debug:
-		_debug.visible = shown
-	if not shown:
-		return
-	if not _debug:
-		_debug = MeshInstance3D.new()
-		_debug.material_override = FighterDebugDraw.shape_material(Color(1.0, 0.1, 0.1, 0.3))
-		_debug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_debug)
-	if bite < 0:
-		var zone := danger_zone()
-		var box := BoxMesh.new()
-		box.size = Vector3(zone.size.x, zone.size.y, 1.0) / Units.PER_METER
-		_debug.mesh = box
-		var middle := zone.get_center() / Units.PER_METER
-		_debug.global_position = Vector3(middle.x, middle.y, 0.0)
-	else:
-		var ball := SphereMesh.new()
-		ball.radius = Units.to_meters(_bite.radius)
-		ball.height = ball.radius * 2.0
-		_debug.mesh = ball
-		var at := _STRIKE_PATH[bite] / Units.PER_METER
-		_debug.global_position = Vector3(at.x, at.y, 0.0)
 
 #endregion

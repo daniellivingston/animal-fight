@@ -65,7 +65,7 @@ static func away(fighter: Fighter, attacker_x: float) -> Vector2:
 static func sdi_direction(fighter: Fighter, attacker_x: float, stage: StageModel) -> Vector2:
 	var position := Units.point_to_units(fighter.global_position)
 	if stage.blast_margin(position) < 60.0 or stage.is_offstage(position):
-		return Vector2(signf(stage.center_x() - position.x), 1.0).normalized()
+		return Vector2(signf(stage.home_center(position.x) - position.x), 1.0).normalized()
 	var away_x := signf(position.x - attacker_x)
 	if away_x == 0.0:
 		away_x = -fighter.facing

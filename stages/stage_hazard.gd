@@ -2,15 +2,17 @@ class_name StageHazard
 extends Node3D
 ## Base for the part of a stage that joins the fight: an animal, a geyser, a
 ## train. Put one under a [Stage]; it is found automatically and stepped by
-## [FightSimulation] after the fighters' own hits.
+## [FightSimulation] after the fighters' own hits. Most extend [TimedHazard].
 ##
 ## Every hazard gives a warning of 1.5-2 seconds first, and players can switch
 ## hazards off. The simulation part has to be deterministic: no [code]randf()[/code], and
 ## everything that changes goes through [method save_state] and [method load_state],
 ## because online play replays frames.
 
-## Off: it stays harmless scenery.
+## Off: it stays harmless scenery, and the stage keeps still.
 var enabled := true
+## The stage it belongs to (set by [Stage]).
+var stage: Stage
 
 
 ## Back to the start of a fight.
@@ -20,6 +22,13 @@ func reset() -> void:
 
 ## Simulates one frame, after the fighters' hits have been resolved.
 func step(_fighters: Array[Fighter], _damage_multiplier: float) -> void:
+	pass
+
+
+## Puts the stage's moving pieces, wind and so on where the state says, and
+## nothing else. Runs after every step, reset and load; fighters standing on a
+## piece in [param riders] go along with it.
+func pose(_riders: Array[Fighter]) -> void:
 	pass
 
 
@@ -50,3 +59,8 @@ func warned_for() -> int:
 ## Frames until it can hit, 0 while it does, or -1 when it isn't about to.
 func danger_in() -> int:
 	return -1
+
+
+## Whether a shield helps against it. If not, CPUs leave the zone instead.
+func blockable() -> bool:
+	return true

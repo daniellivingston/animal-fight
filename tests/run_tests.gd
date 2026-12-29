@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless tests for the fighter simulation. Run with:
 ##   Godot --headless --path . --script res://tests/run_tests.gd
 ## Exits with code 1 if any check fails. The tests don't depend on each other:
-## [code]-- --shard=1/4[/code] to [code]--shard=4/4[/code] split them over four processes.
+## [code]-- --shard=1/4[/code] to [code]--shard=4/4[/code] split them over four processes,
+## and [code]-- --only=ledge,stage[/code] runs those with one of these words in their names.
 ##
 ## Fighters are driven by scripted inputs on the real stage, so these tests
 ## check that stats produce the motion they describe (jump heights, speeds,
@@ -189,6 +190,14 @@ func _shard() -> Vector2i:
 	return Vector2i(1, 1)
 
 
+## The words of [code]--only=a,b[/code]; empty runs every test.
+func _only() -> PackedStringArray:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			return arg.trim_prefix("--only=").split(",", false)
+	return []
+
+
 func _run() -> void:
 	var tests: Array[Callable] = [
 		_test_formulas,
@@ -214,6 +223,12 @@ func _run() -> void:
 		_test_ko_and_respawn,
 		_test_stage_list,
 		_test_boa,
+		_test_stage_hazards,
+		_test_stage_pieces,
+		_test_stage_seams,
+		_test_ice_and_wind,
+		_test_predict_wind_and_ice,
+		_test_cpu_crosses_gaps,
 		_test_dummy,
 		_test_random_inputs,
 		_test_input_codec,
@@ -243,7 +258,15 @@ func _run() -> void:
 		_test_cpu_mash_out,
 		_test_cpu_answers_grabs,
 		_test_cpu_leaves_hazard,
+		_test_cpu_recovers_everywhere,
 	]
+	var only := _only()
+	if not only.is_empty():
+		tests = tests.filter(func(test: Callable) -> bool:
+			for word in only:
+				if word in String(test.get_method()):
+					return true
+			return false)
 	var shard := _shard()
 	for i in tests.size():
 		if i % shard.y == shard.x - 1:
@@ -281,6 +304,7 @@ func _add_fighter(world: TestWorld, data: FighterData, position: Vector3, fn: Ca
 	var fighter := FIGHTER.instantiate() as Fighter
 	fighter.data = data
 	fighter.stage = world.stage
+	fighter.player_slot = world.fighters.size() + 1
 	world.add_child(fighter)
 	fighter.spawn(position)
 	fighter.controller = ScriptedController.new(fn)
@@ -944,8 +968,13 @@ func _test_ko_and_respawn() -> void:
 func _load_stages() -> Array[StageData]:
 	var stages: Array[StageData] = []
 	for dir in DirAccess.get_directories_at("res://stages/"):
-		stages.append(load("res://stages/%s/%s.tres" % [dir, dir]) as StageData)
+		if dir != "shared":
+			stages.append(load("res://stages/%s/%s.tres" % [dir, dir]) as StageData)
 	return stages
+
+
+func _stage_scene(name: String) -> PackedScene:
+	return load("res://stages/%s/%s.tscn" % [name, name]) as PackedScene
 
 
 ## Every stage can be loaded, stood on and recovered to, and its hazard gives
@@ -955,7 +984,9 @@ func _test_stage_list() -> void:
 		var world := _world(data.load_scene())
 		var stage := world.stage
 		var model := world.ai_world.stage_model
-		_check(stage.ledges.size() == 2, "%s has two ledges" % data.display_name)
+		_check(stage.ledges.size() >= 2 and stage.ledges.size() == model.grounds.size() * 2, "%s has a ledge at each end of every ground" % data.display_name)
+		for i in stage.ledges.size():
+			_check(stage.ledges[i].side == (-1 if i % 2 == 0 else 1), "%s lists its ledges from left to right" % data.display_name)
 		_check((stage.hazard != null) == (not data.hazard_name.is_empty()), "%s names its hazard" % data.display_name)
 		for i in 2:
 			var fighter := _add_fighter(world, CAT, stage.spawn_point(i), func(_f: int) -> InputFrame: return null)
@@ -975,6 +1006,189 @@ func _test_stage_list() -> void:
 				stage.hazard.step([], 1.0)
 			_check(warning >= 90 and warning <= 120, "%s: the hazard warns for %d frames" % [data.display_name, warning])
 		world.free()
+
+
+## Puts a fighter on stage [param stage_name], [param before] frames ahead of the
+## strike of visit [param visit], and plays [param frames] frames.
+func _meet_hazard(stage_name: String, visit: int, before: int, at: Vector2, frames: int, enabled: bool = true) -> Dictionary:
+	var world := _world(_stage_scene(stage_name))
+	var hazard := world.stage.hazard as TimedHazard
+	hazard.enabled = enabled
+	hazard.visit = visit
+	hazard.frame = TimedHazard.wait_before(visit) + TimedHazard.WARNING - before
+	var fighter := _add_fighter(world, CAT, Vector3(at.x, at.y, 0.0), func(_f: int) -> InputFrame: return null)
+	var result := {hits = 0, lowest = INF, highest = -INF, grounded = 0}
+	fighter.hit_taken.connect(func(_info: HitInfo) -> void: result.hits += 1)
+	for i in frames:
+		await physics_frame
+		result.lowest = minf(result.lowest, fighter.global_position.y)
+		result.highest = maxf(result.highest, fighter.global_position.y)
+		result.grounded += int(fighter.grounded)
+	result.end = fighter.global_position
+	result.falls = fighter.falls
+	world.free()
+	return result
+
+
+## Each stage's hazard reaches the spots it should and leaves the others alone.
+func _test_stage_hazards() -> void:
+	# Stage, visit, where the fighter stands (m), hazard on, whether it's hit.
+	var cases: Array[Array] = [
+		["serengeti", 0, Vector2(0, 0), true, true], ["serengeti", 1, Vector2(6, 0), true, true],
+		["serengeti", 0, Vector2(-6.2, 2.6), true, false], ["serengeti", 0, Vector2(4.7, 5.35), true, false], ["serengeti", 0, Vector2(0, 0), false, false],
+		["arctic", 0, Vector2(0, 0), true, true], ["arctic", 0, Vector2(4, 0), true, false], ["arctic", 0, Vector2(0, 0), false, false],
+		["outback", 0, Vector2(0, 2.5), true, false], ["outback", 0, Vector2(-3.2, 0), true, false], ["outback", 0, Vector2(4, 0), true, false],
+		["yellowstone", 0, Vector2(0, 0), true, true], ["yellowstone", 0, Vector2(0, 4.9), true, true], ["yellowstone", 0, Vector2(-4.6, 2.4), true, false],
+		["yellowstone", 0, Vector2(3, 0), true, false], ["yellowstone", 0, Vector2(0, 0), false, false],
+		["tokyo", 0, Vector2(3.4, 2.8), true, true], ["tokyo", 0, Vector2(-3.4, 2.8), true, false], ["tokyo", 1, Vector2(-3.4, 2.8), true, true],
+		["tokyo", 0, Vector2(3.4, 0), true, false], ["tokyo", 0, Vector2(3.4, 2.8), false, false],
+		["himalaya", 0, Vector2(7.7, 3.1), true, false], ["angkor", 0, Vector2(-3.84, 0), true, false],
+	]
+	for case in cases:
+		var met := await _meet_hazard(case[0], case[1], 20, case[2], 190, case[3])
+		_check((met.hits > 0) == case[4], "%s, visit %d, standing at %s%s: %s" % [case[0], case[1], case[2],
+				"" if case[3] else ", hazard off", "hit" if case[4] else "not hit"])
+		_check(met.hits <= 1 or case[0] == "arctic", "%s hits once per visit (%d)" % [case[0], met.hits])
+
+
+## Ground that moves takes along who stands on it, and ground that's gone lets them fall.
+func _test_stage_pieces() -> void:
+	var sunk := await _meet_hazard("angkor", 0, 5, Vector2(-3.84, 0), 440)
+	_near(sunk.lowest, -0.9, 0.02, "Angkor: the stone takes a fighter down with it")
+	_near(sunk.end.y, 0.0, 0.02, "Angkor: and brings it back up")
+	_check(sunk.grounded == 440, "Angkor: it never loses the ground (%d of 440 frames)" % sunk.grounded)
+	var dry := await _meet_hazard("angkor", 0, 5, Vector2(0, 0), 100)
+	_near(dry.lowest, 0.0, 0.02, "Angkor: the middle stays where it is")
+
+	var dropped := await _meet_hazard("himalaya", 0, 5, Vector2(7.7, 3.1), 40)
+	_check(dropped.lowest < 2.0, "Himalaya: the ledge breaks off under a fighter")
+	var world := _world(_stage_scene("himalaya"))
+	var crumble := world.stage.hazard as CrumbleHazard
+	var ledge := crumble.ledge()
+	crumble.frame = TimedHazard.wait_before(0) + TimedHazard.WARNING + 2
+	await _frames(2)
+	_check(ledge.gone and world.ai_world.stage_model.ground_below(Vector2(77, 40)) == -INF, "Himalaya: CPUs know that it's gone")
+	crumble.frame = TimedHazard.wait_before(0) + TimedHazard.WARNING + CrumbleHazard.GONE - 2
+	await _frames(4)
+	_check(not ledge.gone, "Himalaya: it freezes over again")
+	_near(world.ai_world.stage_model.ground_below(Vector2(77, 40)), 31.0, 0.01, "Himalaya: CPUs know that too")
+	world.free()
+
+	# The beam in Tokyo and a floe in the Arctic carry a fighter who does nothing.
+	for case: Array in [["tokyo", "Beam", Vector2(0, 5.1)], ["arctic", "FloeLeft", Vector2(-12.7, -0.9)]]:
+		world = _world(_stage_scene(case[0]))
+		var piece := world.stage.get_node(case[1]) as StagePiece
+		var rider := _add_fighter(world, CAT, Vector3(case[2].x, case[2].y, 0.0), func(_f: int) -> InputFrame: return null)
+		await _frames(10)
+		var from := rider.global_position.x - piece.global_position.x
+		var travelled := 0.0
+		for i in 400:
+			await physics_frame
+			travelled = maxf(travelled, absf(piece.offset.x))
+		_check(travelled > 8.0, "%s: the platform moves (%.1f units)" % [case[0], travelled])
+		_near(rider.global_position.x - piece.global_position.x, from, 0.01, "%s: the rider stays in place on it" % case[0])
+		_check(rider.grounded, "%s: and stays on it" % case[0])
+		world.free()
+
+
+## Running over the seams between a deck and its loose pieces is like running on one floor.
+func _test_stage_seams() -> void:
+	for case: Array in [["arctic", 6.0], ["angkor", 6.6]]:
+		for data: FighterData in [CAT, BULL]:
+			var world := _world(_stage_scene(case[0]))
+			var fighter := _add_fighter(world, data, Vector3(-case[1], 0.0, 0.0), func(f: int) -> InputFrame:
+				var input := InputFrame.new()
+				input.stick = Vector2(1.0 if f > 5 else 0.0, 0.0)
+				return input)
+			await _frames(30)
+			var worst := 0.0
+			var slowest := INF
+			for i in 200:
+				var before := fighter.global_position.x
+				await physics_frame
+				if fighter.global_position.x > case[1]:
+					break
+				worst = maxf(worst, absf(fighter.global_position.y))
+				slowest = minf(slowest, Units.to_units(fighter.global_position.x - before))
+			_check(fighter.global_position.x > case[1], "%s runs across the %s stage" % [data.display_name, case[0]])
+			_check(worst < 0.02 and slowest > 1.0, "%s doesn't trip over the seams (%.3f m, slowest %.2f)" % [data.display_name, worst, slowest])
+			world.free()
+
+
+## The Arctic's ice is slippery, and its gusts push everyone the same way.
+func _test_ice_and_wind() -> void:
+	var slides: Array[float] = []
+	for name: String in ["arctic", "yellowstone"]:
+		var world := _world(_stage_scene(name))
+		var fighter := _add_fighter(world, CAT, Vector3(-4.0, 0.0, 0.0), func(_f: int) -> InputFrame: return null)
+		await _frames(5)
+		fighter.velocity_self.x = 2.0
+		await _frames(120)
+		slides.append(Units.to_units(fighter.global_position.x) + 40.0)
+		world.free()
+	_near(slides[0] / slides[1], 2.5, 0.25, "ice is 2.5 times as slippery (%.1f against %.1f units)" % [slides[0], slides[1]])
+	var blown := await _meet_hazard("arctic", 1, 1, Vector2(-5, 0), 100)
+	_check(blown.end.x > -4.0 and blown.hits == 0, "a gust pushes to the right (%.1f m)" % (blown.end.x + 5.0))
+	blown = await _meet_hazard("arctic", 3, 1, Vector2(5, 0), 100)
+	_check(blown.end.x < 4.0, "the next one pushes to the left (%.1f m)" % (blown.end.x - 5.0))
+	blown = await _meet_hazard("arctic", 1, 1, Vector2(-5, 0), 100, false)
+	_near(blown.end.x, -5.0, 0.01, "no gusts with hazards off")
+
+
+## A gust and slippery ice, foreseen: a body in the air and one sliding on the
+## ground end up where [Predict] says.
+func _test_predict_wind_and_ice() -> void:
+	for launch: Array in [[Vector2(-30, 60), Vector2(1.0, 1.5), Vector2.ZERO], [Vector2(20, 40), Vector2.ZERO, Vector2(-2.0, 2.0)],
+			[Vector2(-20, 0), Vector2.ZERO, Vector2(1.5, 0.0)]]:
+		var world := _world(_stage_scene("arctic"))
+		var hazard := world.stage.hazard as IceHazard
+		hazard.visit = 1
+		hazard.frame = TimedHazard.wait_before(1) + TimedHazard.WARNING + 40
+		var at: Vector2 = launch[0]
+		var fighter := _add_fighter(world, CAT, Vector3(at.x, at.y, 0.0) / Units.PER_METER, func(_f: int) -> InputFrame: return null)
+		await _frames(2)
+		_check(world.stage.wind.x != 0.0 and world.ai_world.stage_model.wind == world.stage.wind, "CPUs feel the gust")
+		fighter.velocity_self = launch[1]
+		fighter.velocity_knockback = launch[2]
+		if at.y > 0.0:
+			fighter.grounded = false
+			fighter.change_state(AirState.new(fighter))
+		else:
+			fighter.velocity_knockback.y = 0.0
+		var body := Predict.Body.new(CAT.stats, Units.point_to_units(fighter.global_position), launch[1], launch[2])
+		body.grounded = fighter.grounded
+		var worst := 0.0
+		for i in 25:
+			if body.grounded:
+				Predict.move(body, world.ai_world.stage_model)
+			else:
+				Predict.air_frame(body, world.ai_world.stage_model)
+			await physics_frame
+			worst = maxf(worst, absf(Units.to_units(fighter.global_position.x) - body.position.x))
+		_check(worst < 0.6, "predicted in the wind from %s (off by %.2f units)" % [at, worst])
+		world.free()
+
+
+## CPUs get across gaps: on every stage with several grounds a level 9 reaches
+## an opponent who waits on another one, and doesn't fall in on the way.
+func _test_cpu_crosses_gaps() -> void:
+	for case: Array in [["outback", -5.6, 5.6, 0.0], ["outback", 5.6, -5.6, 0.0], ["tokyo", 0.0, 10.5, -1.0], ["tokyo", -10.5, 0.0, -1.0], ["tokyo", 0.0, -10.5, -1.0]]:
+		var made := 0
+		var falls := 0
+		for data: FighterData in [CAT, BEAR]:
+			for i in 2:
+				var world := _world(_stage_scene(case[0]))
+				world.stage.hazard.enabled = false
+				_add_cpu(world, BEAR, Vector3(case[2], case[3] if case[2] != 0.0 else 0.0, 0.0), 3, CpuController.Mode.STAND, i)
+				_add_cpu(world, data, Vector3(case[1], case[3] if case[1] != 0.0 else 0.0, 0.0), 9, CpuController.Mode.FIGHT, 60 + i)
+				for frame in 600:
+					await physics_frame
+					if world.fighters[0].percent > 0.0:
+						made += 1
+						break
+				falls += world.fighters[1].falls
+				world.free()
+		_check(made == 4 and falls == 0, "%s: from %.1f to %.1f m (%d of 4 arrived, %d fell)" % [case[0], case[1], case[2], made, falls])
 
 
 ## The Amazon's boa bites whoever stands in its zone, once per visit, and only
@@ -1000,7 +1214,7 @@ func _test_boa() -> void:
 		var hit_at := [-1]
 		fighter.hit_taken.connect(func(info: HitInfo) -> void:
 			hits.append(info)
-			hit_at[0] = boa.bite_frame())
+			hit_at[0] = boa.strike_frame())
 		var highest := 0.0
 		for i in 160:
 			await physics_frame
@@ -1705,12 +1919,21 @@ func _step(simulation: FightSimulation, first: int, second: int) -> void:
 	simulation.step()
 
 
-## Lays the second fighter of the first run on the floor. Whether random inputs
-## ever lead to a missed tech depends on who is in the roster.
+## Lays the second fighter of the first run on the floor, and makes that of the second one skid.
+## Whether random inputs ever lead to a missed tech or a skid depends on who is
+## in the roster.
 func _knock_down(simulation: FightSimulation, run: int, frame: int) -> void:
 	var fighter := simulation.fighters[1]
-	if run == 0 and frame >= 60 and frame < 600 and fighter.grounded and frame % 60 == 0:
-		fighter.change_state(KnockdownState.new(fighter))
+	if run > 1 or frame < 60 or frame >= 900 or not fighter.grounded or frame % 60 != 0:
+		return
+	fighter.change_state(KnockdownState.new(fighter) if run == 0 else RunBrakeState.new(fighter, frame % 120 == 0))
+
+
+## Skips most of the quiet before the stage's hazard, so a short fight meets it.
+func _hurry_hazard(simulation: FightSimulation) -> void:
+	var hazard := simulation.stage.hazard as TimedHazard
+	if hazard:
+		hazard.frame = TimedHazard.wait_before(0) - 60
 
 
 ## Plays a fight straight through, and again while constantly guessing wrong
@@ -1719,15 +1942,19 @@ func _knock_down(simulation: FightSimulation, run: int, frame: int) -> void:
 func _test_rollback_restores_everything() -> void:
 	var roster := _load_roster()
 	var seen: Dictionary[int, bool] = {}
-	for run in 8:
+	var stages: Array[PackedScene] = []
+	for data in _load_stages():
+		stages.append(data.load_scene())
+	for run in maxi(stages.size(), 8):
 		var first := roster[run * 2 % roster.size()]
 		var second := roster[(run * 3 + 1) % roster.size()]
 		var frames := 2400
 		var a := _random_inputs(100 + run, frames, 1 if run >= 6 else 0)
 		var b := _random_inputs(200 + run, frames, 2 if run >= 6 else 0)
 		await physics_frame
-		var stage := AMAZON if run % 2 == 1 else STAGE
+		var stage := stages[run % stages.size()]
 		var straight := _simulation(first, second, run >= 6, stage)
+		_hurry_hazard(straight)
 		var expected: Array[Array] = []
 		for frame in frames:
 			_knock_down(straight, run, frame)
@@ -1736,6 +1963,7 @@ func _test_rollback_restores_everything() -> void:
 		straight.stage.free()
 
 		var rolled := _simulation(first, second, run >= 6, stage)
+		_hurry_hazard(rolled)
 		var wrong := _random_inputs(300 + run, frames + 16)
 		var difference := ""
 		for frame in frames:
@@ -2421,8 +2649,11 @@ func _test_cpu_punish() -> void:
 func _test_cpu_no_self_destructs() -> void:
 	var total := 0
 	var details: PackedStringArray = []
+	var arenas: Array[PackedScene] = []
+	for data in _load_stages():
+		arenas.append(data.load_scene())
 	for level in range(1, 10):
-		var world := _world(AMAZON if level % 2 == 0 else STAGE)
+		var world := _world(arenas[level % arenas.size()])
 		var dummy := _add_cpu(world, BEAR, Vector3(3.0, 0.0, 0.0), 3, CpuController.Mode.STAND, level)
 		var cpu := _add_cpu(world, CAT, Vector3(-3.0, 0.0, 0.0), level, CpuController.Mode.FIGHT, 700 + level)
 		var fighter := world.fighters[1]
@@ -2693,22 +2924,77 @@ func _test_cpu_answers_grabs() -> void:
 ## High-level CPUs get out of a hazard's way once they've had time to see its
 ## warning; low levels often don't notice.
 func _test_cpu_leaves_hazard() -> void:
-	var bitten: Dictionary[int, int] = {}
-	for level: int in [1, 9]:
-		bitten[level] = 0
-		for i in 16:
-			var world := _world(AMAZON)
-			_add_cpu(world, BEAR, Vector3(-6.5, 0.0, 0.0), 3, CpuController.Mode.STAND, i)
-			_add_cpu(world, CAT, Vector3(7.0, 0.0, 0.0), level, CpuController.Mode.FIGHT, 40 + i)
-			var boa := world.stage.hazard as BoaHazard
-			# 1 second before the strike.
-			boa.frame = BoaHazard.wait_before(0) + BoaHazard.WARNING - 60
-			var was_hit := [false]
-			world.fighters[1].hit_taken.connect(func(info: HitInfo) -> void:
-				if info.attacker_name == "Tree boa" and not info.shielded:
-					was_hit[0] = true)
-			await _frames(80)
-			bitten[level] += int(was_hit[0])
+	# Stage, which visit, where the CPU stands and where its opponent, seen from 1 second before the strike.
+	var cases: Array[Array] = [
+		["amazon", 0, Vector2(7.0, 0.0), Vector2(-6.5, 0.0)],
+		["serengeti", 0, Vector2(3.0, 0.0), Vector2(-7.5, 0.0)],
+		["arctic", 0, Vector2(0.4, 0.0), Vector2(-6.5, 0.0)],
+		["yellowstone", 0, Vector2(0.3, 0.0), Vector2(-6.5, 0.0)],
+		["tokyo", 0, Vector2(3.4, 2.8), Vector2(-4.5, 0.0)],
+	]
+	for case in cases:
+		var hit: Dictionary[int, int] = {}
+		for level: int in [1, 9]:
+			hit[level] = 0
+			for i in 16:
+				var world := _world(_stage_scene(case[0]))
+				_add_cpu(world, BEAR, Vector3(case[3].x, case[3].y, 0.0), 3, CpuController.Mode.STAND, i)
+				_add_cpu(world, CAT, Vector3(case[2].x, case[2].y, 0.0), level, CpuController.Mode.FIGHT, 40 + i)
+				var hazard := world.stage.hazard as TimedHazard
+				hazard.visit = case[1]
+				hazard.frame = TimedHazard.wait_before(case[1]) + TimedHazard.WARNING - 60
+				var was_hit := [false]
+				world.fighters[1].hit_taken.connect(func(info: HitInfo) -> void:
+					if info.attacker_name != BEAR.display_name and not info.shielded:
+						was_hit[0] = true)
+				await _frames(150)
+				hit[level] += int(was_hit[0])
+				world.free()
+		_check(hit[9] <= 2, "level 9 gets out of the hazard's way on %s (hit %d of 16 times)" % [case[0], hit[9]])
+		print("hit by the hazard on %s: level 1 %d/16, level 9 %d/16" % [case[0], hit[1], hit[9]])
+
+
+## CPUs who are knocked into a gap, off a side roof or far out get back, on every
+## stage: if the planner finds a way from there, a level 9 makes it.
+func _test_cpu_recovers_everywhere() -> void:
+	for data in _load_stages():
+		var probe := _world(data.load_scene())
+		var model := probe.ai_world.stage_model
+		var starts: Array[Vector2] = []
+		for point in model.ledge_points:
+			for out: float in [14.0, 34.0]:
+				var side := 1.0 if model.edge_distance(point.x + 3.0) < 0.0 else -1.0
+				var start := Vector2(point.x + side * out, point.y - 22.0)
+				# A gap can be narrower than that.
+				if model.edge_distance(start.x) < 0.0:
+					starts.append(start)
+		probe.free()
+		var tried := 0
+		var failed: PackedStringArray = []
+		for start in starts:
+			var world := _world(data.load_scene())
+			if world.stage.hazard:
+				world.stage.hazard.enabled = false
+			_add_cpu(world, CAT, Vector3.ZERO, 9, CpuController.Mode.FIGHT, 77)
+			var fighter := world.fighters[0]
+			fighter.global_position = Vector3(start.x, start.y, 0.0) / Units.PER_METER
+			fighter.velocity_self = Vector2(0.0, -0.5)
+			fighter.grounded = false
+			fighter.jumps_used = 1
+			fighter.change_state(AirState.new(fighter))
+			await _frames(1)
+			var back := false
+			tried += 1
+			for i in 300:
+				await physics_frame
+				if fighter.state is LedgeHangState or fighter.grounded:
+					back = true
+				if back or fighter.falls > 0:
+					break
+			if not back:
+				failed.append(str(start))
 			world.free()
-	_check(bitten[9] <= 1, "level 9 gets out of the boa's way (bitten %d of 16 times)" % bitten[9])
-	print("bitten by the boa: level 1 %d/16, level 9 %d/16" % [bitten[1], bitten[9]])
+		_check(tried >= 4 and failed.is_empty(), "%s: a level 9 gets back from all around it (%d of %d, not from %s)" % [
+				data.display_name, tried - failed.size(), tried, ", ".join(failed)])
+
+

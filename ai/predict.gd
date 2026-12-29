@@ -73,10 +73,10 @@ static func drift(body: Body, stick_x: float, max_speed_multiplier: float = 1.0,
 ## a ceiling, 2 on hitting a wall, 0 otherwise. A tumbling body that bounces
 ## also returns 1, but stays airborne.
 static func move(body: Body, stage: StageModel, through_platforms: bool = false) -> int:
-	var total := body.velocity_self + body.velocity_knockback
+	var total := body.velocity_self + body.velocity_knockback + (stage.wind if stage else Vector2.ZERO)
 	if body.velocity_knockback != Vector2.ZERO:
 		if body.grounded:
-			body.velocity_knockback = SmashFormulas.decay_ground_launch(body.velocity_knockback, body.stats.traction)
+			body.velocity_knockback = SmashFormulas.decay_ground_launch(body.velocity_knockback, body.stats.traction * (stage.grip if stage else 1.0))
 		else:
 			body.velocity_knockback = SmashFormulas.decay_launch(body.velocity_knockback)
 	var previous := body.position
@@ -162,7 +162,9 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 	var fall := -stats.fall_speed
 	var fast := -stats.fast_fall_speed() if body.fast_falling else 0.0
 	var friction := stats.air_friction
-	var traction := stats.traction
+	var traction := stats.traction * (stage.grip if stage else 1.0)
+	var wind := stage.wind if stage else Vector2.ZERO
+	var ground := stage.ground_at(body.position.x) if stage else Vector3.ZERO
 	var px := body.position.x
 	var py := body.position.y
 	var vsx := body.velocity_self.x
@@ -183,16 +185,16 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 				vsx = move_toward(vsx, 0.0, traction)
 			if vkx != 0.0 and i > slide_end:
 				vkx = 0.0
-			px += vsx + vkx
+			px += vsx + vkx + wind.x
 			vkx = move_toward(vkx, 0.0, SmashFormulas.LAUNCH_DECAY + traction)
-			if stage and absf(py - stage.main_top) < 1.0:
-				px = clampf(px, stage.main_left, stage.main_right)
+			if stage and absf(py - ground.z) < 1.0:
+				px = clampf(px, ground.x, ground.y)
 		else:
 			vsy = fast if fast < 0.0 else maxf(vsy - gravity_step, fall)
 			if not launched or vkx == 0.0 and vky == 0.0:
 				vsx = move_toward(vsx, 0.0, friction)
-			var dx := vsx + vkx
-			var dy := vsy + vky
+			var dx := vsx + vkx + wind.x
+			var dy := vsy + vky + wind.y
 			if vkx != 0.0 or vky != 0.0:
 				var speed := sqrt(vkx * vkx + vky * vky)
 				if speed <= SmashFormulas.LAUNCH_DECAY:
@@ -318,7 +320,7 @@ static func jump_path(stats: FighterStats, position: Vector2, velocity_x: float,
 	out[0] = position
 	for i in range(1, frames + 1):
 		if i <= squat:
-			vx = move_toward(vx, 0.0, stats.traction)
+			vx = move_toward(vx, 0.0, stats.traction * stage.grip)
 			body.position.x += vx
 		elif i == squat + 1:
 			var speed_x := vx * stats.jump_momentum + stick_x * stats.jump_initial_x

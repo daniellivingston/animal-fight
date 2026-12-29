@@ -1,0 +1,292 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stages/stage.gd" id="r1"]
+[ext_resource type="Script" path="res://stages/soft_platform.gd" id="r2"]
+[ext_resource type="Script" path="res://stages/stage_piece.gd" id="r3"]
+[ext_resource type="Script" path="res://stages/stage_ledge.gd" id="r4"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/sky.png" id="r5"]
+[ext_resource type="Shader" path="res://stages/shared/painted_sky.gdshader" id="r6"]
+[ext_resource type="PackedScene" path="res://stages/outback/art/outback.glb" id="r7"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/a_albedo.png" id="r8"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/a_normal.png" id="r9"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/b_albedo.png" id="r10"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/b_normal.png" id="r11"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/log_albedo.png" id="r12"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/log_normal.png" id="r13"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/gum_albedo.png" id="r14"]
+[ext_resource type="Texture2D" path="res://stages/outback/art/gum_normal.png" id="r15"]
+[ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r16"]
+[ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="r17"]
+[ext_resource type="Shader" path="res://stages/shared/water.gdshader" id="r18"]
+[ext_resource type="Shader" path="res://stages/shared/torrent.gdshader" id="r19"]
+[ext_resource type="Script" path="res://stages/outback/flood_hazard.gd" id="r20"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r21"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r22"]
+
+[sub_resource type="ShaderMaterial" id="Material_sky"]
+shader = ExtResource("r6")
+shader_parameter/picture = ExtResource("r5")
+shader_parameter/across = 50.0
+shader_parameter/bottom = -20.0
+shader_parameter/top = 10.0
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("Material_sky")
+radiance_size = 0
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.5608, 0.6588, 0.7216, 1)
+ambient_light_energy = 0.9
+reflected_light_source = 1
+
+[sub_resource type="BoxShape3D" id="Solid_1"]
+size = Vector3(7.44, 15, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_2"]
+size = Vector3(7.44, 15, 6)
+
+[sub_resource type="BoxShape3D" id="Box_Log"]
+size = Vector3(4.8, 0.3, 3)
+
+[sub_resource type="StandardMaterial3D" id="Material_a"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r8")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r9")
+
+[sub_resource type="StandardMaterial3D" id="Material_b"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r10")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r11")
+
+[sub_resource type="StandardMaterial3D" id="Material_log"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r12")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r13")
+
+[sub_resource type="StandardMaterial3D" id="Material_gum"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r14")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r15")
+
+[sub_resource type="ShaderMaterial" id="Material_grass"]
+shader = ExtResource("r16")
+shader_parameter/sway = 0.8
+shader_parameter/speed = 1.4
+
+[sub_resource type="ShaderMaterial" id="Material_leaves"]
+shader = ExtResource("r16")
+shader_parameter/sway = 0.3
+
+[sub_resource type="ShaderMaterial" id="Material_back"]
+shader = ExtResource("r16")
+shader_parameter/sway = 0.0
+
+[sub_resource type="ShaderMaterial" id="Material_motes"]
+shader = ExtResource("r17")
+shader_parameter/tint = Color(1, 0.8784, 0.6902, 1)
+
+[sub_resource type="PlaneMesh" id="Plane_River"]
+size = Vector2(240, 100)
+
+[sub_resource type="ShaderMaterial" id="Material_River"]
+shader = ExtResource("r18")
+shader_parameter/near_color = Color(0.1216, 0.5608, 0.5804, 1)
+shader_parameter/far_color = Color(0.5608, 0.8157, 0.7529, 1)
+shader_parameter/glint = Color(0.9412, 1, 0.9098, 1)
+shader_parameter/glints = 0.5
+shader_parameter/speed = 1.2
+shader_parameter/reach = 40.0
+
+[sub_resource type="ShaderMaterial" id="Material_flood"]
+shader = ExtResource("r19")
+shader_parameter/deep = Color(0.07059, 0.4784, 0.502, 1)
+shader_parameter/light = Color(0.3098, 0.7686, 0.7216, 1)
+shader_parameter/foam = Color(0.9412, 1, 0.9569, 1)
+shader_parameter/speed = 1.2
+shader_parameter/streaks = 4.0
+shader_parameter/level = 0.0
+
+[sub_resource type="QuadMesh" id="Quad_Flood"]
+size = Vector2(3.86, 13)
+
+[sub_resource type="ShaderMaterial" id="Spray_Spray"]
+shader = ExtResource("r21")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.8
+shader_parameter/box = Vector3(1.8, 0.1, 0.6)
+shader_parameter/throw = Vector3(0, 3.6, 0)
+shader_parameter/spread = Vector3(1.4, 1.6, 0.6)
+shader_parameter/gravity = 11.0
+shader_parameter/size = 0.4
+shader_parameter/growth = 1.0
+shader_parameter/color_a = Color(0.9412, 1, 0.9725, 1)
+shader_parameter/color_b = Color(0.498, 0.8471, 0.8, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Bubbles"]
+shader = ExtResource("r21")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.7
+shader_parameter/box = Vector3(1.7, 0.2, 0.4)
+shader_parameter/throw = Vector3(0, 3.4, 0)
+shader_parameter/spread = Vector3(0.8, 1.4, 0.3)
+shader_parameter/gravity = 9.0
+shader_parameter/size = 0.4
+shader_parameter/growth = 1.0
+shader_parameter/color_a = Color(0.9412, 1, 0.9725, 1)
+shader_parameter/color_b = Color(0.498, 0.8471, 0.8, 1)
+shader_parameter/opacity = 1.0
+
+[node name="Outback" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
+script = ExtResource("r1")
+blast_zone = Rect2(-26, -15, 52, 37)
+camera_bounds = Rect2(-18, -9, 36, 22)
+spawn_points = [NodePath("Spawns/P1"), NodePath("Spawns/P2")]
+respawn_marker = NodePath("Respawn")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-1.001, 0.6747, 0)
+light_color = Color(1, 0.9644, 0.8944, 1)
+light_energy = 1.2
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 45.0
+
+[node name="Backlight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5064, -2.554, 0)
+light_color = Color(0.7071, 0.9487, 1, 1)
+light_energy = 0.5
+light_cull_mask = 1
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Box1" type="CollisionShape3D" parent="Ground"]
+position = Vector3(-5.65, -7.5, 0)
+shape = SubResource("Solid_1")
+
+[node name="Box2" type="CollisionShape3D" parent="Ground"]
+position = Vector3(5.65, -7.5, 0)
+shape = SubResource("Solid_2")
+
+[node name="Ledge1" type="Marker3D" parent="Ground"]
+position = Vector3(-9.37, 0, 0)
+script = ExtResource("r4")
+side = -1
+
+[node name="Ledge2" type="Marker3D" parent="Ground"]
+position = Vector3(-1.93, 0, 0)
+script = ExtResource("r4")
+side = 1
+
+[node name="Ledge3" type="Marker3D" parent="Ground"]
+position = Vector3(1.93, 0, 0)
+script = ExtResource("r4")
+side = -1
+
+[node name="Ledge4" type="Marker3D" parent="Ground"]
+position = Vector3(9.37, 0, 0)
+script = ExtResource("r4")
+side = 1
+
+[node name="Log" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(0, 2.35, 0)
+script = ExtResource("r2")
+visual = NodePath("../Set/log")
+
+[node name="Shape" type="CollisionShape3D" parent="Log"]
+shape = SubResource("Box_Log")
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="P1" type="Marker3D" parent="Spawns"]
+position = Vector3(-5.6, 0, 0)
+
+[node name="P2" type="Marker3D" parent="Spawns"]
+position = Vector3(5.6, 0, 0)
+
+[node name="Respawn" type="Marker3D" parent="."]
+position = Vector3(0, 7, 0)
+
+[node name="Set" parent="." instance=ExtResource("r7")]
+
+[node name="a" parent="Set"]
+layers = 2
+material_override = SubResource("Material_a")
+
+[node name="b" parent="Set"]
+layers = 2
+material_override = SubResource("Material_b")
+
+[node name="log" parent="Set"]
+layers = 2
+material_override = SubResource("Material_log")
+
+[node name="gum" parent="Set"]
+layers = 2
+material_override = SubResource("Material_gum")
+
+[node name="grass" parent="Set"]
+material_override = SubResource("Material_grass")
+cast_shadow = 0
+
+[node name="leaves" parent="Set"]
+material_override = SubResource("Material_leaves")
+cast_shadow = 0
+
+[node name="back" parent="Set"]
+material_override = SubResource("Material_back")
+cast_shadow = 0
+
+[node name="motes" parent="Set"]
+material_override = SubResource("Material_motes")
+cast_shadow = 0
+
+[node name="River" type="MeshInstance3D" parent="."]
+position = Vector3(0, -7.8, -44)
+cast_shadow = 0
+mesh = SubResource("Plane_River")
+material_override = SubResource("Material_River")
+
+[node name="Flood" type="MeshInstance3D" parent="."]
+position = Vector3(0, -5.7, 1)
+material_override = SubResource("Material_flood")
+cast_shadow = 0
+mesh = SubResource("Quad_Flood")
+
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("water", "spray", "bubbles")]
+script = ExtResource("r20")
+water = NodePath("../Flood")
+spray = NodePath("Spray")
+bubbles = NodePath("Bubbles")
+
+[node name="Spray" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0.3, 1)
+material_override = SubResource("Spray_Spray")
+script = ExtResource("r22")
+count = 90
+
+[node name="Bubbles" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, -6.2, 1.1)
+material_override = SubResource("Spray_Bubbles")
+script = ExtResource("r22")
+count = 60
+
+[editable path="Set"]

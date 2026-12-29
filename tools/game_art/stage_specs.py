@@ -1,0 +1,101 @@
+"""What is particular about each stage: budgets, colours, where the ground is (metres) and what the hazard shows."""
+import numpy as np
+from stage_build import *
+def item(n, pos, k, yaw=0, **q): return dict(file=f'mesh/{n}.npz', pos=list(pos), scale=k, yaw=yaw, **q)
+def water(sc, name, y, near, far, glint='#ffffff', glints=.5, speed=1., reach=60., z=-44.):
+    sc.node(name, 'MeshInstance3D', position=vec(0, y, z), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+name, size=vec(240, 100)), material_override=paint(sc, 'Material_'+name, 'water', near_color=rgbv(near), far_color=rgbv(far), glint=rgbv(glint), glints=glints, speed=speed, reach=reach))
+def hazard(sc, script, paths, **p): sc.node('Hazard', 'Node3D', paths=tuple(paths), script=sc.res(script, 'Script'), **{k: (path(v) if isinstance(v, str) else '['+', '.join(path(q) for q in v)+']') for k, v in paths.items()}, **p)
+def slab(half, top=0., depth=2.0, under=(.78, 2.0)): return [(-half, half, top-depth, top), (-half*under[0], half*under[0], top-depth-under[1], top-depth)]
+pair = lambda x, y=0: [(-x, y, -1), (x, y, 1)]
+SPECS = {}
+#region Serengeti
+def herd(light):
+    V, N, F, C = lowres('g_se_gnu', 420); g = np.random.default_rng(4); parts, uv = [], []; H = dict(col=hexc('#c8603a').tolist(), f=.42, low=.62, y0=-4, y1=1)
+    for i in range(15): x, z, k = -28+i*4+g.uniform(-1,1), -24-g.uniform(0,9), 2.5; P, NN = place(V, N, (x,-3.9,z), k, 0); parts.append((P-[0,-3.9,0], NN, rgba(light(P, NN, C, H)), F)); uv.append(np.tile([x, g.uniform()], (len(P), 1)))
+    m = merge('herd', parts); m['U'] = np.vstack(uv); return m
+def runner(light): V, N, F, C = lowres('g_se_gnu', 900); P = V*1.5; return dict(name='runner', P=P, N=N, U=np.zeros((len(P), 2)), C=rgba(light(P, N, C)), F=F)
+def se_hazard(sc):
+    sc.node('herd', None, 'Set', position=vec(0,-3.9,0), custom_aabb='AABB(-40, -2, -40, 80, 8, 40)')
+    gnu = [sc.make('ShaderMaterial', f'Gnu_{i}', shader=sc.res('stages/serengeti/gnu.gdshader', 'Shader'), shader_parameter__speed=0., shader_parameter__hip=.95, shader_parameter__swing=.7) for i in range(6)]
+    hazard(sc, 'stages/serengeti/stampede_hazard.gd', dict(model='../Set/runner', animals=[f'Gnu{i+1}' for i in range(6)], dust_left='DustLeft', dust_right='DustRight', dust_trail='DustTrail'))
+    for i in range(6): sc.node(f'Gnu{i+1}', 'MeshInstance3D', 'Hazard', material_override=gnu[i], cast_shadow=0, custom_aabb='AABB(-3, -3, -2, 6, 8, 4)')
+    dust = dict(life=1.3, throw=vec(0,1.6,0), spread=vec(1.6,1.2,.6), gravity=-.3, size=1.0, growth=2.4, color_a=rgbv('#f0b070'), color_b=rgbv('#c07a48'), opacity=.7)
+    spray(sc, 'DustLeft', (-8.6,-.4,.2), 60, box=vec(1.6,.3,1.2), **dust); spray(sc, 'DustRight', (8.6,-.4,.2), 60, box=vec(1.6,.3,1.2), **dust); spray(sc, 'DustTrail', (0,.1,.3), 110, box=vec(8.2,.1,1.2), **{**dust, 'size': .7, 'opacity': .55})
+SPECS['serengeti'] = dict(title='Serengeti kopje', danger='Stampede', swap=dict(se_deck='g_se_deck'), skip=('se_gnu','se_plain'), hero=dict(g_se_deck=(5000,2048), se_ledge=(1300,1024), se_acacia=(1600,1024)),
+    far=dict(se_can=('leaves',(.24,1.9),.8), se_grass=('grass',None,1.), se_acacia=('back',420,0), se_dust=('clouds',260,.5)), ambient=('#a07090', .95), sun=1.3, rim=.9, more=(herd, runner, lambda l: specks('motes', 90, (-14,-1,-7), (14,9,3), .03,.085)),
+    looks=dict(herd=dict(shader='stages/serengeti/gnu.gdshader', speed=5.5, stretch=60., hip=1.6, swing=1.2), motes=dict(shader='motes', tint=rgbv('#ffd080'))),
+    play=dict(blast=(25,-15,22), camera=(17,-8,13), solid=slab(8.52, 0, 2.4), ledges=pair(8.52), spawns=[(-4.5,0),(4.0,0)], pieces=[('Rock','soft',-6.2,2.6,3.24,.3,None), ('Crown','soft',4.7,5.35,6.0,.3,None)], respawn=8), hazard=se_hazard)
+#endregion
+#region Arctic
+def ar_hazard(sc):
+    water(sc, 'Sea', -5.2, '#24307a', '#9a84d0', '#d8d0ff', .5, .6); water_in = paint(sc, 'Material_pool', 'water', near_color=rgbv('#0f2a6a'), far_color=rgbv('#0f2a6a'), glint=rgbv('#a8d8ff'), glints=.7, speed=1.5)
+    sc.node('Pool', 'MeshInstance3D', position=vec(0,-.55,0), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_Pool', size=vec(3.02,3.1)), material_override=water_in)
+    sheet(sc, 'Cracks', (0,.012,0), (3.6,3.0), paint(sc, 'Material_cracks', 'crack'), orientation=1)
+    hazard(sc, 'stages/arctic/ice_hazard.gd', dict(slab='../Slab', floe_left='../FloeLeft', floe_right='../FloeRight', splash='Splash', chips='Chips', cracks='../Cracks', snow='../Set/snow'))
+    spray(sc, 'Splash', (0,-.4,.2), 70, box=vec(1.3,.1,.8), throw=vec(0,7.5,0), spread=vec(2,2,1), size=.34, life=.9, gravity=16., color_a=rgbv('#e8f4ff'), color_b=rgbv('#7fb0f0'))
+    spray(sc, 'Chips', (0,.05,.3), 50, soft=0., box=vec(1.6,.05,1), throw=vec(0,2.6,0), spread=vec(1.4,1.2,.5), size=.16, life=.7, color_a=rgbv('#ffffff'), color_b=rgbv('#a0c8f4'))
+SPECS['arctic'] = dict(title='Arctic ice shelf', danger='Cracking ice', swap=dict(ar_deck='g_ar_deck'), skip=('ar_sea','ar_floe'), hero=dict(g_ar_deck=(5000,2048), g_ar_plug=(500,512), ar_floe2=(1400,1024)), extra=[item('g_ar_plug',(0,0,0),6), dict(file='/mesh/ar_floe2.npz', pos=[-12.7,-.9,0], scale=6, yaw=0), dict(file='/mesh/ar_floe2.npz', pos=[12.7,.5,0], scale=5.6, yaw=180)],
+    far=dict(ar_berg=('back',1100,0), ar_mt=('back',None,0)), ambient=('#8f8fd0', .85), sun=.95, rim=1.0, tint=[.80,.80,.82], cut=('ar_berg',), shine=.5, rough=.55, sky=dict(aurora=.55), more=(lambda l: specks('snow', 420, (-20,-8,-10), (20,14,5), .03,.10),),
+    looks=dict(snow=dict(shader='weather', tint=rgbv('#eef0ff'), fall=vec(-.5,-1.1,0))),
+    play=dict(blast=(29,-15,22), camera=(20,-8,13), grip=.4, solid=[(-9,-1.5,-2,0), (1.5,9,-2,0), (-1.5,1.5,-2,-1.0), (-7.4,7.4,-3.6,-2)], ledges=pair(9), spawns=[(-4.5,0),(4.5,0)],
+        pieces=[('Slab','solid',0,0,3.0,1.0,'plug'), ('FloeLeft','soft',-12.7,-.9,3.5,.3,'floe2'), ('FloeRight','soft',12.7,.5,3.3,.3,'floe2__2')]), hazard=ar_hazard)
+#endregion
+#region Himalaya
+def hi_hazard(sc):
+    hazard(sc, 'stages/himalaya/crumble_hazard.gd', dict(left='../LedgeWest', right='../LedgeEast', crumbs='Crumbs', burst='Burst', frost='Frost')); snowy = dict(color_a=rgbv('#ffffff'), color_b=rgbv('#b8c8ee'))
+    spray(sc, 'Crumbs', (0,0,0), 60, soft=.3, box=vec(1.5,.15,.7), throw=vec(0,-.4,0), spread=vec(.4,.4,.3), size=.16, life=.9, **snowy); spray(sc, 'Burst', (0,0,0), 60, box=vec(1.5,.2,.7), throw=vec(0,1.2,0), spread=vec(2.4,1.6,1), size=.7, growth=1.8, life=.9, gravity=3., opacity=.85, **snowy)
+    spray(sc, 'Frost', (0,0,0), 50, soft=0., box=vec(1.6,.3,.8), throw=vec(0,.5,0), spread=vec(.3,.3,.3), size=.12, life=.7, gravity=0., color_a=rgbv('#ffffff'), color_b=rgbv('#9fd8ff'))
+SPECS['himalaya'] = dict(title='Himalayan ridge', danger='Crumbling ledges', swap=dict(hi_deck='g_hi_deck'), hero=dict(g_hi_deck=(4500,2048), hi_l=(1400,1024)), far=dict(hi_p1=('back',None,0), hi_p2=('back',None,0), hi_cloud=('clouds',900,.9), hi_flags=('flags',None,1.)), gain=.92,
+    ambient=('#8fa8dc', .85), sun=1.05, rim=.7, tint=[.80,.80,.82], more=(lambda l: specks('snow', 160, (-20,-8,-10), (20,14,5), .025,.08),), looks=dict(snow=dict(shader='weather', fall=vec(-1.2,-.7,0), opacity=.7)),
+    play=dict(blast=(22.5,-15,21), camera=(16,-8,13), solid=slab(5.7, 0, 2.6, (.7,2)), ledges=pair(5.7), spawns=[(-3.5,0),(3.5,0)], pieces=[('LedgeWest','soft',-7.5,1.9,3.12,.3,'l'), ('LedgeEast','soft',7.7,3.1,3.12,.3,'l__2')]), hazard=hi_hazard)
+#endregion
+#region Outback
+def ou_hazard(sc):
+    water(sc, 'River', -7.8, '#1f8f94', '#8fd0c0', '#f0ffe8', .5, 1.2, 40.); torrent = paint(sc, 'Material_flood', 'torrent', deep=rgbv('#127a80'), light=rgbv('#4fc4b8'), foam=rgbv('#f0fff4'), speed=1.2, streaks=4., level=0.)
+    sheet(sc, 'Flood', (0,-5.7,1.0), (3.86,13.0), torrent)
+    hazard(sc, 'stages/outback/flood_hazard.gd', dict(water='../Flood', spray='Spray', bubbles='Bubbles')); wet = dict(color_a=rgbv('#f0fff8'), color_b=rgbv('#7fd8cc'))
+    spray(sc, 'Spray', (0,.3,1), 90, box=vec(1.8,.1,.6), throw=vec(0,3.6,0), spread=vec(1.4,1.6,.6), size=.4, life=.8, gravity=11., **wet); spray(sc, 'Bubbles', (0,-6.2,1.1), 60, box=vec(1.7,.2,.4), throw=vec(0,3.4,0), spread=vec(.8,1.4,.3), size=.4, life=.7, gravity=9., **wet)
+CL = [(-9.37,-1.93),(1.93,9.37)]
+SPECS['outback'] = dict(title='Outback gorge', danger='Flash flood', swap=dict(ou_a='g_ou_a', ou_b='g_ou_b'), skip=('ou_water',), hero=dict(g_ou_a=(3200,1024), g_ou_b=(3200,1024), ou_log=(1200,1024), ou_gum=(1300,1024)), far=dict(ou_wall=('back',1800,0), ou_leaf=('leaves',None,.8), ou_spin=('grass',None,1.)), ambient=('#8fa8b8', .9), sun=1.2, rim=.5, cut=('ou_wall',),
+    extra=[item('ou_wall',(-5.7,-8.2,-.6),4.6,8), item('ou_wall',(5.7,-8.2,-.6),4.6,-12)], more=(lambda l: specks('motes', 40, (-14,-1,-7), (14,9,3), .03,.07),), looks=dict(motes=dict(shader='motes', tint=rgbv('#ffe0b0'))),
+    play=dict(blast=(26,-15,22), camera=(18,-9,13), solid=[(a,b,-15,0) for a, b in CL], ledges=[(-9.37,0,-1),(-1.93,0,1),(1.93,0,-1),(9.37,0,1)], spawns=[(-5.6,0),(5.6,0)], pieces=[('Log','soft',0,2.5,4.8,.3,'log')]), hazard=ou_hazard)
+#endregion
+#region Yellowstone
+def ye_hazard(sc):
+    jet = paint(sc, 'Material_jet', 'torrent', deep=rgbv('#7fc4dc'), light=rgbv('#e8f8ff'), foam=rgbv('#ffffff'), speed=4., streaks=3., jet=1., level=.5, opacity=.95)
+    hazard(sc, 'stages/yellowstone/geyser_hazard.gd', dict(jet='Jet', bubbles='Bubbles', drops='Drops', steam='Steam')); sheet(sc, 'Jet', (0,4.3,-.1), (2.9,8.6), jet, 'Hazard')
+    spray(sc, 'Bubbles', (0,.05,.1), 50, box=vec(.9,.05,.7), throw=vec(0,1.6,0), spread=vec(.5,.8,.3), size=.2, life=.5, color_a=rgbv('#e8ffff'), color_b=rgbv('#5fd0d0')); spray(sc, 'Drops', (0,7.0,0), 80, box=vec(.8,.4,.4), throw=vec(0,2.5,0), spread=vec(3.2,1.5,.8), size=.24, life=1.3, gravity=11., color_a=rgbv('#ffffff'), color_b=rgbv('#a0dcf0'))
+    spray(sc, 'Steam', (0,1.5,-.8), 50, box=vec(.8,1.2,.4), throw=vec(.3,2.2,0), spread=vec(.8,1,.3), size=1.3, growth=2.2, life=1.6, gravity=-.5, opacity=.4, color_a=rgbv('#ffffff'), color_b=rgbv('#dfe4f2'))
+SPECS['yellowstone'] = dict(title='Yellowstone geysers', danger='Geyser', swap=dict(ye_deck='g_ye_deck'), hero=dict(g_ye_deck=(5000,2048), ye_pl=(1300,1024)), far=dict(ye_steam=('clouds',2600,.8), ye_pine=('back',420,0), ye_mt=('back',None,0), ye_low=('back',None,0)), ambient=('#98a4c8', .9), sun=1.15, rim=.8,
+    play=dict(blast=(24,-15,22), camera=(16,-8,13.5), solid=slab(7.8, 0, 1.9), ledges=pair(7.8), spawns=[(-4.5,0),(4.5,0)], pieces=[('West','soft',-4.6,2.4,4.0,.3,None), ('East','soft',4.6,2.4,4.0,.3,None), ('Top','soft',0,4.9,3.7,.3,None)], respawn=8.5), hazard=ye_hazard)
+#endregion
+#region Angkor
+def an_hazard(sc):
+    water(sc, 'Water', -3.2, '#1a5450', '#5fb39c', '#d8fff0', .45, .5, 50.); pool = paint(sc, 'Material_pool', 'water', near_color=rgbv('#123f3e'), far_color=rgbv('#123f3e'), glint=rgbv('#bff0dc'), glints=.6)
+    for n, x in (('PoolLeft',-3.84),('PoolRight',3.84)): sc.node(n, 'MeshInstance3D', position=vec(x,-.45,0), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+n, size=vec(2.6,3.0)), material_override=pool)
+    sheet(sc, 'GodRays', (0,4,-5), (44,26), sc.make('ShaderMaterial', 'Material_rays', shader=sc.res(SH+'god_rays.gdshader', 'Shader'), shader_parameter__tint=rgbv('#bff0dc'), shader_parameter__strength=.2, shader_parameter__origin=vec(.32,-.25)))
+    hazard(sc, 'stages/angkor/sinking_hazard.gd', dict(stone_left='../StoneLeft', stone_right='../StoneRight', bubbles_left='BubblesLeft', bubbles_right='BubblesRight'))
+    for n, x in (('BubblesLeft',-3.84),('BubblesRight',3.84)): spray(sc, n, (x,.02,.5), 50, box=vec(1.25,.03,1.0), throw=vec(0,1.3,0), spread=vec(.3,.6,.3), size=.18, life=.6, gravity=6., color_a=rgbv('#e0fff0'), color_b=rgbv('#6fc0a0'))
+SPECS['angkor'] = dict(title='Flooded Angkor', danger='Sinking stones', swap=dict(an_deck='g_an_deck'), skip=('an_water',), hero=dict(g_an_deck=(6500,2048), g_an_stone=(500,512), an_gate=(1800,1024)), extra=[item('g_an_stone',(-3.84,0,0),6), item('g_an_stone',(3.84,0,0),6)],
+    far=dict(an_tower=('back',3000,0), am_tree=('back',700,0), an_can=('leaves',(.55,1.35),.8), an_lily=('back',None,0)), ambient=('#6fa8a4', .95), sun=1.15, rim=.7, more=(lambda l: specks('motes', 110, (-14,-2,-8), (14,9,3), .04,.11),), looks=dict(motes=dict(shader='motes', tint=rgbv('#ffd860'))),
+    play=dict(blast=(24,-15,22), camera=(16,-8,13), solid=[(-7.68,-5.12,-2.6,0), (-2.56,2.56,-2.6,0), (5.12,7.68,-2.6,0), (-5.12,-2.56,-2.6,-.9), (2.56,5.12,-2.6,-.9), (-7.4,7.4,-3.8,-2.6)], ledges=pair(7.68), spawns=[(-6.2,0),(6.2,0)],
+        pieces=[('StoneLeft','solid',-3.84,0,2.56,.9,'stone'), ('StoneRight','solid',3.84,0,2.56,.9,'stone__2'), ('Lintel','soft',0,3.36,6.8,.3,None)]), hazard=an_hazard)
+#endregion
+#region Tokyo
+def neon(text, color, size):
+    def f(out):
+        w, h = 256, 460; im = Image.new('RGB', (w, h), '#1c1030'); m = Image.new('L', (w, h), 0); d = ImageDraw.Draw(m); font = ImageFont.truetype('/usr/share/fonts/truetype/fonts-japanese-gothic.ttf', size)
+        for i, r in enumerate(text): d.text((w/2, h*(.27+.46*i)), r, 255, font=font, anchor='mm', stroke_width=5)
+        c = np.array(hexc(color)); a = np.asarray(m, float)[..., None]/255; g = np.asarray(m.filter(ImageFilter.GaussianBlur(20)), float)[..., None]/255; core = np.asarray(m.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(1.5)), float)[..., None]/255
+        q = np.asarray(im, float)/255; q = 1-(1-q)*(1-c*g*.8); q = q*(1-a)+c*a; q = q*(1-core*.55)+core*.55; q[:6] = q[-6:] = q[:, :6] = q[:, -6:] = c*.8; Image.fromarray((np.clip(q, 0, 1)*255).astype(np.uint8)).save(f'{out}/sign_{"right" if color == "#ff2f86" else "left"}.png', optimize=True)
+    return f
+def to_hazard(sc):
+    for n, at, size, yaw in (('SignRight',(10.7,3.3,-1.45),(3.0,5.4),-8), ('SignLeft',(-7.0,4.4,-3.0),(2.4,4.3),14)): sc.node(n, 'MeshInstance3D', position=vec(*at), rotation=vec(0, np.radians(yaw), 0), cast_shadow=0, mesh=sc.make('QuadMesh', 'Quad_'+n, size=vec(*size)), material_override=paint(sc, 'Material_'+n, 'neon', picture=sc.res(f'stages/tokyo/art/sign_{n[4:].lower()}.png', 'Texture2D')))
+    for n, at, c in (('GlowRight',(9.0,4.5,2.0),'#ff3a90'), ('GlowLeft',(-8.0,5.0,1.5),'#2fd8ff')): sc.node(n, 'OmniLight3D', position=vec(*at), light_color=col(c), light_energy=5.0, omni_range=11.)
+    hazard(sc, 'stages/tokyo/neon_hazard.gd', dict(beam='../Beam', sign_left='../SignLeft', sign_right='../SignRight', arc='Arc', sparks='Sparks'))
+    sheet(sc, 'Arc', (0,0,.6), (8.2,4.0), paint(sc, 'Material_arc', 'stages/tokyo/arc.gdshader'), 'Hazard', center_offset=vec(5.4,4.1,0)); spray(sc, 'Sparks', (8.6,5.2,-1), 60, soft=0., box=vec(.7,1.2,.2), throw=vec(0,.8,0), spread=vec(2.4,2,.6), size=.13, life=.6, gravity=12., color_a=rgbv('#ffffff'), color_b=rgbv('#ffd060'))
+SPECS['tokyo'] = dict(title='Tokyo rooftops', danger='Neon sign', skip=('to_b1','to_s1','to_s2'), hero=dict(to_deck=(4000,2048), to_side=(2600,1024), to_scaf=(900,512), to_beam=(500,512), to_tank=(1100,512)), files=(neon('猛獣','#ff2f86',170), neon('拉麺','#2fe0ff',170)),
+    far=dict(to_c1=('back',None,0), to_c2=('back',None,0), to_c1_w=('windows',None,0), to_c2_w=('windows',None,0)), ambient=('#7c70b8', 1.25), sun=1.15, rim=.9, shine=.6, rough=.35, more=(lambda l: specks('rain', 420, (-22,-9,-10), (22,14,5), .012,.022),), looks=dict(rain=dict(shader='weather', tint=rgbv('#b0c8ff'), fall=vec(-3.0,-17.0,0), stretch=22., sway=0., opacity=.4), windows=dict(sway=0.)),
+    play=dict(blast=(29,-15,22), camera=(19,-9,13.5), solid=[(-5.5,5.5,-15,0), (-12.5,-8.5,-15,-1), (8.5,12.5,-15,-1)], ledges=[(-12.5,-1,-1),(-8.5,-1,1),(-5.5,0,-1),(5.5,0,1),(8.5,-1,-1),(12.5,-1,1)], spawns=[(-4.2,0),(4.2,0)],
+        pieces=[('ScaffoldWest','soft',-3.4,2.8,3.46,.3,None), ('ScaffoldEast','soft',3.4,2.8,3.46,.3,None), ('Beam','soft',0,5.1,4.3,.3,'beam')], respawn=8.5), hazard=to_hazard)
+#endregion

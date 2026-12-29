@@ -57,7 +57,7 @@ func update(cpu: CpuController) -> void:
 				return
 		# Anything else (a ledge steal) only while still close to the ledge.
 		elif cpu.stage.distance_offstage(cpu.me.position) < 20.0 \
-				and cpu.me.position.y > cpu.stage.main_top - cpu.me.stats.height - 8.0:
+				and cpu.me.position.y > cpu.stage.ground_at(cpu.me.position.x).z - cpu.me.stats.height - 8.0:
 			return
 		cpu.plan.clear()
 	if cpu.fighter.current_attack() and _plan == null and _search == null:
@@ -188,7 +188,7 @@ func _fight_back(cpu: CpuController, start: RecoveryPlanner.Start) -> bool:
 	if cpu.params.recovery_options < 8 or not cpu.has_target() or not cpu.can_act() or start.helpless:
 		return false
 	# Only near the ledge's height, where a way back stays short.
-	if start.body.position.y < cpu.stage.main_top - 30.0 or cpu.stage.distance_offstage(start.body.position) > 40.0:
+	if start.body.position.y < cpu.stage.ground_at(start.body.position.x).z - 30.0 or cpu.stage.distance_offstage(start.body.position) > 40.0:
 		return false
 	if cpu.distance_to_target() > 35.0 or cpu.target.grounded:
 		return false

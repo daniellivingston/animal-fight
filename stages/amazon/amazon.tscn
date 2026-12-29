@@ -12,10 +12,10 @@
 [ext_resource type="Texture2D" path="res://stages/amazon/art/plat_normal.png" id="plat_normal"]
 [ext_resource type="Texture2D" path="res://stages/amazon/art/boa_albedo.png" id="boa_albedo"]
 [ext_resource type="Texture2D" path="res://stages/amazon/art/boa_normal.png" id="boa_normal"]
-[ext_resource type="Shader" path="res://stages/amazon/foliage.gdshader" id="foliage"]
+[ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="foliage"]
 [ext_resource type="Shader" path="res://stages/amazon/sky.gdshader" id="sky"]
-[ext_resource type="Shader" path="res://stages/amazon/god_rays.gdshader" id="rays"]
-[ext_resource type="Shader" path="res://stages/amazon/motes.gdshader" id="motes"]
+[ext_resource type="Shader" path="res://stages/shared/god_rays.gdshader" id="rays"]
+[ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="motes"]
 [ext_resource type="Shader" path="res://stages/amazon/falling_leaves.gdshader" id="falling"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
@@ -62,19 +62,23 @@ rim_tint = 0.5
 
 [sub_resource type="ShaderMaterial" id="Material_trees"]
 shader = ExtResource("foliage")
+shader_parameter/deepen = true
 shader_parameter/sway = 0.0
 
 [sub_resource type="ShaderMaterial" id="Material_leaves"]
 shader = ExtResource("foliage")
+shader_parameter/deepen = true
 shader_parameter/sway = 0.35
 
 [sub_resource type="ShaderMaterial" id="Material_grass"]
 shader = ExtResource("foliage")
+shader_parameter/deepen = true
 shader_parameter/sway = 0.8
 shader_parameter/speed = 1.4
 
 [sub_resource type="ShaderMaterial" id="Material_lianas"]
 shader = ExtResource("foliage")
+shader_parameter/deepen = true
 shader_parameter/sway = 0.5
 shader_parameter/speed = 0.6
 

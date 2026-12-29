@@ -5,7 +5,13 @@ extends CpuSituation
 ## toward a preferred range: just outside the opponent's quick reach and
 ## inside its own, with spacing error. Approaches by walking, dashing or
 ## jumping to platforms; waits, retreats, baits with shield or dash dances.
-## Never runs off the stage: every move is limited by the room to the edge.
+## Never runs off the stage: every move is limited by the room to the edge,
+## and gaps between two grounds are jumped.
+
+## Room to the edge from which it jumps across a gap, in units.
+const CROSS_ROOM := 24.0
+## The widest hazard it jumps over, in units.
+const HOP_OVER := 45.0
 
 var _next_decision := 0
 
@@ -48,7 +54,7 @@ func _think(cpu: CpuController) -> void:
 			# Low levels lean on dash attacks, like Melee CPUs.
 			if option.approach == MoveBook.Approach.DASH and p.move_pool <= 2:
 				utility += 1.0
-			if not _lands_on_stage(cpu, option):
+			if not _lands_on_stage(cpu, option) or _runs_into_hazard(cpu, option):
 				continue
 			tactics.append(Tactic.new(StringName("attack " + option.profile.slot), utility,
 					func(plan: InputPlan) -> void: cpu.build_attack(plan, option), true, option))
@@ -65,19 +71,33 @@ func _think(cpu: CpuController) -> void:
 		# A shield is an invitation to walk up and grab.
 		ideal = minf(ideal, cpu.book.get_profile(Moveset.GRAB).reach.end.x - me.hurt_half_width() - 3.0)
 	ideal = maxf(ideal, 2.0)
-	var room_toward := stage.edge_distance_toward(me.position.x, direction)
+	var hazard_room := HazardSituation.room_before(cpu, direction)
+	var room_toward := minf(stage.edge_distance_toward(me.position.x, direction), hazard_room)
 	var room_away := stage.edge_distance_toward(me.position.x, -direction)
-	var on_main := absf(me.position.y - stage.main_top) < 2.0
+	var on_main := absf(me.position.y - stage.ground_at(me.position.x).z) < 2.0
+	var beyond := stage.ground_beyond(me.position.x, direction)
+	var apart := beyond != Vector3.INF and (t.position.x - stage.ground_at(me.position.x).y if direction > 0 else stage.ground_at(me.position.x).x - t.position.x) > 0.0
 
 	if cpu.fighter.grounded:
 		var above := t.position.y - me.position.y
 		if above > 18.0 and t.grounded and absf(t.position.x - me.position.x) < 50.0:
 			tactics.append(Tactic.new(&"jump up", 1.0 + aggression * 0.5,
 					func(plan: InputPlan) -> void: plan.full_hop(direction * 0.6, 20), true))
-		if not on_main and above < -15.0 and (cpu.fighter.state is IdleState or cpu.fighter.state is WalkState):
+		if not on_main and above < -15.0 and stage.ground_below(me.position - Vector2(0.0, 4.0)) > -INF and (cpu.fighter.state is IdleState or cpu.fighter.state is WalkState):
 			tactics.append(Tactic.new(&"drop down", 1.2 + aggression * 0.3, func(plan: InputPlan) -> void: plan.drop_through()))
+		if stage.wall_ahead(me.position, direction, stats.radius + 12.0):
+			tactics.append(Tactic.new(&"hop out", 1.6 + aggression * 0.6,
+					func(plan: InputPlan) -> void: plan.full_hop(direction, 14), true))
+		if hazard_room < CROSS_ROOM and cpu.hazard_in == 0 and gap > hazard_room + cpu.world.hazard.danger_zone().size.x \
+				and cpu.world.hazard.danger_zone().size.x < HOP_OVER and cpu.world.hazard.danger_zone().end.y < 20.0:
+			tactics.append(Tactic.new(&"hop over the hazard", 1.4 + aggression * 0.6,
+					func(plan: InputPlan) -> void: plan.full_hop(direction, 30), true))
+		if apart and room_toward < CROSS_ROOM and hazard_room == INF:
+			# Jumping room: over the gap to the ground the opponent is on.
+			tactics.append(Tactic.new(&"cross the gap", 1.6 + aggression * 0.8,
+					func(plan: InputPlan) -> void: plan.full_hop(direction, 30), true))
 		if gap > ideal + 6.0:
-			var run_frames := _run_frames(stats, room_toward, interval + 4)
+			var run_frames := _run_frames(stats, room_toward, interval + 4, stage.grip)
 			if gap > ideal + 25.0 and run_frames > 0:
 				tactics.append(Tactic.new(&"run in", 1.1 + aggression * 1.2 + (gap - ideal) / 40.0,
 						func(plan: InputPlan) -> void: plan.dash(direction, run_frames), true))
@@ -106,7 +126,7 @@ func _think(cpu: CpuController) -> void:
 	else:
 		# Airborne and free: drift toward the opponent, or back over the stage.
 		var drift := float(direction)
-		if stage.edge_distance(me.position.x) < 10.0:
+		if stage.edge_distance(me.position.x) < 10.0 and not apart:
 			drift = float(cpu.toward_stage())
 		tactics.append(Tactic.new(&"drift", 1.0, func(plan: InputPlan) -> void: plan.hold(interval, Vector2(drift, 0.0))))
 		if p.move_pool >= 3 and me.velocity().y <= 0.0 and not me.fast_falling and gap > 20.0 \
@@ -123,11 +143,27 @@ func _lands_on_stage(cpu: CpuController, option: MoveBook.Option) -> bool:
 	return not cpu.stage.is_offstage(path[mini(option.delay + option.profile.total + 10, path.size() - 1)])
 
 
+## Whether an attack would carry it into a hazard it has noticed.
+func _runs_into_hazard(cpu: CpuController, option: MoveBook.Option) -> bool:
+	var direction := cpu.toward_target()
+	var room := HazardSituation.room_before(cpu, direction)
+	var busy := option.delay + option.profile.total
+	if room == INF or cpu.hazard_in > busy:
+		return false
+	var path := cpu.path_after(option)
+	var travelled := 0.0
+	if not path.is_empty():
+		travelled = (path[mini(busy, path.size() - 1)].x - cpu.me.position.x) * direction
+	elif option.approach == MoveBook.Approach.DASH:
+		travelled = cpu.fighter.stats.run_speed * option.delay + option.profile.reach.end.x
+	return travelled > room - HazardSituation.MARGIN
+
+
 ## Frames it can hold a dash and run toward an edge [param room] units away
 ## and still stop on the stage (dash, run, then the skid), up to [param limit].
-static func _run_frames(stats: FighterStats, room: float, limit: int) -> int:
+static func _run_frames(stats: FighterStats, room: float, limit: int, grip: float) -> int:
 	var dash := stats.initial_dash_speed * stats.dash_frames
-	var skid := stats.run_speed * stats.run_speed / (2.0 * stats.traction)
+	var skid := stats.run_speed * stats.run_speed / (2.0 * stats.traction * grip)
 	var budget := room - 12.0 - dash - skid
 	if budget < 0.0:
 		return 0

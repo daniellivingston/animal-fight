@@ -2,6 +2,13 @@
 
 [ext_resource type="Script" path="res://match/match.gd" id="1_match"]
 [ext_resource type="Resource" path="res://stages/amazon/amazon.tres" id="stage_amazon"]
+[ext_resource type="Resource" path="res://stages/serengeti/serengeti.tres" id="stage_serengeti"]
+[ext_resource type="Resource" path="res://stages/arctic/arctic.tres" id="stage_arctic"]
+[ext_resource type="Resource" path="res://stages/himalaya/himalaya.tres" id="stage_himalaya"]
+[ext_resource type="Resource" path="res://stages/outback/outback.tres" id="stage_outback"]
+[ext_resource type="Resource" path="res://stages/yellowstone/yellowstone.tres" id="stage_yellowstone"]
+[ext_resource type="Resource" path="res://stages/angkor/angkor.tres" id="stage_angkor"]
+[ext_resource type="Resource" path="res://stages/tokyo/tokyo.tres" id="stage_tokyo"]
 [ext_resource type="Resource" path="res://stages/meadow/meadow.tres" id="stage_meadow"]
 [ext_resource type="PackedScene" path="res://fighters/fighter.tscn" id="3_fighter"]
 [ext_resource type="Resource" path="res://fighters/roster/gorilla/gorilla.tres" id="roster_gorilla"]
@@ -40,7 +47,7 @@
 
 [node name="Match" type="Node"]
 script = ExtResource("1_match")
-stages = Array[Resource]([ExtResource("stage_amazon"), ExtResource("stage_meadow")])
+stages = Array[Resource]([ExtResource("stage_amazon"), ExtResource("stage_serengeti"), ExtResource("stage_arctic"), ExtResource("stage_himalaya"), ExtResource("stage_outback"), ExtResource("stage_yellowstone"), ExtResource("stage_angkor"), ExtResource("stage_tokyo"), ExtResource("stage_meadow")])
 fighter_scene = ExtResource("3_fighter")
 roster = Array[Resource]([ExtResource("roster_gorilla"), ExtResource("roster_tiger"), ExtResource("roster_puma"), ExtResource("roster_rhino"), ExtResource("roster_croc"), ExtResource("roster_wolverine"), ExtResource("roster_grizzly"), ExtResource("roster_chimp"), ExtResource("roster_kangaroo"), ExtResource("roster_cassowary"), ExtResource("roster_eagle"), ExtResource("roster_cobra"), ExtResource("4_cat"), ExtResource("5_bear"), ExtResource("roster_fox"), ExtResource("roster_wolf"), ExtResource("roster_husky"), ExtResource("roster_shiba_inu"), ExtResource("roster_deer"), ExtResource("roster_stag"), ExtResource("roster_alpaca"), ExtResource("roster_donkey"), ExtResource("roster_horse"), ExtResource("roster_white_horse"), ExtResource("roster_cow"), ExtResource("roster_bull")])
 

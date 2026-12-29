@@ -37,6 +37,7 @@ func clear() -> void:
 ## Records this frame's snapshot of every fighter. Call after hits resolve.
 func capture() -> void:
 	frame += 1
+	stage_model.refresh()
 	while _rings.size() < fighters.size():
 		var ring: Array[FighterSnapshot] = []
 		for i in HISTORY:

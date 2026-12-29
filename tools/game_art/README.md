@@ -11,8 +11,14 @@ python export.py gorilla              # writes fighters/roster/gorilla/ (model, 
 
 for part in deck plat tree boa; do python stage_amazon.py sculpt $part; done
 python stage_amazon.py build && python stage_amazon.py boa && python stage_amazon.py export
+
+(cd ../concept_art && python stages.py arctic)       # sculpts the scenery of the approved picture
+python stage_sculpts.py g_ar_deck g_ar_plug          # the ground that fighters stand on
+./ship_stages.sh arctic                              # writes stages/arctic/ (art, .tscn, .tres); no name: all seven
 ```
 
 - `<fighter>_moves.py`: every clip's poses plus the move data (frames, hitboxes, knockback). Frame `f` of a move is frame `f` of its clip, so the pose and the hitbox are written side by side.
 - `rig.py`: poses, two-bone IK, looping. `glbout.py`: static and skinned meshes to GLB. `export.py` holds the stats.
+- `scenes.py` reads a concept scene as data (what stands where, haze, lights, sky), so the stage in the game is the picture that was approved. `stage_specs.py` adds what the picture can't say: ledges, platforms, moving pieces, blast zone, camera, hazard, light levels. `stage_build.py` bakes light and haze into the scenery's vertex colours, textures the ground and writes the scene. `ship_stages.sh scene arctic` rewrites only the scene, which takes a second.
+- Those seven stages' `.tscn` and `.tres` files are generated too: change `stage_specs.py`, not the scenes.
 - Running `export.py` overwrites the `.tres` files, so balance changes belong in `export.py` and `<fighter>_moves.py`.

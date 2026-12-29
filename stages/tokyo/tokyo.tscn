@@ -1,0 +1,347 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stages/stage.gd" id="r1"]
+[ext_resource type="Script" path="res://stages/soft_platform.gd" id="r2"]
+[ext_resource type="Script" path="res://stages/stage_piece.gd" id="r3"]
+[ext_resource type="Script" path="res://stages/stage_ledge.gd" id="r4"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/sky.png" id="r5"]
+[ext_resource type="Shader" path="res://stages/shared/painted_sky.gdshader" id="r6"]
+[ext_resource type="PackedScene" path="res://stages/tokyo/art/tokyo.glb" id="r7"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/deck_albedo.png" id="r8"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/deck_normal.png" id="r9"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/side_albedo.png" id="r10"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/side_normal.png" id="r11"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/scaf_albedo.png" id="r12"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/scaf_normal.png" id="r13"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/beam_albedo.png" id="r14"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/beam_normal.png" id="r15"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/tank_albedo.png" id="r16"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/tank_normal.png" id="r17"]
+[ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r18"]
+[ext_resource type="Shader" path="res://stages/shared/weather.gdshader" id="r19"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/sign_right.png" id="r20"]
+[ext_resource type="Shader" path="res://stages/shared/neon.gdshader" id="r21"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/art/sign_left.png" id="r22"]
+[ext_resource type="Script" path="res://stages/tokyo/neon_hazard.gd" id="r23"]
+[ext_resource type="Shader" path="res://stages/tokyo/arc.gdshader" id="r24"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r25"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r26"]
+
+[sub_resource type="ShaderMaterial" id="Material_sky"]
+shader = ExtResource("r6")
+shader_parameter/picture = ExtResource("r5")
+shader_parameter/across = 50.0
+shader_parameter/bottom = -20.0
+shader_parameter/top = 10.0
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("Material_sky")
+radiance_size = 0
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.4863, 0.4392, 0.7216, 1)
+ambient_light_energy = 1.25
+reflected_light_source = 1
+
+[sub_resource type="BoxShape3D" id="Solid_1"]
+size = Vector3(11, 15, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_2"]
+size = Vector3(4, 14, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_3"]
+size = Vector3(4, 14, 6)
+
+[sub_resource type="BoxShape3D" id="Box_ScaffoldWest"]
+size = Vector3(3.46, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_ScaffoldEast"]
+size = Vector3(3.46, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_Beam"]
+size = Vector3(4.3, 0.3, 3)
+
+[sub_resource type="StandardMaterial3D" id="Material_deck"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r8")
+metallic_specular = 0.6
+roughness = 0.35
+normal_enabled = true
+normal_texture = ExtResource("r9")
+
+[sub_resource type="StandardMaterial3D" id="Material_side"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r10")
+metallic_specular = 0.6
+roughness = 0.35
+normal_enabled = true
+normal_texture = ExtResource("r11")
+
+[sub_resource type="StandardMaterial3D" id="Material_scaf"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r12")
+metallic_specular = 0.6
+roughness = 0.35
+normal_enabled = true
+normal_texture = ExtResource("r13")
+
+[sub_resource type="StandardMaterial3D" id="Material_beam"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r14")
+metallic_specular = 0.6
+roughness = 0.35
+normal_enabled = true
+normal_texture = ExtResource("r15")
+
+[sub_resource type="StandardMaterial3D" id="Material_tank"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r16")
+metallic_specular = 0.6
+roughness = 0.35
+normal_enabled = true
+normal_texture = ExtResource("r17")
+
+[sub_resource type="ShaderMaterial" id="Material_back"]
+shader = ExtResource("r18")
+shader_parameter/sway = 0.0
+
+[sub_resource type="ShaderMaterial" id="Material_windows"]
+shader = ExtResource("r18")
+shader_parameter/sway = 0.0
+
+[sub_resource type="ShaderMaterial" id="Material_rain"]
+shader = ExtResource("r19")
+shader_parameter/tint = Color(0.6902, 0.7843, 1, 1)
+shader_parameter/fall = Vector3(-3, -17, 0)
+shader_parameter/stretch = 22.0
+shader_parameter/sway = 0.0
+shader_parameter/opacity = 0.4
+
+[sub_resource type="QuadMesh" id="Quad_SignRight"]
+size = Vector2(3, 5.4)
+
+[sub_resource type="ShaderMaterial" id="Material_SignRight"]
+shader = ExtResource("r21")
+shader_parameter/picture = ExtResource("r20")
+
+[sub_resource type="QuadMesh" id="Quad_SignLeft"]
+size = Vector2(2.4, 4.3)
+
+[sub_resource type="ShaderMaterial" id="Material_SignLeft"]
+shader = ExtResource("r21")
+shader_parameter/picture = ExtResource("r22")
+
+[sub_resource type="ShaderMaterial" id="Material_arc"]
+shader = ExtResource("r24")
+
+[sub_resource type="QuadMesh" id="Quad_Arc"]
+size = Vector2(8.2, 4)
+center_offset = Vector3(5.4, 4.1, 0)
+
+[sub_resource type="ShaderMaterial" id="Spray_Sparks"]
+shader = ExtResource("r25")
+shader_parameter/softness = 0.0
+shader_parameter/life = 0.6
+shader_parameter/box = Vector3(0.7, 1.2, 0.2)
+shader_parameter/throw = Vector3(0, 0.8, 0)
+shader_parameter/spread = Vector3(2.4, 2, 0.6)
+shader_parameter/gravity = 12.0
+shader_parameter/size = 0.13
+shader_parameter/growth = 1.0
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(1, 0.8157, 0.3765, 1)
+shader_parameter/opacity = 1.0
+
+[node name="Tokyo" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
+script = ExtResource("r1")
+blast_zone = Rect2(-29, -15, 58, 37)
+camera_bounds = Rect2(-19, -9, 38, 22.5)
+spawn_points = [NodePath("Spawns/P1"), NodePath("Spawns/P2")]
+respawn_marker = NodePath("Respawn")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9783, -0.3805, 0)
+light_color = Color(0.8062, 0.8062, 1, 1)
+light_energy = 1.15
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 45.0
+
+[node name="Backlight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.4968, 1.893, 0)
+light_color = Color(1, 0.4, 0.7071, 1)
+light_energy = 0.9
+light_cull_mask = 1
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Box1" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -7.5, 0)
+shape = SubResource("Solid_1")
+
+[node name="Box2" type="CollisionShape3D" parent="Ground"]
+position = Vector3(-10.5, -8, 0)
+shape = SubResource("Solid_2")
+
+[node name="Box3" type="CollisionShape3D" parent="Ground"]
+position = Vector3(10.5, -8, 0)
+shape = SubResource("Solid_3")
+
+[node name="Ledge1" type="Marker3D" parent="Ground"]
+position = Vector3(-12.5, -1, 0)
+script = ExtResource("r4")
+side = -1
+
+[node name="Ledge2" type="Marker3D" parent="Ground"]
+position = Vector3(-8.5, -1, 0)
+script = ExtResource("r4")
+side = 1
+
+[node name="Ledge3" type="Marker3D" parent="Ground"]
+position = Vector3(-5.5, 0, 0)
+script = ExtResource("r4")
+side = -1
+
+[node name="Ledge4" type="Marker3D" parent="Ground"]
+position = Vector3(5.5, 0, 0)
+script = ExtResource("r4")
+side = 1
+
+[node name="Ledge5" type="Marker3D" parent="Ground"]
+position = Vector3(8.5, -1, 0)
+script = ExtResource("r4")
+side = -1
+
+[node name="Ledge6" type="Marker3D" parent="Ground"]
+position = Vector3(12.5, -1, 0)
+script = ExtResource("r4")
+side = 1
+
+[node name="ScaffoldWest" type="StaticBody3D" parent="."]
+position = Vector3(-3.4, 2.65, 0)
+script = ExtResource("r2")
+
+[node name="Shape" type="CollisionShape3D" parent="ScaffoldWest"]
+shape = SubResource("Box_ScaffoldWest")
+
+[node name="ScaffoldEast" type="StaticBody3D" parent="."]
+position = Vector3(3.4, 2.65, 0)
+script = ExtResource("r2")
+
+[node name="Shape" type="CollisionShape3D" parent="ScaffoldEast"]
+shape = SubResource("Box_ScaffoldEast")
+
+[node name="Beam" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(0, 4.95, 0)
+script = ExtResource("r2")
+visual = NodePath("../Set/beam")
+
+[node name="Shape" type="CollisionShape3D" parent="Beam"]
+shape = SubResource("Box_Beam")
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="P1" type="Marker3D" parent="Spawns"]
+position = Vector3(-4.2, 0, 0)
+
+[node name="P2" type="Marker3D" parent="Spawns"]
+position = Vector3(4.2, 0, 0)
+
+[node name="Respawn" type="Marker3D" parent="."]
+position = Vector3(0, 8.5, 0)
+
+[node name="Set" parent="." instance=ExtResource("r7")]
+
+[node name="deck" parent="Set"]
+layers = 2
+material_override = SubResource("Material_deck")
+
+[node name="side" parent="Set"]
+layers = 2
+material_override = SubResource("Material_side")
+
+[node name="side__2" parent="Set"]
+layers = 2
+material_override = SubResource("Material_side")
+
+[node name="scaf" parent="Set"]
+layers = 2
+material_override = SubResource("Material_scaf")
+
+[node name="scaf__2" parent="Set"]
+layers = 2
+material_override = SubResource("Material_scaf")
+
+[node name="beam" parent="Set"]
+layers = 2
+material_override = SubResource("Material_beam")
+
+[node name="tank" parent="Set"]
+layers = 2
+material_override = SubResource("Material_tank")
+
+[node name="back" parent="Set"]
+material_override = SubResource("Material_back")
+cast_shadow = 0
+
+[node name="windows" parent="Set"]
+material_override = SubResource("Material_windows")
+cast_shadow = 0
+
+[node name="rain" parent="Set"]
+material_override = SubResource("Material_rain")
+cast_shadow = 0
+
+[node name="SignRight" type="MeshInstance3D" parent="."]
+position = Vector3(10.7, 3.3, -1.45)
+rotation = Vector3(0, -0.1396, 0)
+cast_shadow = 0
+mesh = SubResource("Quad_SignRight")
+material_override = SubResource("Material_SignRight")
+
+[node name="SignLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-7, 4.4, -3)
+rotation = Vector3(0, 0.2443, 0)
+cast_shadow = 0
+mesh = SubResource("Quad_SignLeft")
+material_override = SubResource("Material_SignLeft")
+
+[node name="GlowRight" type="OmniLight3D" parent="."]
+position = Vector3(9, 4.5, 2)
+light_color = Color(1, 0.2275, 0.5647, 1)
+light_energy = 5.0
+omni_range = 11.0
+
+[node name="GlowLeft" type="OmniLight3D" parent="."]
+position = Vector3(-8, 5, 1.5)
+light_color = Color(0.1843, 0.8471, 1, 1)
+light_energy = 5.0
+omni_range = 11.0
+
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("beam", "sign_left", "sign_right", "arc", "sparks")]
+script = ExtResource("r23")
+beam = NodePath("../Beam")
+sign_left = NodePath("../SignLeft")
+sign_right = NodePath("../SignRight")
+arc = NodePath("Arc")
+sparks = NodePath("Sparks")
+
+[node name="Arc" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0, 0.6)
+material_override = SubResource("Material_arc")
+cast_shadow = 0
+mesh = SubResource("Quad_Arc")
+
+[node name="Sparks" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(8.6, 5.2, -1)
+material_override = SubResource("Spray_Sparks")
+script = ExtResource("r26")
+count = 60
+
+[editable path="Set"]

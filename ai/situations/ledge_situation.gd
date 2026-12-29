@@ -97,7 +97,7 @@ func _should_hog(cpu: CpuController) -> bool:
 	if cpu.params.edgeguard_appetite < 0.7 or not f.ledge or f.state.frame > LedgeHangState.MAX_HANG_FRAMES - 30:
 		return false
 	var t := cpu.target
-	if not cpu.stage.is_offstage(t.position) or t.activity == FighterSnapshot.Activity.HITSTUN and t.position.y > cpu.stage.main_top:
+	if not cpu.stage.is_offstage(t.position) or t.activity == FighterSnapshot.Activity.HITSTUN and t.position.y > Units.to_units(f.ledge.global_position.y):
 		return false
-	var same_side := signf(t.position.x - cpu.stage.center_x()) == f.ledge.side
-	return same_side and t.position.y < cpu.stage.main_top + 10.0
+	var same_side := (t.position.x - Units.to_units(f.ledge.global_position.x)) * f.ledge.side > 0.0
+	return same_side and t.position.y < Units.to_units(f.ledge.global_position.y) + 10.0

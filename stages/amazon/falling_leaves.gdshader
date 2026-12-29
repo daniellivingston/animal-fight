@@ -31,5 +31,7 @@ void fragment() {
 	if (p.y > 1.0 - p.x * p.x) {
 		discard;
 	}
-	ALBEDO = paint * (0.85 + 0.3 * step(0.5, UV.y));
+	vec3 c = paint * (0.85 + 0.3 * step(0.5, UV.y));
+	// The web renderer draws in sRGB, the others in linear light.
+	ALBEDO = OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2));
 }

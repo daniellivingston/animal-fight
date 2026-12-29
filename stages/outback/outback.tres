@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://stages/stage_data.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Outback gorge"
+scene_path = "res://stages/outback/outback.tscn"
+hazard_name = "Flash flood"

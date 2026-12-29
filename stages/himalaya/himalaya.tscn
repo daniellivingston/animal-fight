@@ -1,0 +1,255 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stages/stage.gd" id="r1"]
+[ext_resource type="Script" path="res://stages/soft_platform.gd" id="r2"]
+[ext_resource type="Script" path="res://stages/stage_piece.gd" id="r3"]
+[ext_resource type="Script" path="res://stages/stage_ledge.gd" id="r4"]
+[ext_resource type="Texture2D" path="res://stages/himalaya/art/sky.png" id="r5"]
+[ext_resource type="Shader" path="res://stages/shared/painted_sky.gdshader" id="r6"]
+[ext_resource type="PackedScene" path="res://stages/himalaya/art/himalaya.glb" id="r7"]
+[ext_resource type="Texture2D" path="res://stages/himalaya/art/deck_albedo.png" id="r8"]
+[ext_resource type="Texture2D" path="res://stages/himalaya/art/deck_normal.png" id="r9"]
+[ext_resource type="Texture2D" path="res://stages/himalaya/art/l_albedo.png" id="r10"]
+[ext_resource type="Texture2D" path="res://stages/himalaya/art/l_normal.png" id="r11"]
+[ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r12"]
+[ext_resource type="Shader" path="res://stages/shared/weather.gdshader" id="r13"]
+[ext_resource type="Script" path="res://stages/himalaya/crumble_hazard.gd" id="r14"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r15"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r16"]
+
+[sub_resource type="ShaderMaterial" id="Material_sky"]
+shader = ExtResource("r6")
+shader_parameter/picture = ExtResource("r5")
+shader_parameter/across = 50.0
+shader_parameter/bottom = -20.0
+shader_parameter/top = 10.0
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("Material_sky")
+radiance_size = 0
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.5608, 0.6588, 0.8627, 1)
+ambient_light_energy = 0.85
+reflected_light_source = 1
+
+[sub_resource type="BoxShape3D" id="Solid_1"]
+size = Vector3(11.4, 2.6, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_2"]
+size = Vector3(7.98, 2, 6)
+
+[sub_resource type="BoxShape3D" id="Box_LedgeWest"]
+size = Vector3(3.12, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_LedgeEast"]
+size = Vector3(3.12, 0.3, 3)
+
+[sub_resource type="StandardMaterial3D" id="Material_deck"]
+albedo_color = Color(0.8, 0.8, 0.82, 1)
+albedo_texture = ExtResource("r8")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r9")
+
+[sub_resource type="StandardMaterial3D" id="Material_l"]
+albedo_color = Color(0.8, 0.8, 0.82, 1)
+albedo_texture = ExtResource("r10")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r11")
+
+[sub_resource type="ShaderMaterial" id="Material_flags"]
+shader = ExtResource("r12")
+shader_parameter/sway = 0.25
+shader_parameter/speed = 2.6
+
+[sub_resource type="ShaderMaterial" id="Material_back"]
+shader = ExtResource("r12")
+shader_parameter/sway = 0.0
+
+[sub_resource type="ShaderMaterial" id="Material_clouds"]
+shader = ExtResource("r12")
+shader_parameter/sway = 0.5
+shader_parameter/speed = 0.25
+
+[sub_resource type="ShaderMaterial" id="Material_snow"]
+shader = ExtResource("r13")
+shader_parameter/fall = Vector3(-1.2, -0.7, 0)
+shader_parameter/opacity = 0.7
+
+[sub_resource type="ShaderMaterial" id="Spray_Crumbs"]
+shader = ExtResource("r15")
+shader_parameter/softness = 0.3
+shader_parameter/life = 0.9
+shader_parameter/box = Vector3(1.5, 0.15, 0.7)
+shader_parameter/throw = Vector3(0, -0.4, 0)
+shader_parameter/spread = Vector3(0.4, 0.4, 0.3)
+shader_parameter/gravity = 9.0
+shader_parameter/size = 0.16
+shader_parameter/growth = 1.0
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(0.7216, 0.7843, 0.9333, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Burst"]
+shader = ExtResource("r15")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.9
+shader_parameter/box = Vector3(1.5, 0.2, 0.7)
+shader_parameter/throw = Vector3(0, 1.2, 0)
+shader_parameter/spread = Vector3(2.4, 1.6, 1)
+shader_parameter/gravity = 3.0
+shader_parameter/size = 0.7
+shader_parameter/growth = 1.8
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(0.7216, 0.7843, 0.9333, 1)
+shader_parameter/opacity = 0.85
+
+[sub_resource type="ShaderMaterial" id="Spray_Frost"]
+shader = ExtResource("r15")
+shader_parameter/softness = 0.0
+shader_parameter/life = 0.7
+shader_parameter/box = Vector3(1.6, 0.3, 0.8)
+shader_parameter/throw = Vector3(0, 0.5, 0)
+shader_parameter/spread = Vector3(0.3, 0.3, 0.3)
+shader_parameter/gravity = 0.0
+shader_parameter/size = 0.12
+shader_parameter/growth = 1.0
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(0.6235, 0.8471, 1, 1)
+shader_parameter/opacity = 1.0
+
+[node name="Himalaya" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
+script = ExtResource("r1")
+blast_zone = Rect2(-22.5, -15, 45, 36)
+camera_bounds = Rect2(-16, -8, 32, 21)
+spawn_points = [NodePath("Spawns/P1"), NodePath("Spawns/P2")]
+respawn_marker = NodePath("Respawn")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5685, -1.107, 0)
+light_color = Color(1, 0.8832, 0.8367, 1)
+light_energy = 1.05
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 45.0
+
+[node name="Backlight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5064, 2.554, 0)
+light_color = Color(0.7746, 0.866, 1, 1)
+light_energy = 0.7
+light_cull_mask = 1
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Box1" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -1.3, 0)
+shape = SubResource("Solid_1")
+
+[node name="Box2" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -3.6, 0)
+shape = SubResource("Solid_2")
+
+[node name="Ledge1" type="Marker3D" parent="Ground"]
+position = Vector3(-5.7, 0, 0)
+script = ExtResource("r4")
+side = -1
+
+[node name="Ledge2" type="Marker3D" parent="Ground"]
+position = Vector3(5.7, 0, 0)
+script = ExtResource("r4")
+side = 1
+
+[node name="LedgeWest" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(-7.5, 1.75, 0)
+script = ExtResource("r2")
+visual = NodePath("../Set/l")
+
+[node name="Shape" type="CollisionShape3D" parent="LedgeWest"]
+shape = SubResource("Box_LedgeWest")
+
+[node name="LedgeEast" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(7.7, 2.95, 0)
+script = ExtResource("r2")
+visual = NodePath("../Set/l__2")
+
+[node name="Shape" type="CollisionShape3D" parent="LedgeEast"]
+shape = SubResource("Box_LedgeEast")
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="P1" type="Marker3D" parent="Spawns"]
+position = Vector3(-3.5, 0, 0)
+
+[node name="P2" type="Marker3D" parent="Spawns"]
+position = Vector3(3.5, 0, 0)
+
+[node name="Respawn" type="Marker3D" parent="."]
+position = Vector3(0, 7, 0)
+
+[node name="Set" parent="." instance=ExtResource("r7")]
+
+[node name="deck" parent="Set"]
+layers = 2
+material_override = SubResource("Material_deck")
+
+[node name="l" parent="Set"]
+layers = 2
+material_override = SubResource("Material_l")
+
+[node name="l__2" parent="Set"]
+layers = 2
+material_override = SubResource("Material_l")
+
+[node name="flags" parent="Set"]
+material_override = SubResource("Material_flags")
+cast_shadow = 0
+
+[node name="back" parent="Set"]
+material_override = SubResource("Material_back")
+cast_shadow = 0
+
+[node name="clouds" parent="Set"]
+material_override = SubResource("Material_clouds")
+cast_shadow = 0
+
+[node name="snow" parent="Set"]
+material_override = SubResource("Material_snow")
+cast_shadow = 0
+
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("left", "right", "crumbs", "burst", "frost")]
+script = ExtResource("r14")
+left = NodePath("../LedgeWest")
+right = NodePath("../LedgeEast")
+crumbs = NodePath("Crumbs")
+burst = NodePath("Burst")
+frost = NodePath("Frost")
+
+[node name="Crumbs" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0, 0)
+material_override = SubResource("Spray_Crumbs")
+script = ExtResource("r16")
+count = 60
+
+[node name="Burst" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0, 0)
+material_override = SubResource("Spray_Burst")
+script = ExtResource("r16")
+count = 60
+
+[node name="Frost" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0, 0)
+material_override = SubResource("Spray_Frost")
+script = ExtResource("r16")
+count = 50
+
+[editable path="Set"]

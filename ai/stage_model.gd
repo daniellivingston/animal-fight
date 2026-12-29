@@ -1,8 +1,12 @@
 class_name StageModel
 extends RefCounted
-## What CPUs know about a stage, built once from any [Stage]: solid ground,
+## What CPUs know about a stage, built from any [Stage]: solid ground,
 ## soft platforms, ledges, blast zone and respawn point, plus the queries the
 ## AI needs (is there ground below, how far offstage, how close to the edge).
+## [method refresh] follows the pieces, the wind and the grip as they change.
+##
+## A stage has one or more grounds, each with a ledge at both ends and gaps in
+## between. "Home" for a point is the nearest of them.
 ## No per-stage scripts: all stage knowledge comes from here (fairness rule R7).
 ##
 ## Everything is in units with y up. Solid ground is read from the collision
@@ -15,7 +19,9 @@ var platforms: PackedVector3Array = PackedVector3Array()
 var ledge_points: PackedVector2Array = PackedVector2Array()
 ## -1 for a left edge, 1 for a right edge, per ledge.
 var ledge_sides: PackedInt32Array = PackedInt32Array()
-## The main ground's edges and top (from the ledges).
+## Every ground as (left, right, top), from left to right (from the ledges).
+var grounds := PackedVector3Array()
+## The outer edges of the grounds, and the highest one's top.
 var main_left := -80.0
 var main_right := 80.0
 var main_top := 0.0
@@ -27,39 +33,56 @@ var bounds := Rect2()
 ## Every surface that can be landed on, solid or soft, as (left, right, top).
 var surfaces := PackedVector3Array()
 var center := 0.0
+## Units/frame everyone is pushed.
+var wind := Vector2.ZERO
+## Multiplies traction.
+var grip := 1.0
+
+# The stage, and its pieces that can move with their place in solids or
+# platforms and in surfaces.
+var _stage: Stage
+var _pieces: Array[StagePiece] = []
+var _piece_index := PackedInt32Array()
 
 
 func _init(stage: Stage) -> void:
+	_stage = stage
 	for node in stage.find_children("*", "StaticBody3D", true, false):
 		var body := node as StaticBody3D
-		if body is SoftPlatform or (body.collision_layer & PhysicsLayers.WORLD) == 0:
+		if body is SoftPlatform:
+			continue
+		if body is StagePiece:
+			_pieces.append(body as StagePiece)
+			_piece_index.append(solids.size())
+			solids.append((body as StagePiece).get_rect())
+			continue
+		if (body.collision_layer & PhysicsLayers.WORLD) == 0:
 			continue
 		for child in body.get_children():
 			var shape := child as CollisionShape3D
 			if shape and shape.shape and not shape.disabled:
 				solids.append(_shape_rect(shape))
 	for platform in stage.soft_platforms:
-		var rect := Rect2()
-		for child in platform.get_children():
-			if child is CollisionShape3D:
-				rect = _shape_rect(child as CollisionShape3D)
-		platforms.append(Vector3(rect.position.x, rect.end.x, Units.to_units(platform.get_top())))
+		var rect := platform.get_rect()
+		_pieces.append(platform)
+		_piece_index.append(platforms.size())
+		platforms.append(Vector3(rect.position.x, rect.end.x, rect.end.y))
 	for ledge in stage.ledges:
 		ledge_points.append(Units.point_to_units(ledge.global_position))
 		ledge_sides.append(ledge.side)
-		if ledge.side < 0:
-			main_left = Units.to_units(ledge.global_position.x)
-		else:
-			main_right = Units.to_units(ledge.global_position.x)
-		main_top = Units.to_units(ledge.global_position.y)
+	_find_grounds()
 	if stage.ledges.is_empty() and not solids.is_empty():
 		var widest := solids[0]
 		for rect in solids:
 			if rect.size.x > widest.size.x:
 				widest = rect
-		main_left = widest.position.x
-		main_right = widest.end.x
-		main_top = widest.end.y
+		grounds.append(Vector3(widest.position.x, widest.end.x, widest.end.y))
+	if not grounds.is_empty():
+		main_left = grounds[0].x
+		main_right = grounds[-1].y
+		main_top = grounds[0].z
+		for ground in grounds:
+			main_top = maxf(main_top, ground.z)
 	var zone := stage.blast_zone
 	blast_zone = Rect2(zone.position * Units.PER_METER, zone.size * Units.PER_METER)
 	respawn_point = Units.point_to_units(stage.respawn_point())
@@ -72,6 +95,71 @@ func _init(stage: Stage) -> void:
 	for rect in solids:
 		surfaces.append(Vector3(rect.position.x, rect.end.x, rect.end.y))
 	surfaces.append_array(platforms)
+	refresh()
+
+
+## Catches up with the stage's moving pieces, wind and grip.
+func refresh() -> void:
+	wind = _stage.wind
+	grip = _stage.grip
+	for i in _pieces.size():
+		var piece := _pieces[i]
+		var rect := piece.get_rect()
+		if piece.gone:
+			# Out of everyone's reach.
+			rect.position = Vector2(1.0e6, -1.0e6)
+		else:
+			bounds = bounds.merge(rect)
+		var index := _piece_index[i]
+		var top := Vector3(rect.position.x, rect.end.x, rect.end.y)
+		if piece is SoftPlatform:
+			platforms[index] = top
+			surfaces[solids.size() + index] = top
+		else:
+			solids[index] = rect
+			surfaces[index] = top
+
+
+## Pairs the ledges up from left to right: a left edge starts a ground, the next right edge ends it.
+func _find_grounds() -> void:
+	var order := range(ledge_points.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return ledge_points[a].x < ledge_points[b].x)
+	var left := 0.0
+	for i: int in order:
+		if ledge_sides[i] < 0:
+			left = ledge_points[i].x
+		else:
+			grounds.append(Vector3(left, ledge_points[i].x, ledge_points[i].y))
+
+
+## The ground at [param x], or the nearest one, as (left, right, top).
+func ground_at(x: float) -> Vector3:
+	var best := grounds[0] if not grounds.is_empty() else Vector3(main_left, main_right, main_top)
+	var best_distance := INF
+	for ground in grounds:
+		var distance := maxf(maxf(ground.x - x, x - ground.y), 0.0)
+		if distance < best_distance:
+			best_distance = distance
+			best = ground
+	return best
+
+
+## The middle of the ground at or nearest to [param x].
+func home_center(x: float) -> float:
+	var ground := ground_at(x)
+	return (ground.x + ground.y) * 0.5
+
+
+## The next ground from [param x] in [param direction] (1 or -1), past the edge
+## of the one there, as (left, right, top); Vector3.INF when there is none.
+func ground_beyond(x: float, direction: int) -> Vector3:
+	var here := ground_at(x)
+	var best := Vector3.INF
+	for ground in grounds:
+		if direction > 0 and ground.x > here.y and (best == Vector3.INF or ground.x < best.x) \
+				or direction < 0 and ground.y < here.x and (best == Vector3.INF or ground.y > best.y):
+			best = ground
+	return best
 
 
 ## Top of the highest ground at or below [param point] (solid, and soft
@@ -88,6 +176,16 @@ func ground_below(point: Vector2, solid_only: bool = false) -> float:
 	return best
 
 
+## Whether a wall higher than a step starts within [param reach] of
+## [param feet] in [param direction] (1 or -1): the side of a pit, for one.
+func wall_ahead(feet: Vector2, direction: int, reach: float) -> bool:
+	for rect in solids:
+		var gap := rect.position.x - feet.x if direction > 0 else feet.x - rect.end.x
+		if gap > -0.5 and gap <= reach and rect.end.y > feet.y + 2.0 and rect.position.y < feet.y + 4.0:
+			return true
+	return false
+
+
 func is_over_ground(x: float) -> bool:
 	for rect in solids:
 		if x >= rect.position.x and x <= rect.end.x:
@@ -95,27 +193,31 @@ func is_over_ground(x: float) -> bool:
 	return false
 
 
-## Horizontal distance past the main ground's edges, 0 above it.
+## Horizontal distance past the nearest ground's edges, 0 above one.
 func distance_offstage(point: Vector2) -> float:
-	return maxf(maxf(main_left - point.x, point.x - main_right), 0.0)
+	var ground := ground_at(point.x)
+	return maxf(maxf(ground.x - point.x, point.x - ground.y), 0.0)
 
 
-## Distance from [param x] to the nearer edge of the main ground (negative offstage).
+## Distance from [param x] to the nearer edge of the ground there (negative
+## when it's over none).
 func edge_distance(x: float) -> float:
-	return minf(x - main_left, main_right - x)
+	var ground := ground_at(x)
+	return minf(x - ground.x, ground.y - x)
 
 
-## Distance from [param x] to the main ground's edge in [param direction] (1 or -1).
+## Distance from [param x] to the edge of the ground there in [param direction] (1 or -1).
 func edge_distance_toward(x: float, direction: int) -> float:
-	return main_right - x if direction > 0 else x - main_left
+	var ground := ground_at(x)
+	return ground.y - x if direction > 0 else x - ground.x
 
 
-## Whether a fighter at [param point] has to recover: beside or below the main
-## ground with no ground under it.
+## Whether a fighter at [param point] has to recover: nothing under it, and
+## beside the outer edges or below the top of the nearest ground.
 func is_offstage(point: Vector2) -> bool:
-	if point.x < main_left or point.x > main_right:
-		return true
-	return point.y < main_top - 1.0 and ground_below(point) == -INF
+	if point.x >= main_left and point.x <= main_right and point.y >= ground_at(point.x).z - 1.0:
+		return false
+	return ground_below(point) == -INF
 
 
 ## Distance to the nearest side or bottom blast zone line.
@@ -142,16 +244,19 @@ func nearest_ledge(point: Vector2) -> int:
 	return best
 
 
-## The ledge on the side of the stage [param point] is on.
+## The ledge to recover to from [param point]: the nearest one across, or -1.
 func ledge_toward(point: Vector2) -> int:
-	var center := (main_left + main_right) * 0.5
-	var side := -1 if point.x < center else 1
-	for i in ledge_sides.size():
-		if ledge_sides[i] == side:
-			return i
-	return nearest_ledge(point)
+	var best := -1
+	var best_distance := INF
+	for i in ledge_points.size():
+		var distance := absf(ledge_points[i].x - point.x)
+		if distance < best_distance:
+			best_distance = distance
+			best = i
+	return best
 
 
+## The middle of the whole stage.
 func center_x() -> float:
 	return center
 
@@ -162,16 +267,17 @@ func center_x() -> float:
 ## stage, in from beside it); once level with the top, toward the center. The
 ## recovery planner simulates the same rule.
 func home_direction(point: Vector2, radius: float) -> float:
-	var side := -1.0 if point.x < center else 1.0
-	if point.y >= main_top - 1.0:
-		var edge := main_left if side < 0.0 else main_right
+	var ground := ground_at(point.x)
+	var side := -1.0 if point.x < (ground.x + ground.y) * 0.5 else 1.0
+	var edge := ground.x if side < 0.0 else ground.y
+	if point.y >= ground.z - 1.0:
 		# Over the edge already, or about to be: head for the middle.
 		if (point.x - edge) * side < radius * 2.0 + 4.0:
 			return -side
 	# The middle of the band where the body clears the lip and can still reach
 	# the ledge (Fighter.LEDGE_GRAB_REACH past its radius); no steering inside it.
 	var reach := Fighter.LEDGE_GRAB_REACH * 0.5
-	var target := (main_left if side < 0.0 else main_right) + side * (radius + reach)
+	var target := edge + side * (radius + reach)
 	var offset := target - point.x
 	if absf(offset) < reach - 0.5:
 		return 0.0
@@ -183,6 +289,8 @@ func home_direction(point: Vector2, radius: float) -> float:
 ## way it collided: 1 floor, -1 ceiling, 2 wall, 0 none. [param previous] is
 ## where the feet were last frame.
 func collide(feet: Vector2, previous: Vector2, radius: float, height: float) -> Vector3:
+	# A floor counts before the sides of the boxes next to it.
+	var blocked := Vector3(feet.x, feet.y, 0.0)
 	for rect in solids:
 		if feet.x + radius <= rect.position.x or feet.x - radius >= rect.end.x:
 			continue
@@ -196,12 +304,13 @@ func collide(feet: Vector2, previous: Vector2, radius: float, height: float) -> 
 			if feet.x >= rect.position.x - corner and feet.x <= rect.end.x + corner:
 				return Vector3(feet.x, rect.end.y, 1.0)
 			var outside := rect.position.x - radius if feet.x < rect.position.x else rect.end.x + radius
-			return Vector3(outside, feet.y, 2.0)
-		if previous.y + height <= rect.position.y + 0.01:
-			return Vector3(feet.x, rect.position.y - height, -1.0)
-		var x := rect.position.x - radius if previous.x < (rect.position.x + rect.end.x) * 0.5 else rect.end.x + radius
-		return Vector3(x, feet.y, 2.0)
-	return Vector3(feet.x, feet.y, 0.0)
+			blocked = Vector3(outside, feet.y, 2.0)
+		elif previous.y + height <= rect.position.y + 0.01:
+			blocked = Vector3(feet.x, rect.position.y - height, -1.0)
+		else:
+			var x := rect.position.x - radius if previous.x < (rect.position.x + rect.end.x) * 0.5 else rect.end.x + radius
+			blocked = Vector3(x, feet.y, 2.0)
+	return blocked
 
 
 func _shape_rect(shape: CollisionShape3D) -> Rect2:

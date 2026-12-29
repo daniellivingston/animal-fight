@@ -78,7 +78,7 @@ class Plan:
 		if i <= drift_after:
 			return 0.0
 		if steer_high and (phase == Phase.SPECIAL or phase == Phase.HELPLESS) and i >= special_at:
-			return 1.0 if stage.center > position.x else -1.0
+			return 1.0 if stage.home_center(position.x) > position.x else -1.0
 		return stage.home_direction(position, radius)
 
 
@@ -276,8 +276,7 @@ static func _step(s: SimState, start: Start, plan: Plan, stage: StageModel) -> i
 			can_grab = can_grab and s.dodge_frame > stats.air_dodge_intangible.y
 		_:
 			can_grab = can_grab and not rising
-	if can_grab and absf(absf(position.x - stage.center) - (stage.main_right - stage.main_left) * 0.5) < 20.0 \
-			and _grabs_ledge(body, stage):
+	if can_grab and _grabs_ledge(body, stage):
 		return 2
 	var zone := stage.blast_zone
 	if position.x < zone.position.x or position.x > zone.end.x or position.y < zone.position.y:
@@ -288,7 +287,7 @@ static func _step(s: SimState, start: Start, plan: Plan, stage: StageModel) -> i
 		var rise := 0.0
 		if special and (s.phase == Phase.AIR or s.phase == Phase.SPECIAL and s.move_frame <= special.motion_end):
 			rise = start.special_rise
-		if position.y < stage.main_top - stats.height - Fighter.LEDGE_GRAB_REACH - 4.0 - rise:
+		if position.y < stage.ground_at(position.x).z - stats.height - Fighter.LEDGE_GRAB_REACH - 4.0 - rise:
 			return -1
 	return 0
 
@@ -332,14 +331,14 @@ static func special_reach(special: MoveData, stats: FighterStats) -> Vector2:
 ## Whether an up special started from [param body] could reach a ledge or the stage.
 static func _special_could_reach(body: Predict.Body, reach: Vector2, stage: StageModel) -> bool:
 	var stats := body.stats
-	var top := stage.main_top
+	var ground := stage.ground_at(body.position.x)
+	var top := ground.z
 	if body.position.y > top + 10.0:
 		return false
 	var rise_needed := top - stats.height - Fighter.LEDGE_GRAB_REACH - body.position.y
 	if rise_needed > reach.y + 4.0:
 		return false
-	var edge := stage.main_left if body.position.x < stage.center_x() else stage.main_right
-	var gap := absf(edge - body.position.x) - stats.radius - Fighter.LEDGE_GRAB_REACH
+	var gap := minf(absf(ground.x - body.position.x), absf(ground.y - body.position.x)) - stats.radius - Fighter.LEDGE_GRAB_REACH
 	return gap <= reach.x + 6.0
 
 
@@ -388,7 +387,7 @@ class Search:
 		if tier >= 5:
 			_jobs.append([&"base", Vector2i(_first_jump, 10)])
 		if tier >= 4 and not start.air_dodge_used and not start.helpless:
-			var toward := signf(stage.center - start.body.position.x)
+			var toward := signf(stage.home_center(start.body.position.x) - start.body.position.x)
 			for dodge_at: int in [1, 14]:
 				for direction: Vector2 in [Vector2(toward, 0.0), Vector2(toward, 1.0).normalized()]:
 					_jobs.append([&"dodge", dodge_at, direction])
@@ -434,9 +433,9 @@ class Search:
 				if RecoveryPlanner._special_could_reach(s.body, _reach, stage):
 					branches.append([&"special", base, next, s.copy(), false])
 					# High enough to clear the top: also try landing on the stage.
-					if tier >= 3 and s.body.position.y + _reach.y > stage.main_top + 4.0:
+					if tier >= 3 and s.body.position.y + _reach.y > stage.ground_at(s.body.position.x).z + 4.0:
 						branches.append([&"special", base, next, s.copy(), true])
-				elif s.body.position.y < stage.main_top - _reach.y - stats.height * 2.0:
+				elif s.body.position.y < stage.ground_at(s.body.position.x).z - _reach.y - stats.height * 2.0:
 					# Too low for the up special from here on.
 					special = null
 			outcome = RecoveryPlanner._step(s, start, base, stage)
@@ -480,11 +479,12 @@ static func successful(start: Start, tier: int, stage: StageModel, record: bool 
 ## the ledge's height.
 static func _first_jump_frame(start: Start, stage: StageModel) -> int:
 	var body := start.body.copy()
+	var top := stage.ground_at(body.position.x).z
 	for i in range(1, 90):
 		Predict.gravity(body)
-		Predict.drift(body, signf(stage.center_x() - body.position.x))
+		Predict.drift(body, signf(stage.home_center(body.position.x) - body.position.x))
 		Predict.move(body, stage, true)
-		if i > start.busy and body.velocity().y <= 0.0 and body.position.y < stage.main_top - 5.0:
+		if i > start.busy and body.velocity().y <= 0.0 and body.position.y < top - 5.0:
 			return i
 	return maxi(start.busy + 1, 1)
 

@@ -82,6 +82,8 @@ var threat_id := -1
 ## Frames until the stage's hazard can hit (0: it does), once this CPU has had
 ## time to see the warning. -1: nothing to see.
 var hazard_in := -1
+## Whether it noticed this warning (see [HazardSituation]).
+var hazard_noticed := false
 #endregion
 
 #region Decision state
@@ -709,9 +711,9 @@ func _build_ground_move(target_plan: InputPlan, move_profile: MoveProfile, facin
 		target_plan.tilt(slot, facing)
 
 
-## The direction toward the stage's center.
+## The direction toward the middle of the nearest ground.
 func toward_stage() -> int:
-	return 1 if stage.center_x() >= me.position.x else -1
+	return 1 if stage.home_center(me.position.x) >= me.position.x else -1
 
 
 ## One line per piece of state, for the AI debug overlay (F3).

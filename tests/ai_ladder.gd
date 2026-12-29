@@ -5,16 +5,22 @@ extends SceneTree
 ## prints the win-rate matrix plus telemetry per level. Each level should beat
 ## the one below it at least 60% of the time.
 ##   Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20
-## Options: --levels=1,2,...,9  --pairs=adjacent|all|vs:<level>  --characters=cat,bear
+## Options: --levels=1,2,...,9  --pairs=adjacent|all|vs:<level>  --characters=puma,rhino
+##   --stages=amazon,tokyo (taken in turn; every one by default)  --no-hazards
 ##   --stocks=3  --minutes=6  --seed=1  --quiet  --log-sd (print the frames before
 ##   each self-destruct)  --log-plans (print each recovery plan)  --only=<match>
 ##   (replay one match of each pair)
 ## Several processes can split the work, e.g. one per --levels=4,5.
 ##
+## Balance: every character against every other one on every stage in turn, both
+## at --level=9, with win rates per character and self-destructs per stage.
+##   Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --balance --rounds=2 --shard=1/4
+## Each match prints a RESULT line, so shards can be added up.
+##
 ## Benchmark: CPU level 9 vs level 9, timing every CpuController.poll().
 ##   Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --bench --frames=10000
 
-const STAGE := preload("res://stages/meadow/meadow.tscn")
+const STAGES_DIR := "res://stages/"
 const FIGHTER := preload("res://fighters/fighter.tscn")
 const ROSTER_DIR := "res://fighters/roster/"
 
@@ -46,6 +52,8 @@ class LadderWorld extends Node3D:
 		for fighter in fighters:
 			fighter.tick()
 		HitResolver.resolve(fighters, SmashFormulas.ONE_ON_ONE_DAMAGE)
+		if stage.hazard:
+			stage.hazard.step(fighters, SmashFormulas.ONE_ON_ONE_DAMAGE)
 		for fighter in fighters:
 			if not fighter.state is KOState and fighter.is_outside_blast_zone(stage.blast_zone):
 				fighter.knock_out()
@@ -58,6 +66,7 @@ class LevelStats:
 	var games := 0
 	var self_destructs := 0
 	var falls := 0
+	var hazard_hits := 0
 	var frames := 0
 	var telemetry := CpuTelemetry.new()
 
@@ -73,6 +82,8 @@ func _run() -> void:
 	_options = _parse(OS.get_cmdline_user_args())
 	if _options.has("bench"):
 		await _bench()
+	elif _options.has("balance"):
+		await _balance()
 	else:
 		await _ladder()
 	quit()
@@ -101,13 +112,26 @@ func _roster(names: PackedStringArray) -> Array[FighterData]:
 	return result
 
 
-func _make_world() -> LadderWorld:
+## The names in option [param name], or every folder in [param dir].
+func _names(name: String, dir: String) -> PackedStringArray:
+	if _options.has(name):
+		return _option(name, "").split(",", false)
+	var names: PackedStringArray = []
+	for folder in DirAccess.get_directories_at(dir):
+		if ResourceLoader.exists(dir + "%s/%s.tres" % [folder, folder]):
+			names.append(folder)
+	return names
+
+
+func _make_world(stage_name: String) -> LadderWorld:
 	var world := LadderWorld.new()
 	# Physics processing stays off: the harness steps worlds itself, one
 	# simulation frame per physics frame.
 	root.add_child(world)
-	world.stage = STAGE.instantiate() as Stage
+	world.stage = (load(STAGES_DIR + "%s/%s.tscn" % [stage_name, stage_name]) as PackedScene).instantiate() as Stage
 	world.add_child(world.stage)
+	if world.stage.hazard:
+		world.stage.hazard.enabled = not _options.has("no-hazards")
 	world.ai_world = AiWorld.new(world.stage, world.fighters)
 	return world
 
@@ -128,8 +152,8 @@ func _add_cpu(world: LadderWorld, data: FighterData, index: int, level: int, see
 
 
 ## Plays one match; returns the winner's index (or -1 for a draw) and fills [param stats].
-func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats: Array[LevelStats]) -> int:
-	var world := _make_world()
+func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats: Array[LevelStats], stage_name: String) -> int:
+	var world := _make_world(stage_name)
 	var cpus: Array[CpuController] = []
 	for i in 2:
 		cpus.append(_add_cpu(world, characters[i], i, levels[i], seed))
@@ -139,6 +163,7 @@ func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats:
 	# ledge after the last hit it took: it went offstage on its own.
 	var safe_since_hit := [true, true]
 	var self_destructs := [0, 0]
+	var hazard_hits := [0, 0]
 	var log_sd := _options.has("log-sd")
 	CpuController.debug_log = _options.has("log-plans")
 	var history: Array[PackedStringArray] = [PackedStringArray(), PackedStringArray()]
@@ -147,12 +172,13 @@ func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats:
 		var fighter := world.fighters[i]
 		fighter.hit_taken.connect(func(info: HitInfo) -> void:
 			if not info.shielded:
-				safe_since_hit[index] = false)
+				safe_since_hit[index] = false
+				hazard_hits[index] += int(info.attacker_name != characters[1 - index].display_name))
 		fighter.knocked_out.connect(func(_f: Fighter) -> void:
 			if safe_since_hit[index]:
 				self_destructs[index] += 1
 				if log_sd:
-					print("SELF-DESTRUCT lv%d %s (seed %d, frame %d):\n%s" % [levels[index], characters[index].display_name,
+					print("SELF-DESTRUCT lv%d %s on %s (seed %d, frame %d):\n%s" % [levels[index], characters[index].display_name, stage_name,
 							seed, world.frame, "\n".join(history[index].slice(-int(_option("log-frames", "150"))))]))
 	while world.frame < limit and world.fighters[0].falls < stocks and world.fighters[1].falls < stocks:
 		await physics_frame
@@ -186,17 +212,52 @@ func _play(levels: Array[int], characters: Array[FighterData], seed: int, stats:
 		s.wins += 1 if winner == i else 0
 		s.self_destructs += self_destructs[i]
 		s.falls += world.fighters[i].falls
+		s.hazard_hits += hazard_hits[i]
 		s.frames += world.frame
 		s.telemetry.merge(cpus[i].telemetry)
 	world.free()
 	return winner
 
 
+## Every pair of characters, on the stages in turn. Shards take every n-th match.
+func _balance() -> void:
+	var names := _names("characters", ROSTER_DIR)
+	var roster := _roster(names)
+	var stages := _names("stages", STAGES_DIR)
+	var level := int(_option("level", "9"))
+	var shard := _option("shard", "1/1").split("/")
+	var wins: Dictionary[String, Vector2i] = {}
+	var match_number := -1
+	for round in int(_option("rounds", "1")):
+		for i in roster.size():
+			for j in range(i + 1, roster.size()):
+				match_number += 1
+				if match_number % int(shard[1]) != int(shard[0]) - 1:
+					continue
+				# Sides alternate, and a pair meets on another stage each round.
+				var order: Array[int] = [i, j]
+				if (i + j + round) % 2 == 1:
+					order = [j, i]
+				var stage_name := stages[(match_number + round * 3) % stages.size()]
+				var stats: Array[LevelStats] = [LevelStats.new(), LevelStats.new()]
+				var winner := await _play([level, level], [roster[order[0]], roster[order[1]]],
+						int(_option("seed", "1")) * 1000 + match_number, stats, stage_name)
+				for side in 2:
+					var name := names[order[side]]
+					wins[name] = wins.get(name, Vector2i.ZERO) + Vector2i(int(winner == side), 1)
+				print("RESULT %s %s %s %d falls %d %d sd %d %d hazard %d %d frames %d" % [stage_name, names[order[0]], names[order[1]],
+						winner, stats[0].falls, stats[1].falls, stats[0].self_destructs, stats[1].self_destructs,
+						stats[0].hazard_hits, stats[1].hazard_hits, stats[0].frames])
+	for name in wins:
+		print("%s won %d of %d" % [name, wins[name].x, wins[name].y])
+
+
 func _ladder() -> void:
 	var levels: Array[int] = []
 	for value in _option("levels", "1,2,3,4,5,6,7,8,9").split(","):
 		levels.append(int(value))
-	var characters := _roster(_option("characters", "cat,bear").split(","))
+	var characters := _roster(_option("characters", "puma,rhino").split(","))
+	var stages := _names("stages", STAGES_DIR)
 	var matches := int(_option("matches", "10"))
 	var base_seed := int(_option("seed", "1"))
 	var pairs: Array[Vector2i] = []
@@ -226,7 +287,8 @@ func _ladder() -> void:
 			var chars: Array[FighterData] = [characters[(m / 2) % characters.size()],
 					characters[(m / 2 + 1) % characters.size()]]
 			var stats: Array[LevelStats] = [LevelStats.new(), LevelStats.new()]
-			var winner := await _play(order, chars, base_seed * 1000 + m * 7 + pair.x * 101 + pair.y, stats)
+			var winner := await _play(order, chars, base_seed * 1000 + m * 7 + pair.x * 101 + pair.y, stats,
+					stages[m % stages.size()])
 			for i in 2:
 				var target: LevelStats = per_level[order[i]]
 				target.wins += stats[i].wins
@@ -267,8 +329,8 @@ func _ladder() -> void:
 func _bench() -> void:
 	var frames := int(_option("frames", "10000"))
 	var level := int(_option("level", "9"))
-	var characters := _roster(_option("characters", "cat,bear").split(","))
-	var world := _make_world()
+	var characters := _roster(_option("characters", "puma,rhino").split(","))
+	var world := _make_world(_names("stages", STAGES_DIR)[0])
 	var timers: Array[TimedController] = []
 	for i in 2:
 		var cpu := _add_cpu(world, characters[i % characters.size()], i, level, 42)

@@ -237,9 +237,9 @@ func _tick_hitlag() -> void:
 func _move() -> void:
 	if state.controls_position():
 		return
-	var total := velocity_self + velocity_knockback + velocity_push
+	var total := velocity_self + velocity_knockback + velocity_push + (stage.wind if stage else Vector2.ZERO)
 	if grounded:
-		velocity_knockback = SmashFormulas.decay_ground_launch(velocity_knockback, stats.traction)
+		velocity_knockback = SmashFormulas.decay_ground_launch(velocity_knockback, traction())
 	else:
 		velocity_knockback = SmashFormulas.decay_launch(velocity_knockback)
 	var was_grounded := grounded
@@ -254,7 +254,9 @@ func _move() -> void:
 	global_position.z = 0.0
 
 	var on_floor := is_on_floor() and total.y <= 0.0
-	if was_grounded and not on_floor and state.stops_at_edges():
+	# Nothing to stop at if the platform itself has gone.
+	var held := was_grounded and not on_floor and state.stops_at_edges() and not (_floor_platform and _floor_platform.gone)
+	if held:
 		global_position = previous
 		velocity_self.x = 0.0
 		velocity_knockback.x = 0.0
@@ -269,7 +271,8 @@ func _move() -> void:
 		if velocity_knockback.x * normal_x < 0.0:
 			velocity_knockback.x = -velocity_knockback.x * BOUNCE_DAMPING if is_tumbling() else 0.0
 
-	_floor_platform = _find_floor_platform() if on_floor else null
+	if not held:
+		_floor_platform = _find_floor_platform() if on_floor else null
 	grounded = on_floor
 	if grounded and not was_grounded:
 		_land(landing_speed)
@@ -560,8 +563,13 @@ func break_shield() -> void:
 
 #region Movement physics (used by states)
 
+## How fast it slows down on this stage's ground, units/frame each frame.
+func traction() -> float:
+	return stats.traction * (stage.grip if stage else 1.0)
+
+
 func apply_traction(multiplier: float = 1.0) -> void:
-	velocity_self.x = move_toward(velocity_self.x, 0.0, stats.traction * multiplier)
+	velocity_self.x = move_toward(velocity_self.x, 0.0, traction() * multiplier)
 
 
 ## Accelerates toward [param target] speed on the ground. Above the target in
@@ -569,7 +577,7 @@ func apply_traction(multiplier: float = 1.0) -> void:
 func approach_ground_speed(target: float, acceleration: float) -> void:
 	var speed := velocity_self.x
 	if absf(speed) > absf(target) and signf(speed) == signf(target):
-		velocity_self.x = move_toward(speed, target, stats.traction)
+		velocity_self.x = move_toward(speed, target, traction())
 	else:
 		velocity_self.x = move_toward(speed, target, acceleration)
 
