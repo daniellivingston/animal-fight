@@ -10,7 +10,7 @@ Changing a default in `fighter_stats.gd` therefore changes every character that 
 
 Ranges are the extremes across Ultimate's cast (holder in brackets), from ultimateframedata.
 
-| Stat | What it does | Ultimate range | Cat | Bear |
+| Stat | What it does | Ultimate range | Cat (test fighter) | Bear (test fighter) |
 |---|---|---|---|---|
 | `weight` | Knockback resistance (`200/(w+100)` in the formula). | 62 (Pichu) – 135 (Bowser) | 98 | 130 |
 | `height`, `radius` | Hurtbox and collision capsule (units). Bigger is easier to hit. | — | 15 × 4 | 20 × 6.2 |
@@ -45,45 +45,43 @@ Ranges are the extremes across Ultimate's cast (holder in brackets), from ultima
 
 Ultimate stats with no ultimateframedata figure (walk/run acceleration, jump momentum, run turnaround) are reasonable starting values. Tune them in playtests.
 
-## How Cat and Bear differ
+## The roster
 
-**Cat (all-rounder, Mario-like):** every stat is Mario's. Its moves start quickly (jab on frame 2, tilts on 5, nair on 3) and do modest damage, with tilts that combo into each other.
-It has a spiking forward air and a mostly vertical up special (*Skyward Pounce*).
+`tools/game_art/cast.py` holds every fighter's stats and `<fighter>_moves.py` their moves. `export.py` writes the `.tres` files, so change balance there and export again.
 
-**Bear (heavyweight, DK/Bowser-like):** heavy (130), big (20 × 6.2 hurtbox), falls fast (1.75, gravity 0.11) and has low air acceleration and air friction, so it's slow to change direction in the air.
-Its moves come out later (jab frame 5, forward smash frame 19) but hit much harder (22% forward smash) with bigger hitboxes. Its down air is a meteor smash.
-Its recovery (*Spinning Heave*) goes far sideways but barely up. That's the classic heavyweight trade: lives long, hits hard, gets comboed and edge-guarded.
+| Fighter | Name | Style | Weight | Height × radius | Run | Gravity / fall | Jumps (full hop) | Power |
+|---|---|---|---|---|---|---|---|---|
+| Gorilla | Silver Lining | Grappler | 118 | 19.5 × 7.5 | 1.75 | 0.1 / 1.65 | 2 (34) | 0.97 |
+| Tiger | Symmetry | Rushdown | 100 | 14 × 6.5, 23 long | 2.35 | 0.11 / 1.75 | 2 (35) | 1.06 |
+| Puma | Hush | Hit and run | 87 | 12.4 × 5.5, 20 long | 2.6 | 0.105 / 1.7 | 2 (40) | 1.17 |
+| Black rhino | Moot Point | Super-heavy | 127 | 17.6 × 8.5, 27 long | 2.05 | 0.112 / 1.85 | 2 (30) | 0.83 |
+| Saltwater crocodile | Snap Judgment | Trapper | 110 | 10.6 × 6.5, 25 long | 1.85 | 0.1 / 1.65 | 2 (30.5) | 1.01 |
+| Wolverine | Short Fuse | Berserker | 79 | 10.6 × 5, 17 long | 2.2 | 0.115 / 1.8 | 2 (34) | 0.98 |
+| Grizzly bear | Overbear | Bruiser | 122 | 17.4 × 8, 23 long | 1.85 | 0.103 / 1.72 | 2 (32) | 0.9 |
+| Chimpanzee | Shenanigan | Trickster | 82 | 14.2 × 5.2 | 2.05 | 0.1 / 1.62 | 2 (37) | 1.05 |
+| Red kangaroo | Jab Hopkins | Boxer | 96 | 20.5 × 6 | 2.15 | 0.105 / 1.68 | 2 (42) | 1.04 |
+| Cassowary | Kick Drum | Kicker | 92 | 18.4 × 5.6 | 2.42 | 0.108 / 1.72 | 2 (36) | 0.96 |
+| Golden eagle | Talon Show | Flyer | 74 | 13.6 × 5, 13 long | 1.95 | 0.072 / 1.28 | 6 (33) | 1.09 |
+| King cobra | Hoodwink | Zoner | 80 | 14.4 × 4.6 | 1.65 | 0.088 / 1.48 | 2 (34) | 1.15 |
 
-## The new roster
+**Long bodies lie down.** With a `body_length`, `height` is measured at the back, so a tiger ducks under some attacks but is a big target from the side.
+**Power** multiplies the damage of every move, and with it the knockback. It's the first dial to turn when a fighter wins too much.
+**Specials.** Every fighter has an up special only. The cobra's zoning is long strikes, not venom, until neutral specials exist.
 
-Written by `tools/game_art/export.py`, which holds their stats; the moves are in `gorilla_moves.py` and `tiger_moves.py`. Change balance there, not in the `.tres` files.
+### Balance
 
-**Silver Lining (gorilla, grappler):** heavy (118) with long arms, four real throws and an overhead smash that ends stocks. Slow to start (run 1.75) and easy to juggle.
-**Symmetry (tiger, rushdown):** the fastest feet of the two (run 2.35) and quick, low-commitment swipes. Long and low (`height` 14, `body_length` 23), so it ducks under some attacks but is a big target from the side. Recovers mostly upward.
+`ai_ladder.gd -- --balance` plays every fighter against every other one, level 9 CPUs on both sides, on all eight stages with hazards on. The last run (792 matches, 132 per fighter) put everyone between 38% and 61% wins, with 15 self-destructs in 3,765 falls. One fighter's figure is uncertain by about ±4 points, and more between runs: the tiger had 53% the run before and 38% in this one with the same values.
 
-## The animal roster
+| Croc | Kangaroo | Cobra | Chimp | Gorilla | Wolverine | Eagle | Cassowary | Grizzly | Rhino | Puma | Tiger |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 61% | 57% | 56% | 54% | 52% | 51% | 50% | 49% | 46% | 43% | 43% | 38% |
 
-The 12 animated animals (Quaternius *Ultimate Animated Animals*, CC0) each have their own `FighterStats`, modeled on an Ultimate archetype and kept within Ultimate's ranges.
-Their movesets aren't their own yet: light animals share Cat's (`cat/cat_moveset.tres`) and heavy ones share Bear's (`bear/bear_moveset.tres`), so move names like "Haymaker Paw" don't fit them.
-Heavy animals also use Bear's dodge, roll and jump-momentum values.
+The crocodile had 61% in both of the last two runs, so it's the first to look at.
+This says how the fighters do in the hands of these CPUs. People will find other strengths, so treat it as a starting point for playtests.
 
-| Animal | Archetype | Moveset | Weight | Height × radius | Run | Gravity / fall | Jumps (full hop) |
-|---|---|---|---|---|---|---|---|
-| Fox | Speedster (Fox) | Cat | 77 | 10.5 × 5 | 2.402 | 0.23 / 2.1 | 2 (36) |
-| Wolf | Aggressive midweight (Wolf) | Cat | 92 | 11 × 5.5 | 1.84 | 0.18 / 1.8 | 2 (33.5) |
-| Husky | Bouncy all-rounder (Greninja) | Cat | 94 | 11 × 5.2 | 2.0 | 0.11 / 1.65 | 2 (38) |
-| Shiba Inu | Small and slippery (Pikachu) | Cat | 79 | 10 × 5 | 2.039 | 0.095 / 1.55 | 2 (34) |
-| Deer | Floaty leaper (Peach) | Cat | 85 | 15 × 5.5 | 1.95 | 0.075 / 1.3 | 2 (46) |
-| Alpaca | Multi-jumper (Jigglypuff-lite) | Cat | 90 | 17 × 5.5 | 1.6 | 0.07 / 1.15 | 4 (30) |
-| Donkey | Bruiser (King K. Rool) | Bear | 108 | 15 × 6 | 1.65 | 0.1 / 1.6 | 2 (30) |
-| Stag | Slow powerhouse (Ganondorf) | Bear | 118 | 17 × 6 | 1.65 | 0.13 / 1.83 | 2 (33) |
-| Horse | Charging heavyweight, low traction | Bear | 112 | 19 × 6.5 | 2.3 | 0.12 / 1.75 | 2 (34) |
-| White Horse | Fast striker (Captain Falcon) | Bear | 104 | 19 × 6.5 | 2.53 | 0.13 / 1.86 | 2 (37) |
-| Cow | Floaty super-heavy (King Dedede) | Bear | 127 | 17 × 7.5 | 1.6 | 0.095 / 1.28 | 3 (37) |
-| Bull | Super-heavyweight (Bowser) | Bear | 135 | 18 × 8 | 1.87 | 0.11 / 1.53 | 2 (30) |
+## Test fighters
 
-Each model is scaled so its rest pose is as tall as `height`. The hurtbox is still the vertical capsule, so it covers the torso while heads and tails stick out past it.
-The long-bodied animals (fox and wolf tails, cow and bull) show this most.
+`tests/fixtures/` holds Cat (every stat is Mario's), Bear, Horse and Bull, plus the plain Meadow stage. They were the first characters. Now only the tests use them: the physics tests compare against exact numbers, which mustn't move when the real fighters are tuned. They aren't exported.
 
 ## Moves
 
@@ -99,22 +97,16 @@ Each `MoveData` follows ultimateframedata conventions:
 - **Grabs** (`grab`, `dash_grab`): hitboxes with `grab` on; only their timing and shape matter.
 - **Pummel and throws**: one hitbox each. `start_frame` is when it hits or releases, `reverse` makes a back throw, and the shape is unused.
 
-Cat's grabs, pummel and throws use Mario's frame data and knockback. Bear's use Bowser's, except up and down throw, which are Donkey Kong's because Bowser's are long multi-hits.
 Dash grab motion is our own (about 1.3 units/frame until the grab comes out).
 
-Grounded attacks have to work for every body that shares the moveset, against every body in the roster.
-The hurtboxes of the small dogs top out at 10–11 units, so an overhead hitbox alone passes over them.
-The shared up tilts and up smashes therefore have two hitboxes: the overhead one (id 0) and a low one in front of the body (id 1) with the same damage and knockback.
-Bear's dash attack also has a second hitbox over the body, so it doesn't slide past a target it starts next to.
+Grounded attacks have to work against every body in the roster, from the crocodile (10.6 high) to the kangaroo (20.5).
+An overhead hitbox alone passes over the low ones, so up tilts and up smashes also have a low hitbox in front of the body.
 The move-reach test fires every grounded attack from every fighter at every other one standing at resting distance (hurtboxes touching), and fails if one misses without being flagged `anti_air_only`. Specials are exempt.
 
 ## Adding a character
 
-1. Duplicate a roster folder, e.g. `fighters/roster/wolf/` → `fighters/roster/lion/`, renaming the files to match the folder (`lion/lion.tres`).
-2. Build the model scene. Its root needs a `%Pivot` node, with the origin at the feet and the nose toward +X. Match its size to `height` and `radius`.
-   - Primitive meshes: use the `FighterModel` script.
-   - One clip per move, as `tools/game_art` exports: use `KeyframedFighterModel`. Clips are named after states and move slots, and frame `f` of a move shows frame `f` of its clip.
-   - A rigged glTF: use `AnimatedFighterModel` and instance the glTF under `Pivot`, rotated and scaled to fit. Set the animation names in the inspector if they aren't the Quaternius ones.
-3. Edit the stats and moves in the inspector, using ultimateframedata for reference values. To share a moveset, point `moveset` at an existing `<name>_moveset.tres`; to give the character its own, make it unique.
-4. Add the `.tres` to `Match.roster` in `match/match.tscn`. It then shows up in the pause menu.
-5. Run the tests. They find every `<name>/<name>.tres` in the roster folder. For each one they check that it's listed in `match.tscn`, that its model has every animation it names, and that its jump heights, speeds and fall speeds match its stats. The move-reach test then checks its grounded attacks against the whole roster, and the whole roster's against it.
+1. Sculpt it, bake it and write its moves as described in [tools/game_art](../tools/game_art/README.md), and add it to `cast.py`. `export.py` writes the whole folder `fighters/roster/<name>/`: model, textures, moveset and `<name>.tres`.
+   Without that pipeline, make the folder by hand: a model scene with a `%Pivot` node (origin at the feet, nose toward +X), a `Moveset` and a `FighterData`. `FighterModel` poses simple meshes; `KeyframedFighterModel` plays one clip per state and move, where frame `f` of a move shows frame `f` of its clip.
+2. Add the `.tres` to `Match.roster` in `match/match.tscn`. It then shows up in the pause menu.
+3. Run the tests. They find every `<name>/<name>.tres` in the roster folder. For each one they check that it's listed in `match.tscn`, that its model has a clip for every state and move, and that its jump heights, speeds and fall speeds match its stats. The move-reach test then checks its grounded attacks against the whole roster, and the whole roster's against it.
+4. Play the balance run (above).
