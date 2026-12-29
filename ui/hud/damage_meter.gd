@@ -1,7 +1,7 @@
 class_name DamageMeter
 extends PanelContainer
 ## A fighter's damage percent, Smash style: the number reddens as it climbs and
-## shakes when hit. Also shows KOs and falls.
+## shakes when hit. Also shows KOs and falls, and what's left of a limited supply (coffee).
 
 ## Percent at which the number is fully red.
 const RED_PERCENT := 150.0
@@ -13,6 +13,7 @@ var _name_label := Label.new()
 var _tag_label := Label.new()
 var _percent_label := Label.new()
 var _score_label := Label.new()
+var _supply_label := Label.new()
 var _shake := 0
 
 
@@ -42,7 +43,9 @@ func setup(p_fighter: Fighter) -> void:
 	_score_label.add_theme_font_size_override(&"font_size", 16)
 	_tag_label.add_theme_font_size_override(&"font_size", 15)
 	_tag_label.visible = false
-	for label: Label in [_name_label, _tag_label, _percent_label, _score_label]:
+	_supply_label.add_theme_font_size_override(&"font_size", 15)
+	_supply_label.visible = MoveBook.of(fighter.moveset).supplied != null
+	for label: Label in [_name_label, _tag_label, _percent_label, _supply_label, _score_label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
 
@@ -62,6 +65,10 @@ func _process(_delta: float) -> void:
 	var t := clampf(fighter.percent / RED_PERCENT, 0.0, 1.0)
 	_percent_label.add_theme_color_override(&"font_color",
 			Color.WHITE.lerp(Color(1.0, 0.75, 0.2), minf(t * 2.0, 1.0)).lerp(Color(0.8, 0.05, 0.05), maxf(t * 2.0 - 1.0, 0.0)))
+	if _supply_label.visible:
+		var supply := MoveBook.of(fighter.moveset).supplied.move.supply
+		var left := clampi(supply - fighter.supply_used, 0, supply)
+		_supply_label.text = "●".repeat(left) + "○".repeat(supply - left)
 	_score_label.text = "KOs %d · Falls %d" % [fighter.kos, fighter.falls]
 	if _shake > 0:
 		_shake -= 1

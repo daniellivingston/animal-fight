@@ -7,6 +7,9 @@ extends Resource
 ## When several hitboxes of one move touch the same target on the same frame,
 ## the lowest id wins.
 @export var id := 0
+## Hitboxes of another group can hit the same target again: one group per
+## swing of a move that hits several times.
+@export_range(0, 30) var group := 0
 
 @export_group("Timing")
 ## First active frame (frame 1 is the frame the move starts).
@@ -33,6 +36,18 @@ extends Resource
 @export var set_knockback := 0.0
 ## Sends the target behind the attacker instead of in front (back airs).
 @export var reverse := false
+## Sends the target away from the attacker, whichever side it is on.
+@export var away := false
+## Takes exactly [member damage] off, whatever the staleness, freshness and match multiplier.
+@export var exact_damage := false
+## Knockback is multiplied by [member jackpot] when the target's meter shows
+## exactly this percent (-1 = never).
+@export var jackpot_percent := -1
+@export var jackpot := 1.0
+## Only hits fighters who are looking at the attacker.
+@export var only_if_watching := false
+## Sends projectiles back.
+@export var reflects := false
 @export var hitlag_multiplier := 1.0
 @export var sdi_multiplier := 1.0
 

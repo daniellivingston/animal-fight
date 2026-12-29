@@ -14,6 +14,39 @@ enum Activity {
 	SHIELD_BREAK, RESPAWN, KO, HOLDING, THROW, GRABBED, GRAB_RELEASE,
 }
 
+## A projectile in flight, as seen on one frame.
+class Shot:
+	var data: ProjectileData
+	var id := 0
+	var position := Vector2.ZERO
+	var velocity := Vector2.ZERO
+	var age := 0
+	var damage := 0.0
+
+	func _init(shot: Projectile) -> void:
+		data = shot.data
+		id = shot.id
+		position = shot.position
+		velocity = shot.velocity
+		age = shot.age
+		damage = shot.damage()
+
+	## The first frame (counted from now) on which it touches a hurtbox pill
+	## [param hurt] with its feet on [param path], or -1. It was seen [param seen_ago] frames ago.
+	func first_contact(seen_ago: int, path: PackedVector2Array, hurt: Vector3) -> int:
+		var reach := data.hit.radius + hurt.z
+		for t in path.size():
+			var frames := seen_ago + t
+			if age + frames > data.lifetime:
+				return -1
+			var at := position + Vector2(velocity.x * frames, velocity.y * frames - data.gravity * frames * (frames + 1) * 0.5)
+			var dx := maxf(absf(at.x - path[t].x) - hurt.x, 0.0)
+			var dy := at.y - clampf(at.y, path[t].y + hurt.z, path[t].y + maxf(hurt.y - hurt.z, hurt.z))
+			if dx * dx + dy * dy <= reach * reach:
+				return t
+		return -1
+
+
 ## [member AiWorld.frame] this was captured on (-1 = never).
 var frame := -1
 ## Index of the fighter in [member AiWorld.fighters].
@@ -53,6 +86,8 @@ var last_attacker := -1
 ## Hurtbox pill in units (see [method FighterStats.hurt_pill]), smaller while
 ## crouching or lying down.
 var hurt := Vector3.ZERO
+## Its projectiles in the air.
+var shots: Array[Shot] = []
 ## Character knowledge: what anyone who knows the character can tell.
 var stats: FighterStats
 var moveset: Moveset
@@ -94,6 +129,11 @@ func capture(fighter: Fighter, p_index: int, p_frame: int, fighters: Array[Fight
 	ledge_side = fighter.ledge.side if fighter.ledge else 0
 	last_attacker = fighters.find(fighter.last_attacker) if fighter.last_attacker else -1
 	hurt = fighter.get_hurt_pill()
+	if not shots.is_empty() or not fighter.projectiles.is_empty():
+		# A new list: copies share the old one.
+		shots = []
+		for shot in fighter.projectiles:
+			shots.append(Shot.new(shot))
 	stats = fighter.stats
 	moveset = fighter.moveset
 
@@ -126,6 +166,7 @@ func copy_from(other: FighterSnapshot) -> void:
 	ledge_side = other.ledge_side
 	last_attacker = other.last_attacker
 	hurt = other.hurt
+	shots = other.shots
 	stats = other.stats
 	moveset = other.moveset
 

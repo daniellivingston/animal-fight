@@ -26,6 +26,7 @@ const FORWARD_THROW := &"forward_throw"
 const BACK_THROW := &"back_throw"
 const UP_THROW := &"up_throw"
 const DOWN_THROW := &"down_throw"
+const REFILL := &"refill"
 
 @export_group("Ground")
 @export var jab: MoveData
@@ -51,6 +52,8 @@ const DOWN_THROW := &"down_throw"
 @export var side_special: MoveData
 @export var up_special: MoveData
 @export var down_special: MoveData
+## Comes out instead of a move whose [member MoveData.supply] has run out.
+@export var refill: MoveData
 
 @export_group("Grab")
 @export var grab: MoveData

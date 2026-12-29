@@ -233,9 +233,14 @@ func _follow(cpu: CpuController, plan: RecoveryPlanner.Plan) -> void:
 	var last_buttons := -1
 	var run := 0
 	var position := cpu.me.position
+	var special := cpu.fighter.moveset.up_special
+	# An aimed up special reads the stick on the first frame of its motion.
+	var aim_at := -1
+	if plan.special_at > 0 and special and special.motion_aim_speed > 0.0:
+		aim_at = plan.special_at + special.motion_start - 1
 	# Build at least through the plan's last button press, even when the
 	# simulation says it ends (or fails) sooner.
-	var frames := mini(maxi(maxi(plan.frames, 1), maxi(maxi(plan.special_at, plan.jump_at), plan.dodge_at) + 1), BUILD_FRAMES)
+	var frames := mini(maxi(maxi(plan.frames, 1), maxi(maxi(maxi(plan.special_at, aim_at), plan.jump_at), plan.dodge_at) + 1), BUILD_FRAMES)
 	var phase := RecoveryPlanner.Phase.AIR
 	for i in range(1, frames + 1):
 		if i == plan.special_at:
@@ -246,6 +251,8 @@ func _follow(cpu: CpuController, plan: RecoveryPlanner.Plan) -> void:
 		if i == plan.special_at:
 			stick = Vector2(toward * 0.5, 0.86)
 			buttons = InputPlan.SPECIAL
+		elif aim_at > 0 and i > plan.special_at and i <= aim_at:
+			stick = plan.aim(position, stage, stats)
 		elif i == plan.jump_at:
 			buttons = InputPlan.JUMP
 		elif i == plan.dodge_at:

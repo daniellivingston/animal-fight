@@ -222,6 +222,11 @@ func _run() -> void:
 		_test_throws,
 		_test_mash_out,
 		_test_grab_interrupted,
+		_test_projectiles,
+		_test_projectiles_meet_attacks,
+		_test_supply_and_refill,
+		_test_special_hitboxes,
+		_test_aimed_motion,
 		_test_ko_and_respawn,
 		_test_stage_list,
 		_test_boa,
@@ -261,6 +266,7 @@ func _run() -> void:
 		_test_cpu_answers_grabs,
 		_test_cpu_leaves_hazard,
 		_test_cpu_recovers_everywhere,
+		_test_cpu_shots,
 	]
 	var only := _only()
 	if not only.is_empty():
@@ -940,6 +946,254 @@ func _test_shield() -> void:
 	_check(defender.last_hit != null and defender.last_hit.shielded, "the hit registered on the shield")
 	_check(defender.shield_hp < SmashFormulas.SHIELD_MAX - 5.0, "shield took damage (%.1f)" % defender.shield_hp)
 	world.free()
+
+
+#region Projectiles and special moves
+
+static var _gadget_data: FighterData
+
+## Cat with one of everything the special moves can do: jab throws something
+## straight (two in the air at most), neutral air something that falls, forward
+## tilt needs a refill after three, neutral special sends projectiles back, down
+## special hits twice on both sides, side special only hits who is watching,
+## and up special dashes wherever the stick points.
+static func _gadget() -> FighterData:
+	if _gadget_data:
+		return _gadget_data
+	var data := CAT.duplicate() as FighterData
+	data.display_name = "Gadget"
+	var moves := CAT.moveset.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as Moveset
+	data.moveset = moves
+	moves.jab = _move("Straight", 24, [])
+	moves.jab.projectiles = [_shot(8, Vector2(8, 8), Vector2(3, 0), 0.0, 40, 5.0)]
+	moves.jab.projectiles[0].max_alive = 2
+	moves.jab.projectiles[0].end_strength = 0.5
+	moves.neutral_air = _move("Lob", 36, [])
+	moves.neutral_air.projectiles = [_shot(6, Vector2(6, 10), Vector2(1.5, 1.0), 0.1, 90, 4.0)]
+	moves.forward_tilt = _move("Supply", 20, [])
+	moves.forward_tilt.projectiles = [_shot(5, Vector2(8, 8), Vector2(2, 0), 0.0, 12, 3.0)]
+	moves.forward_tilt.supply = 3
+	moves.refill = _move("Refill", 40, [])
+	moves.refill.refill_frame = 30
+	moves.neutral_special = _move("Mirror", 40, [_box(10, 20, Vector2(12, 8), 8.0, 2.0)])
+	moves.neutral_special.hitboxes[0].reflects = true
+	moves.neutral_special.continues_on_landing = true
+	moves.down_special = _move("Both sides", 50, [_box(5, 8, Vector2(0, 8), 12.0, 6.0), _box(20, 23, Vector2(0, 8), 14.0, 7.0)])
+	var second := moves.down_special.hitboxes[1]
+	second.group = 1
+	for hitbox in moves.down_special.hitboxes:
+		hitbox.away = true
+		hitbox.exact_damage = true
+	moves.down_special.hitboxes[0].set_knockback = 20.0
+	moves.down_special.hitboxes[0].base_knockback = 0.0
+	second.jackpot_percent = 67
+	second.jackpot = 2.0
+	moves.side_special = _move("Look at me", 60, [_box(20, 24, Vector2(0, 8), 40.0, 10.0)])
+	moves.side_special.hitboxes[0].only_if_watching = true
+	moves.side_special.grown = 1.5
+	moves.side_special.grown_from = 10
+	moves.side_special.grown_to = 50
+	moves.up_special = _move("Dash anywhere", 44, [])
+	moves.up_special.motion_start = 8
+	moves.up_special.motion_end = 22
+	moves.up_special.motion_aim_speed = 4.0
+	moves.up_special.motion_end_speed = 0.3
+	moves.up_special.ends_in_helpless = true
+	moves.up_special.ledge_grab_frame = 9
+	_gadget_data = data
+	return data
+
+
+static func _move(name: String, frames: int, boxes: Array[HitboxData]) -> MoveData:
+	var move := MoveData.new()
+	move.display_name = name
+	move.total_frames = frames
+	move.hitboxes = boxes
+	return move
+
+
+static func _box(start: int, end: int, at: Vector2, radius: float, damage: float) -> HitboxData:
+	var box := HitboxData.new()
+	box.start_frame = start
+	box.end_frame = end
+	box.offset = at
+	box.radius = radius
+	box.damage = damage
+	return box
+
+
+static func _shot(at: int, offset: Vector2, velocity: Vector2, gravity: float, lifetime: int, damage: float) -> ProjectileData:
+	var shot := ProjectileData.new()
+	shot.spawn_frame = at
+	shot.offset = offset
+	shot.velocity = velocity
+	shot.gravity = gravity
+	shot.lifetime = lifetime
+	shot.hit = _box(1, 1, Vector2.ZERO, 3.0, damage)
+	return shot
+
+
+## Presses buttons at given frames: [code]{frame: "attack"}[/code], with the stick held at [param stick].
+func _press(at: Dictionary, stick := Vector2.ZERO) -> Callable:
+	return func(f: int) -> InputFrame:
+		var input := _input(stick if at.has(f) else Vector2.ZERO)
+		if at.has(f):
+			input.set(at[f], true)
+		return input
+
+
+func _test_projectiles() -> void:
+	var gadget := _gadget()
+	var data := gadget.moveset.jab.projectiles[0]
+	var world := _world()
+	var shooter := _add_fighter(world, gadget, Vector3(-3.0, 0.0, 0.0), _press({2: "attack"}))
+	var victim := _add_fighter(world, CAT, Vector3(3.0, 0.0, 0.0), _press({}))
+	shooter.facing = 1
+	victim.facing = -1
+	await _frames(10)
+	_check(shooter.projectiles.size() == 1, "a jab with a projectile fires one on frame %d" % data.spawn_frame)
+	var shot := shooter.projectiles[0]
+	_near(shot.position.x, -30.0 + data.offset.x + data.velocity.x * shot.age, 0.01, "it flies %.0f units a frame" % data.velocity.x)
+	var frames := 0
+	while victim.last_hit == null and frames < 40:
+		await physics_frame
+		frames += 1
+	_check(victim.last_hit != null and shooter.projectiles.is_empty(), "it hits once and is used up")
+	if victim.last_hit:
+		var strength := data.strength_after(shot.age)
+		_near(victim.last_hit.damage, 5.0 * strength * SmashFormulas.FRESHNESS_BONUS * SmashFormulas.ONE_ON_ONE_DAMAGE, 0.01,
+				"it weakens on the way (%.0f%% after %d frames)" % [strength * 100.0, shot.age])
+		_check(shooter.hitlag_frames == 0 and victim.last_attacker == shooter, "only the victim freezes; the shooter gets the credit")
+	world.free()
+
+	# Shields and dodges work, solid ground stops it, and two is the limit.
+	world = _world()
+	shooter = _add_fighter(world, gadget, Vector3(-3.0, 0.0, 0.0), _press({2: "attack"}))
+	victim = _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), func(_f: int) -> InputFrame:
+		var input := _input()
+		input.shield = true
+		return input)
+	shooter.facing = 1
+	await _frames(40)
+	_check(victim.last_hit != null and victim.last_hit.shielded and victim.percent == 0.0, "a shield stops it")
+	world.free()
+	world = _world()
+	shooter = _add_fighter(world, gadget, Vector3(-6.0, 0.0, 0.0), _press({2: "attack", 26: "attack", 50: "attack"}))
+	shooter.facing = 1
+	var most := 0
+	for i in 70:
+		await physics_frame
+		most = maxi(most, shooter.projectiles.size())
+	_check(most <= 2, "never more than two in the air (%d)" % most)
+	await _frames(40)
+	_check(shooter.projectiles.is_empty(), "they end after %d frames" % data.lifetime)
+	world.free()
+	world = _world()
+	shooter = _add_fighter(world, gadget, Vector3(0.0, 1.3, 0.0), _press({2: "attack"}))
+	shooter.facing = -1
+	await _frames(9)
+	_check(shooter.projectiles.size() == 1 and shooter.projectiles[0].velocity.x < 0.0, "it flies the way its maker faces")
+	var lowest := INF
+	for i in 80:
+		await physics_frame
+		for flying in shooter.projectiles:
+			lowest = minf(lowest, flying.position.y)
+	_check(shooter.projectiles.is_empty() and lowest > 0.0 and lowest < 5.0, "a falling one ends on the ground (lowest %.1f)" % lowest)
+	world.free()
+
+
+func _test_projectiles_meet_attacks() -> void:
+	var gadget := _gadget()
+	var world := _world()
+	var shooter := _add_fighter(world, gadget, Vector3(-3.0, 0.0, 0.0), _press({2: "attack"}))
+	var other := _add_fighter(world, gadget, Vector3(2.0, 0.0, 0.0), _press({8: "special"}))
+	shooter.facing = 1
+	other.facing = -1
+	var turned := false
+	for i in 60:
+		await physics_frame
+		turned = turned or not other.projectiles.is_empty()
+	_check(turned and other.percent == 0.0, "a reflecting move sends a projectile back")
+	_check(shooter.last_hit != null and shooter.last_attacker == other, "and it hits whoever fired it")
+	world.free()
+	world = _world()
+	shooter = _add_fighter(world, gadget, Vector3(-3.0, 0.0, 0.0), _press({2: "attack"}))
+	other = _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), _press({14: "attack", 17: "attack", 20: "attack"}))
+	shooter.facing = 1
+	other.facing = -1
+	await _frames(40)
+	_check(shooter.projectiles.is_empty() and other.percent == 0.0, "an attack knocks a projectile out of the air")
+	world.free()
+
+
+func _test_supply_and_refill() -> void:
+	var gadget := _gadget()
+	var world := _world()
+	var presses := {}
+	for f in range(5, 400, 30):
+		presses[f] = "attack"
+	var fighter := _add_fighter(world, gadget, Vector3.ZERO, _press(presses, Vector2(0.7, 0.0)))
+	var used: PackedStringArray = []
+	fighter.state_changed.connect(func(state_name: StringName) -> void:
+		if state_name == &"Supply" or state_name == &"Refill":
+			used.append(state_name))
+	await _frames(170)
+	_check(" ".join(used) == "Supply Supply Supply Refill Supply", "three uses, then a refill (%s)" % " ".join(used))
+	world.free()
+
+
+func _test_special_hitboxes() -> void:
+	var gadget := _gadget()
+	for side: int in [1, -1]:
+		for percent: float in [40.0, 61.4]:
+			var world := _world()
+			var attacker := _add_fighter(world, gadget, Vector3.ZERO, _press({2: "special"}, Vector2(0.0, -1.0)))
+			var victim := _add_fighter(world, CAT, Vector3(side * 0.8, 0.0, 0.0), _press({}))
+			attacker.facing = 1
+			victim.percent = percent
+			var hits: Array[HitInfo] = []
+			victim.hit_taken.connect(func(info: HitInfo) -> void: hits.append(info))
+			await _frames(60)
+			_check(hits.size() == 2, "two groups hit twice (%d)" % hits.size())
+			_near(victim.percent, percent + 13.0, 0.001, "exactly 6% and 7%")
+			if hits.size() == 2:
+				_check(cos(deg_to_rad(hits[1].angle)) * side > 0.0, "launched away on side %d" % side)
+				_check(hits[1].jackpot == (percent > 60.0), "the jackpot needs the meter to show 67 (%.1f%%)" % (percent + 6.0))
+				var plain := SmashFormulas.knockback(percent + 13.0, 7.0 * (1.0 + (SmashFormulas.FRESHNESS_BONUS - 1.0) * SmashFormulas.STALENESS_KNOCKBACK_SHARE),
+						CAT.stats.weight, 100.0, 20.0, 0.0)
+				_near(hits[1].knockback, plain * (2.0 if hits[1].jackpot else 1.0), 0.05, "jackpot knockback")
+			world.free()
+	for watching: bool in [true, false]:
+		var world := _world()
+		var attacker := _add_fighter(world, gadget, Vector3.ZERO, _press({2: "special"}, Vector2(1.0, 0.0)))
+		var victim := _add_fighter(world, CAT, Vector3(2.0, 0.0, 0.0), _press({}))
+		victim.facing = -1 if watching else 1
+		var pill := attacker.get_hurt_pill()
+		await _frames(16)
+		_check(attacker.get_hurt_pill().is_equal_approx(pill * 1.5), "the attacker is a bigger target meanwhile")
+		await _frames(20)
+		_check((victim.last_hit != null) == watching, "it only hits who is watching (%s)" % watching)
+		world.free()
+
+
+func _test_aimed_motion() -> void:
+	var gadget := _gadget()
+	var move := gadget.moveset.up_special
+	for aim: Vector2 in [Vector2.ZERO, Vector2(1.0, 0.0), Vector2(-0.7, 0.7), Vector2(0.0, 1.0)]:
+		var world := _world()
+		var fighter := _add_fighter(world, gadget, Vector3(0.0, 3.0, 0.0), func(f: int) -> InputFrame:
+			var input := _input(Vector2(0.0, 1.0) if f == 2 else aim if f > 2 else Vector2.ZERO)
+			input.special = f == 2
+			return input)
+		await _frames(8)
+		var from := Units.point_to_units(fighter.global_position)
+		await _frames(10)
+		var went := (Units.point_to_units(fighter.global_position) - from) / 10.0
+		var expected := (aim.normalized() if aim != Vector2.ZERO else Vector2(0.0, 1.0)) * move.motion_aim_speed
+		_check(went.distance_to(expected) < 0.5, "aimed %s it dashes %s (%s)" % [aim, expected, went])
+		world.free()
+
+#endregion
 
 
 func _test_ko_and_respawn() -> void:
@@ -1941,9 +2195,13 @@ func _test_rollback_restores_everything() -> void:
 	var stages: Array[PackedScene] = []
 	for data in _load_stages():
 		stages.append(data.load_scene())
-	for run in maxi(stages.size(), 8):
+	var shots_seen := 0
+	for run in maxi(stages.size(), 8) + 1:
 		var first := roster[run * 2 % roster.size()]
 		var second := roster[(run * 3 + 1) % roster.size()]
+		if run == maxi(stages.size(), 8):
+			first = _gadget()
+			second = _gadget()
 		var frames := 2400
 		var a := _random_inputs(100 + run, frames, 1 if run >= 6 else 0)
 		var b := _random_inputs(200 + run, frames, 2 if run >= 6 else 0)
@@ -1970,6 +2228,7 @@ func _test_rollback_restores_everything() -> void:
 				break
 			for fighter_state: Array in state.slice(0, -1):
 				seen[fighter_state[0]] = true
+				shots_seen += 1 if fighter_state[40].size() > 0 else 0
 			if frame % 5 == 0:
 				for i in 3 + frame % 10:
 					_step(rolled, wrong[frame + i], wrong[(frame * 7 + i) % frames])
@@ -1980,6 +2239,7 @@ func _test_rollback_restores_everything() -> void:
 		_check(difference.is_empty(), "rollback, %s vs %s: %s" % [first.display_name, second.display_name, difference])
 	for kind: String in FighterStateCodec.Kind:
 		_check(seen.has(FighterStateCodec.Kind[kind]), "the rollback test went through the %s state" % kind)
+	_check(shots_seen > 100, "the rollback test had projectiles in the air (%d frames)" % shots_seen)
 
 
 ## Two devices with a fight each, in separate physics worlds.
@@ -2742,6 +3002,8 @@ func _test_recovery_fidelity() -> void:
 		[CAT, Vector2(95, -40), Vector2(0.5, -1.0), false, 1, 3, 15],
 		[BEAR, Vector2(-100, -50), Vector2(0, -1.0), false, 1, 1, 12],
 		[BEAR, Vector2(100, -40), Vector2(0, -2.8), true, 0, -1, 1],
+		[_gadget(), Vector2(110, -45), Vector2(0, -1.0), false, 1, 1, 12],
+		[_gadget(), Vector2(-118, 4), Vector2(0, -2.0), false, 0, -1, 3],
 	]
 	for c in cases:
 		var data: FighterData = c[0]
@@ -2994,3 +3256,52 @@ func _test_cpu_recovers_everywhere() -> void:
 				data.display_name, tried - failed.size(), tried, ", ".join(failed)])
 
 
+## CPUs notice projectiles after their reaction time, shoot from a distance and
+## leave moves alone that can't work.
+func _test_cpu_shots() -> void:
+	var gadget := _gadget()
+	var profile := MoveBook.of(gadget.moveset).get_profile(Moveset.JAB)
+	_check(profile.shoots and profile.has_hitboxes() and profile.startup == 8, "the move book knows a projectile move")
+	var path := PackedVector2Array()
+	path.resize(46)
+	path.fill(Vector2(60.0, 0.0))
+	var arrives := profile.first_contact(Vector2.ZERO, PackedVector2Array(), 1, 0, path, CAT.stats.hurt_pill())
+	_check(arrives > 18 and arrives < 26, "and when it arrives (frame %d)" % arrives)
+
+	# A level 9 CPU deals with most shots from across the stage; level 1 hardly any.
+	var hurt: Dictionary[int, int] = {9: 0, 1: 0}
+	for level: int in hurt:
+		for trial in 6:
+			var world := _world()
+			var presses := {}
+			for f in range(10, 400, 60):
+				presses[f] = "attack"
+			var shooter := _add_fighter(world, gadget, Vector3(-5.0, 0.0, 0.0), _press(presses))
+			shooter.facing = 1
+			var cpu := _add_cpu(world, CAT, Vector3(4.5, 0.0, 0.0), level, CpuController.Mode.FIGHT, 40 + trial)
+			# Nothing but defending: it stays where the shots go.
+			cpu._situations = [HitReactionSituation.new(), DefendSituation.new()] as Array[CpuSituation]
+			world.fighters[1].hit_taken.connect(func(info: HitInfo) -> void:
+				if not info.shielded:
+					hurt[level] += 1)
+			await _frames(400)
+			world.free()
+	_check(hurt[9] * 2 < hurt[1], "level 9 answers projectiles better than level 1 (hit %d and %d times)" % [hurt[9], hurt[1]])
+
+	var world := _world()
+	var cpu := _add_cpu(world, gadget, Vector3(-6.0, 0.0, 0.0), 9)
+	cpu.personality.zoning = 1.0
+	cpu.personality.aggression = -0.5
+	_add_fighter(world, CAT, Vector3(6.0, 0.0, 0.0), _press({}))
+	await _frames(600)
+	_check(cpu.telemetry.moves.get(Moveset.JAB, 0) >= 3, "a character that likes its distance shoots (%s)" % cpu.telemetry.moves)
+	world.free()
+
+	world = _world()
+	cpu = _add_cpu(world, gadget, Vector3(0.0, 0.0, 0.0), 9)
+	var target := _add_fighter(world, CAT, Vector3(1.5, 0.0, 0.0), _press({}))
+	target.facing = 1
+	await _frames(30)
+	var show_off := MoveBook.of(gadget.moveset).get_profile(Moveset.SIDE_SPECIAL)
+	_check(target.facing == -1 or not cpu.allowed_move(show_off), "it doesn't show off to someone's back")
+	world.free()

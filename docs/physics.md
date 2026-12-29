@@ -89,8 +89,47 @@ Then:
 ## Hit detection
 
 Hitboxes are spheres (`HitboxData`) and hurtboxes are capsules from the fighter's stats (lower while crouching or lying down): upright, or lying along the body for fighters with a `body_length`.
-Each active hitbox sweeps from last frame's position to this frame's, so fast moves can't tunnel through a target. A move hits each target once.
+Each active hitbox sweeps from last frame's position to this frame's, so fast moves can't tunnel through a target. A move hits each target once, or once per hitbox `group`.
 When several of its hitboxes touch the same target on one frame, the lowest `id` wins. All hits on a frame are found before any is applied, so simultaneous hits trade.
+
+## Projectiles
+
+Any `MoveData` can fire `projectiles` (`ProjectileData`). One in flight is a `Projectile`, a few plain values that belong to a fighter:
+
+```
+ AttackState, on spawn_frame          Fighter.tick()               HitResolver
+ ───────────────────────────►  owner.projectiles  ──► advance ──►  1. an attack touches it: gone, or sent back (changes owner)
+        fire()                 (saved, checksummed)                2. it touches a body or a shield: hits, used up
+```
+
+| Mechanic | Values |
+|---|---|
+| Flight | `velocity`, then `gravity` every frame, for `lifetime` frames. It keeps flying while its owner is in hitlag, hit or KO'd. |
+| Ends | On solid ground (on soft platforms only while falling), outside the blast zone, on its first hit. |
+| Damage | Falls steadily to `end_strength` at the end of its life. Then staleness and the 1v1 multiplier, as usual. |
+| Limit | `max_alive`: with that many of its maker's in the air, the move comes out without one. |
+| Hitlag | Only the victim freezes. |
+| Priority | An attack that touches a projectile knocks it away unless the projectile is more than 9% stronger. The 9 is Ultimate's ([Priority](https://www.ssbwiki.com/Priority)); that the attack never stops too is a simplification. |
+| Reflecting | A hitbox with `reflects` sends it back: 1.2× the speed and damage (up to 2×), a whole new life, credit for whoever sent it. The multipliers are ours. |
+
+`ProjectileViews` draws them. It only follows the simulation.
+
+## Special moves
+
+Neutral, side, up and down special are moveset slots like any other; an empty one does nothing. What the guests' specials needed is available to every move:
+
+| Option | What it does |
+|---|---|
+| `HitboxData.group` | Each group can hit the same target once: a move with several swings. Staleness counts the move once. |
+| `HitboxData.away` | Launches away from the attacker on both sides. |
+| `HitboxData.exact_damage` | Takes off exactly `damage`: no staleness, freshness or 1v1 multiplier. |
+| `HitboxData.jackpot_percent`, `jackpot` | Knockback × `jackpot` when the target's meter shows exactly that percent as the hit lands. |
+| `HitboxData.only_if_watching` | Misses fighters who look away. |
+| `HitboxData.reflects` | Sends projectiles back. |
+| `MoveData.supply`, `Moveset.refill`, `refill_frame` | After `supply` shots the refill comes out instead. A KO refills too. |
+| `MoveData.motion_aim_speed`, `motion_end_speed` | The motion is a dash wherever the stick points on its first frame, and keeps that share of its speed afterwards. |
+| `MoveData.continues_on_landing` | Landing doesn't interrupt it. |
+| `MoveData.grown`, `grown_from`, `grown_to` | A bigger hurtbox for a while. |
 
 ## Stage hazards
 
@@ -167,13 +206,13 @@ A move not in the queue gets a 1.05× freshness bonus. Shield hits count 0.85×.
 Listed so nobody assumes they exist:
 
 - Pivot grabs, tether and command grabs, air releases by jumping, throws that hit bystanders, and the 3% a held fighter takes when its holder is hit.
-- Neutral/side/down specials (the slots exist; the data is empty), jab combos and rapid jabs.
+- Specials other than up special for the main cast (the guests have a neutral special), jab combos and rapid jabs.
 - Perfect shield (parry), shield tilting and shield poking accuracy.
 - Ultimate's "balloon knockback" (launch speed-up when hitstun > 32 frames). Strong hits currently fly at Smash 4 speed.
 - Ultimate's fixed 1.8 fall speed during hitstun for 70°–110° launches.
 - Ledge regrab limits, ledge attack and ledge intangibility scaling.
 - Wall/ceiling techs, jab locks, footstools, crouch-walk, teetering, items.
-- Hitbox types (projectiles, windboxes, electric/flame effects), armor and per-move intangibility.
+- Windboxes, electric/flame effects, armor and per-move intangibility.
 
 ## Known differences from Ultimate
 

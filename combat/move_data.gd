@@ -13,6 +13,14 @@ extends Resource
 ## The move is meant to miss opponents standing on the ground next to the
 ## fighter. The move-reach test fails any other grounded move that misses one.
 @export var anti_air_only := false
+## What the move sends flying.
+@export var projectiles: Array[ProjectileData] = []
+## Landing doesn't end the move: it carries on standing.
+@export var continues_on_landing := false
+## How much bigger the fighter's hurtbox is from [member grown_from] to [member grown_to].
+@export var grown := 1.0
+@export var grown_from := 0
+@export var grown_to := 0
 
 @export_group("Aerial")
 ## Landing lag when landing during the move (aerials, specials).
@@ -21,6 +29,13 @@ extends Resource
 @export var autocancel_before := 0
 ## Landing on or after this frame uses a normal landing (0 = never).
 @export var autocancel_after := 0
+
+@export_group("Supply")
+## How often the move works before it needs a refill (0 = no limit). Then
+## [member Moveset.refill] comes out instead.
+@export var supply := 0
+## In a refill: the frame on which everything is full again.
+@export var refill_frame := 0
 
 @export_group("Charge")
 ## Frame where holding the attack starts a smash charge (0 = can't charge).
@@ -36,6 +51,11 @@ extends Resource
 @export var motion_steer := 0.0
 ## Whether gravity still applies during the motion frames.
 @export var gravity_during_motion := false
+## Above 0: the motion is a dash at this speed wherever the stick points on its
+## first frame (up without one), instead of [member motion_velocity].
+@export var motion_aim_speed := 0.0
+## Share of the speed left when the motion ends.
+@export var motion_end_speed := 1.0
 
 @export_group("Recovery")
 ## The fighter enters helpless (special fall) when the move ends in the air.
@@ -67,6 +87,18 @@ func has_motion() -> bool:
 
 func is_in_motion(frame: int) -> bool:
 	return has_motion() and frame >= motion_start and frame <= motion_end
+
+
+## Whether the fighter's hurtbox is bigger on [param frame].
+func is_grown(frame: int) -> bool:
+	return grown != 1.0 and frame >= grown_from and frame <= grown_to
+
+
+## The velocity of the motion for a fighter facing [param facing] with its stick at [param aim].
+func launch_velocity(facing: int, aim: Vector2) -> Vector2:
+	if motion_aim_speed <= 0.0:
+		return Vector2(motion_velocity.x * facing, motion_velocity.y)
+	return (aim.normalized() if aim.length() >= InputTracker.STICK_DEADZONE else Vector2(0.0, 1.0)) * motion_aim_speed
 
 
 ## Whether landing on [param frame] uses a normal landing instead of landing lag.

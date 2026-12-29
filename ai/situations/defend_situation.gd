@@ -71,12 +71,16 @@ func _react(cpu: CpuController) -> void:
 	var stats := cpu.fighter.stats
 	var style := cpu.personality.defense_style
 	var tactics: Array[CpuSituation.Tactic] = []
-	var threat := cpu.target_book.get_profile(cpu.target.move_slot)
+	var threat := cpu.target_book.get_profile(cpu.target.move_slot) if not cpu.threat_shot else null
 	var away := -cpu.toward_target()
 
 	var grab := threat != null and threat.is_grab
 	if cpu.fighter.grounded:
-		var shield_cost := SmashFormulas.shield_damage(threat.damage, threat.strongest.shield_damage) if threat else 10.0
+		var shield_cost := 10.0
+		if threat:
+			shield_cost = SmashFormulas.shield_damage(threat.damage, threat.strongest.shield_damage)
+		elif cpu.threat_shot:
+			shield_cost = SmashFormulas.shield_damage(cpu.threat_shot.damage, cpu.threat_shot.data.hit.shield_damage)
 		if cpu.fighter.shield_hp > shield_cost + 8.0 and not grab:
 			var unsafe := threat != null and -threat.shield_advantage > cpu.book.fastest_startup
 			var hold := until + 4
@@ -90,6 +94,9 @@ func _react(cpu: CpuController) -> void:
 			var roll := stats.back_roll_intangible
 			if t >= roll.x + 1 and cpu.stage.edge_distance_toward(cpu.me.position.x, away) > stats.roll_distance + 15.0:
 				tactics.append(Tactic.new(&"roll away", 1.4 + style * 0.6, func(p: InputPlan) -> void: p.roll(away)))
+			if threat and threat.only_if_watching and cpu.fighter.state is IdleState:
+				# What it doesn't see can't impress it.
+				tactics.append(Tactic.new(&"look away", 2.4, func(p: InputPlan) -> void: p.turn(away).wait(until)))
 			if _escapes_by_jumping(cpu, away):
 				tactics.append(Tactic.new(&"jump away", 1.3 + style * 0.5,
 						func(p: InputPlan) -> void: p.full_hop(float(away), 20)))
@@ -110,6 +117,8 @@ func _react(cpu: CpuController) -> void:
 			if option.frames < t:
 				tactics.append(Tactic.new(&"beat it out", 2.3 + option.profile.damage * 0.1,
 						func(p: InputPlan) -> void: cpu.build_attack(p, option), false, option))
+	if cpu.threat_shot:
+		_send_back(cpu, t, tactics)
 	if tactics.is_empty():
 		if cpu.fighter.grounded and cpu.fighter.shield_hp > 10.0 and not grab:
 			tactics.append(Tactic.new(&"shield", 1.0, func(p: InputPlan) -> void: p.shield(until + 4)))
@@ -124,6 +133,24 @@ func _react(cpu: CpuController) -> void:
 		if chosen.name == &"shield":
 			cpu.telemetry.shields += 1
 			_hold_until = cpu.frame + until + 4
+
+
+## A reflecting move that is out when the projectile arrives.
+func _send_back(cpu: CpuController, arrives: int, tactics: Array[CpuSituation.Tactic]) -> void:
+	if cpu.is_shielding() or not cpu.threat_shot.data.reflectable:
+		return
+	for profile in cpu.book.ground if cpu.fighter.grounded else cpu.book.air:
+		# It meets the projectile a little earlier than the body would.
+		if not profile.reflects or not cpu.allowed_move(profile) or arrives < profile.startup or arrives > profile.active_end + 6:
+			continue
+		var facing := cpu.toward_target()
+		var option := MoveBook.Option.new(profile, MoveBook.Approach.STAND if cpu.fighter.grounded else MoveBook.Approach.AIR,
+				facing, arrives, 0)
+		if cpu.me.facing != facing:
+			if not cpu.fighter.grounded:
+				continue
+			option.approach = MoveBook.Approach.TURN
+		tactics.append(Tactic.new(&"send it back", 2.8, func(p: InputPlan) -> void: cpu.build_attack(p, option), false, option))
 
 
 func _escapes_by_jumping(cpu: CpuController, away: int) -> bool:
@@ -142,6 +169,8 @@ func _air_path_hit(cpu: CpuController, stick_x: float) -> bool:
 ## Whether the threatening move reaches this fighter moving along [param path].
 func _hits_path(cpu: CpuController, path: PackedVector2Array) -> bool:
 	var t := cpu.target
+	if cpu.threat_shot:
+		return cpu.threat_shot.first_contact(cpu.reaction_delay, path, cpu.me.hurt + CpuController.THREAT_MARGIN) >= 0
 	var threat := cpu.target_book.get_profile(t.move_slot)
 	if not threat:
 		return false

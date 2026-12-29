@@ -17,4 +17,6 @@ var hitlag := 0
 var tumble := false
 var shielded := false
 var crouch_cancelled := false
+## Landed on exactly the percent the move likes best (see [member HitboxData.jackpot_percent]).
+var jackpot := false
 var stale_multiplier := 1.0

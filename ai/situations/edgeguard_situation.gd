@@ -46,6 +46,9 @@ func update(cpu: CpuController) -> void:
 	for option in cpu.hit_options(_GROUND, 20) if near else []:
 		tactics.append(Tactic.new(StringName("edge " + option.profile.slot), cpu.option_value(option) + 1.0,
 				func(p: InputPlan) -> void: cpu.build_attack(p, option), true, option))
+	for option in cpu.shot_options():
+		tactics.append(Tactic.new(StringName("edge " + option.profile.slot), cpu.option_value(option) + 0.6,
+				func(p: InputPlan) -> void: cpu.build_attack(p, option), true, option))
 	if not tactics.is_empty():
 		cpu.use(cpu.pick(tactics), true)
 		cpu.telemetry.edgeguards += 1

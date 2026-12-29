@@ -41,16 +41,22 @@ var turns_to_stick := false
 var chargeable := false
 var ends_in_helpless := false
 var ledge_grab_frame := 0
+## Sends projectiles flying.
+var shoots := false
+## Has a hitbox that sends projectiles back.
+var reflects := false
+## Only hits fighters who are looking at the attacker.
+var only_if_watching := false
 ## The hardest-hitting hitbox (most knockback at 100%).
 var strongest: HitboxData
-## Largest hitbox damage.
+## Largest hitbox damage, added up over the groups of a move that hits several times.
 var damage := 0.0
 ## Furthest any hitbox gets from the starting feet horizontally, motion included.
 var max_extent := 0.0
 ## Frames of endlag after the last active frame.
 var whiff_lag := 0
-## Frame advantage when the first hitbox is shielded (negative: the attacker
-## recovers later than the shielder).
+## Frame advantage when the move is shielded, after its last hit (negative: the
+## attacker recovers later than the shielder).
 var shield_advantage := 0
 
 
@@ -83,28 +89,55 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	ledge_grab_frame = move.ledge_grab_frame
 
 	startup = 1 << 20
-	var first_damage := 0.0
+	var last_group := -1
+	var last_damage := 0.0
+	var last_start := 0
 	var strongest_knockback := -1.0
+	only_if_watching = not move.hitboxes.is_empty()
+	# Group -> (damage, first frame) of a swing.
+	var swings: Dictionary[int, Vector2] = {}
 	for hitbox in move.hitboxes:
 		var box := Rect2(hitbox.offset - Vector2.ONE * hitbox.radius, Vector2.ONE * hitbox.radius * 2.0)
 		reach = box if reach.size == Vector2.ZERO else reach.merge(box)
-		if hitbox.start_frame < startup:
-			startup = hitbox.start_frame
-			first_damage = hitbox.damage
+		startup = mini(startup, hitbox.start_frame)
 		active_end = maxi(active_end, hitbox.end_frame)
-		damage = maxf(damage, hitbox.damage)
+		var swing: Vector2 = swings.get(hitbox.group, Vector2(0.0, 1 << 20))
+		if hitbox.start_frame < swing.y:
+			swing.y = hitbox.start_frame
+			last_damage = hitbox.damage if hitbox.group >= last_group else last_damage
+			last_start = hitbox.start_frame if hitbox.group >= last_group else last_start
+			last_group = maxi(last_group, hitbox.group)
+		swing.x = maxf(swing.x, hitbox.damage)
+		swings[hitbox.group] = swing
+		reflects = reflects or hitbox.reflects
+		only_if_watching = only_if_watching and hitbox.only_if_watching
 		var knockback := SmashFormulas.knockback(100.0, hitbox.damage, 100.0, hitbox.knockback_growth,
 				hitbox.base_knockback, hitbox.set_knockback)
 		if knockback > strongest_knockback:
 			strongest_knockback = knockback
 			strongest = hitbox
-	if move.hitboxes.is_empty():
+	for group in swings:
+		damage += swings[group].x
+	for shot in move.projectiles:
+		var hit := shot.hit
+		shoots = true
+		if move.hitboxes.is_empty():
+			var box := Rect2(shot.offset - Vector2.ONE * hit.radius, Vector2.ONE * hit.radius * 2.0)
+			reach = box if reach.size == Vector2.ZERO else reach.merge(box)
+		startup = mini(startup, shot.spawn_frame)
+		active_end = maxi(active_end, shot.spawn_frame)
+		damage += hit.damage
+		last_damage = hit.damage
+		last_start = maxi(last_start, shot.spawn_frame)
+		if not strongest:
+			strongest = hit
+	if move.hitboxes.is_empty() and not shoots:
 		startup = 0
 	hitboxes_by_frame.resize(active_end + 1)
 	for f in range(startup, active_end + 1):
 		hitboxes_by_frame[f] = move.active_hitboxes(f)
 	whiff_lag = total - active_end
-	shield_advantage = SmashFormulas.shieldstun_frames(first_damage) - (total - startup)
+	shield_advantage = SmashFormulas.shieldstun_frames(last_damage) - (total - last_start)
 
 	# After the motion, grounded moves slide to a stop and rising ones arc
 	# down, with Mario's traction, gravity and fall speed standing in for the
@@ -116,8 +149,10 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	var airborne := false
 	for f in range(2, total + 1):
 		if move.is_in_motion(f):
-			velocity = move.motion_velocity
+			velocity = move.launch_velocity(1, Vector2.ZERO)
 			airborne = velocity.y > 0.0
+		elif move.has_motion() and f == move.motion_end + 1 and move.motion_end_speed != 1.0:
+			velocity *= move.motion_end_speed
 		elif airborne:
 			velocity.x = move_toward(velocity.x, 0.0, defaults.air_friction)
 			velocity.y = maxf(velocity.y - defaults.gravity, -defaults.fall_speed)
@@ -129,10 +164,13 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	for f in range(startup, mini(active_end, total) + 1):
 		travel = maxf(travel, absf(displacement[f].x))
 	max_extent = maxf(absf(reach.position.x), absf(reach.end.x)) + travel
+	for shot in move.projectiles:
+		max_extent = maxf(max_extent, travel + absf(shot.offset.x) + absf(shot.velocity.x) * shot.lifetime + shot.hit.radius)
 
 
+## Whether it can hit anyone, with a hitbox or a projectile.
 func has_hitboxes() -> bool:
-	return not move.hitboxes.is_empty()
+	return not move.hitboxes.is_empty() or shoots
 
 
 ## Frames the move takes on whiff, including landing lag for aerials.
@@ -191,6 +229,10 @@ func first_contact(origin: Vector2, attacker_path: PackedVector2Array, facing: i
 		target_path: PackedVector2Array, hurt: Vector3, edge_left: float = -INF, edge_right: float = INF) -> int:
 	if not has_hitboxes():
 		return -1
+	if shoots:
+		var shot_at := _first_shot_contact(origin, attacker_path, facing, delay, target_path, hurt)
+		if shot_at >= 0 or move.hitboxes.is_empty():
+			return shot_at
 	var bottom_offset := hurt.z
 	var top_offset := maxf(hurt.y - hurt.z, hurt.z)
 	for f in range(startup, active_end + 1):
@@ -214,3 +256,32 @@ func first_contact(origin: Vector2, attacker_path: PackedVector2Array, facing: i
 			if dx * dx + dy * dy <= reach_sum * reach_sum:
 				return t
 	return -1
+
+
+## [method first_contact] for the move's projectiles: the first frame one of them touches the target, or -1.
+func _first_shot_contact(origin: Vector2, attacker_path: PackedVector2Array, facing: int, delay: int,
+		target_path: PackedVector2Array, hurt: Vector3) -> int:
+	var first := -1
+	for shot in move.projectiles:
+		var fired := delay + shot.spawn_frame
+		if fired < 0:
+			continue
+		var feet := origin + Vector2(displacement[shot.spawn_frame].x * facing, displacement[shot.spawn_frame].y)
+		if not attacker_path.is_empty():
+			feet = attacker_path[mini(fired, attacker_path.size() - 1)]
+		var start := feet + Vector2(shot.offset.x * facing, shot.offset.y)
+		var touch := shot.hit.radius + hurt.z
+		for k in shot.lifetime + 1:
+			var t := fired + k
+			if t >= target_path.size() or first >= 0 and t >= first:
+				break
+			if t < 1:
+				continue
+			var at := shot.position_after(k, start, facing)
+			var target := target_path[t]
+			var dx := maxf(absf(at.x - target.x) - hurt.x, 0.0)
+			var dy := at.y - clampf(at.y, target.y + hurt.z, target.y + maxf(hurt.y - hurt.z, hurt.z))
+			if dx * dx + dy * dy <= touch * touch:
+				first = t
+				break
+	return first

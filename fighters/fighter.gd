@@ -73,6 +73,10 @@ var intangible_frames := 0
 ## Frames left during which this fighter can't be grabbed again.
 var grab_immune_frames := 0
 var stale_queue := StaleMoveQueue.new()
+## This fighter's projectiles in the air, oldest first.
+var projectiles: Array[Projectile] = []
+## Uses of moves with a [member MoveData.supply] since the last refill.
+var supply_used := 0
 var last_hit: HitInfo
 var last_attacker: Fighter
 var kos := 0
@@ -142,6 +146,7 @@ func _ready() -> void:
 ## ground right below, falling otherwise).
 func spawn(point: Vector3) -> void:
 	spawn_point = point
+	projectiles.clear()
 	_reset_body()
 	global_position = point
 	reset_physics_interpolation()
@@ -156,6 +161,7 @@ func tick() -> void:
 	frame_count += 1
 	input.feed(controller.poll(self) if controller else InputFrame.new())
 	_track_tech_input()
+	_fly_projectiles()
 	if hitlag_frames > 0:
 		_tick_hitlag()
 	else:
@@ -219,6 +225,16 @@ func _tick_timers() -> void:
 		_ledge_cooldown -= 1
 	if not state is ShieldState and not state is ShieldBreakState:
 		shield_hp = minf(shield_hp + SmashFormulas.SHIELD_REGEN, SmashFormulas.SHIELD_MAX)
+
+
+## Projectiles keep flying whatever happens to whoever fired them.
+func _fly_projectiles() -> void:
+	if projectiles.is_empty():
+		return
+	var space := get_world_3d().direct_space_state
+	for shot: Projectile in projectiles.duplicate():
+		if not shot.advance(stage, space):
+			projectiles.erase(shot)
 
 
 func _tick_hitlag() -> void:
@@ -500,8 +516,27 @@ func try_fast_fall() -> void:
 		velocity_self.y = -stats.fast_fall_speed()
 
 
+## Starts a move. One whose supply has run out turns into a refill.
 func start_attack(slot: StringName, move: MoveData) -> void:
+	if move.supply > 0 and supply_used >= move.supply and moveset.refill:
+		slot = Moveset.REFILL
+		move = moveset.refill
 	change_state(AttackState.new(self, slot, move))
+
+
+## Sends projectile [param index] of the move in [param slot] flying, unless
+## enough of them are in the air. Called by [AttackState].
+func fire(slot: StringName, index: int, strength: float) -> void:
+	var move := moveset.get_move(slot)
+	if move.supply > 0:
+		supply_used += 1
+	var limit := move.projectiles[index].max_alive
+	var flying := 0
+	for shot in projectiles:
+		if shot.maker == self:
+			flying += 1
+	if limit == 0 or flying < limit:
+		projectiles.append(Projectile.fire(self, slot, index, strength))
 
 
 ## Rolls toward [param direction] (1 right, -1 left) out of shield.
@@ -738,6 +773,11 @@ func can_be_hit() -> bool:
 	return not (state is KOState or state is RespawnState) and not is_intangible()
 
 
+## Whether this fighter is looking [param other]'s way.
+func is_watching(other: Fighter) -> bool:
+	return (other.global_position.x - global_position.x) * facing >= 0.0
+
+
 ## Whether a grab can catch this fighter. Shields don't help; lying on the
 ## ground, holding a ledge or having just been held do.
 func can_be_grabbed() -> bool:
@@ -777,6 +817,9 @@ func get_hurt_pill() -> Vector3:
 		return stats.hurt_pill(stats.crouch_height_ratio)
 	if state is KnockdownState:
 		return stats.hurt_pill(LYING_HEIGHT)
+	var attack := current_attack()
+	if attack and attack.move.is_grown(attack.frame):
+		return stats.hurt_pill() * attack.move.grown
 	return stats.hurt_pill()
 
 
@@ -919,6 +962,7 @@ func _reset_body() -> void:
 	hitlag_frames = 0
 	intangible_frames = 0
 	grab_immune_frames = 0
+	supply_used = 0
 	shield_hp = SmashFormulas.SHIELD_MAX
 	jumps_used = 0
 	air_dodge_used = false
@@ -949,6 +993,9 @@ func save_state() -> Array:
 	for i in stage.soft_platforms.size():
 		if _ignored_platforms.has(stage.soft_platforms[i]):
 			ignored |= 1 << i
+	var flying: Array = []
+	for shot in projectiles:
+		flying.append(shot.save_state())
 	return [
 		FighterStateCodec.kind_of(state), state.frame, state_entered, state.save_fields(),
 		global_position, is_on_floor(), facing, velocity_self, velocity_knockback, velocity_push,
@@ -959,7 +1006,7 @@ func save_state() -> Array:
 		_pending_angle, _pending_tumble, _sdi_multiplier, _landing_speed,
 		_ledge_cooldown, _ledge_grabs_in_air, stage.soft_platforms.find(_floor_platform),
 		stage.soft_platforms.find(_drop_platform), ignored, _tech_window_until, _tech_lockout_until,
-		input.save_state(), stale_queue.save_state(),
+		input.save_state(), stale_queue.save_state(), flying, supply_used,
 	]
 
 
@@ -1006,6 +1053,10 @@ func load_state(data: Array, fighters: Array[Fighter]) -> void:
 	_tech_lockout_until = data[37]
 	input.load_state(data[38])
 	stale_queue.load_state(data[39])
+	projectiles.clear()
+	for saved: Array in data[40]:
+		projectiles.append(Projectile.from_state(saved, fighters))
+	supply_used = data[41]
 
 	var kind: FighterStateCodec.Kind = data[0]
 	state = FighterStateCodec.create(kind, self)

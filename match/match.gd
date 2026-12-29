@@ -39,6 +39,7 @@ var ai_world: AiWorld
 
 ## Whoever plays online uses the controls of player 1, on either side.
 var _local_controls := PlayerController.new(1)
+var _projectiles := ProjectileViews.new()
 # The entry of [member stages] that [member stage] was made from.
 var _stage_data: StageData
 
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_default_slots()
 	load_settings()
 	_use_stage(stage_index, hazards)
+	add_child(_projectiles)
 	var ai_debug := AiDebugDraw.new()
 	add_child(ai_debug)
 	ai_debug.setup(self)
@@ -139,6 +141,7 @@ func reset() -> void:
 
 
 func _place_fighters() -> void:
+	_projectiles.clear()
 	if stage.hazard:
 		stage.hazard.reset()
 	for i in fighters.size():
@@ -200,6 +203,7 @@ func _physics_process(_delta: float) -> void:
 	simulation.step()
 	for fighter in fighters:
 		fighter.sync_visuals()
+	_projectiles.sync(fighters)
 	if stage.hazard:
 		stage.hazard.sync_visuals()
 	ai_world.capture()
@@ -241,6 +245,7 @@ func _tick_online() -> void:
 		fighters[i].visual_offset = glide if glide.length() < _MAX_GLIDE else Vector3.ZERO
 		if advanced or corrections[i] != Vector3.ZERO:
 			fighters[i].sync_visuals()
+	_projectiles.sync(fighters)
 	if stage.hazard and advanced:
 		stage.hazard.sync_visuals()
 

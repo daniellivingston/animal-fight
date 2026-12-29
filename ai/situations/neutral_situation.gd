@@ -10,6 +10,8 @@ extends CpuSituation
 
 ## Room to the edge from which it jumps across a gap, in units.
 const CROSS_ROOM := 24.0
+## How much further away a character with projectiles likes to be, at full [member CpuPersonality.zoning].
+const ZONING_DISTANCE := 45.0
 ## The widest hazard it jumps over, in units.
 const HOP_OVER := 45.0
 
@@ -61,12 +63,19 @@ func _think(cpu: CpuController) -> void:
 
 	var direction := cpu.toward_target()
 	var gap := cpu.gap_to_target()
+	var zoning := cpu.personality.zoning if cpu.book.shoots else 0.0
+	if t.intangible_left < 8 and gap > 20.0:
+		for option in cpu.shot_options():
+			tactics.append(Tactic.new(StringName("shoot " + option.profile.slot), 0.9 + zoning * 1.2 + cpu.option_value(option) * 0.4,
+					func(plan: InputPlan) -> void: cpu.build_attack(plan, option), true, option))
+	if cpu.needs_refill() and gap > 35.0 and cpu.fighter.grounded:
+		tactics.append(Tactic.new(&"refill", 1.8 + zoning, func(plan: InputPlan) -> void: plan.tilt(cpu.book.supplied.slot, me.facing)))
 	var their_reach := cpu.target_book.quick_reach(12)
 	var my_reach := cpu.book.quick_reach(12)
 	var ideal := their_reach + 4.0
 	if my_reach > their_reach:
 		ideal = (my_reach + their_reach) * 0.5 + 2.0
-	ideal += cpu.spacing_noise() - aggression * 6.0
+	ideal += cpu.spacing_noise() - aggression * 6.0 + zoning * ZONING_DISTANCE
 	if t.is_shielding() and p.move_pool >= CpuController.GRAB_TIER and cpu.book.get_profile(Moveset.GRAB):
 		# A shield is an invitation to walk up and grab.
 		ideal = minf(ideal, cpu.book.get_profile(Moveset.GRAB).reach.end.x - me.hurt_half_width() - 3.0)

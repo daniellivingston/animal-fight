@@ -50,6 +50,10 @@ var dash_grab: MoveProfile
 ## The throws this moveset has. Not in [member profiles]: they need a grab first.
 var throws: Array[MoveProfile] = []
 var up_special: MoveProfile
+## Whether any move fires projectiles.
+var shoots := false
+## The first move that needs refills (see [member MoveData.supply]), or null.
+var supplied: MoveProfile
 ## Startup of the fastest grounded attack (grabs don't count).
 var fastest_startup := 99
 
@@ -77,6 +81,9 @@ func _init(p_moveset: Moveset) -> void:
 		var profile := MoveProfile.new(slot, move)
 		_by_slot[slot] = profile
 		profiles.append(profile)
+		shoots = shoots or profile.shoots
+		if move.supply > 0 and not supplied:
+			supplied = profile
 	for slot in GROUND_SLOTS:
 		if _by_slot.has(slot):
 			ground.append(_by_slot[slot])

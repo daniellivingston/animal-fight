@@ -79,6 +79,8 @@ var reaction_delay := 0
 var threat_in := -1
 var threat_end := -1
 var threat_id := -1
+## The projectile that is the threat, or null when it's an attack.
+var threat_shot: FighterSnapshot.Shot
 ## Frames until the stage's hazard can hit (0: it does), once this CPU has had
 ## time to see the warning. -1: nothing to see.
 var hazard_in := -1
@@ -232,6 +234,7 @@ func _perceive() -> void:
 	_choose_target()
 	threat_in = -1
 	threat_end = -1
+	threat_shot = null
 	if target_index < 0:
 		return
 	# Delayed view: reaction time plus a jitter re-rolled on each new thing the
@@ -259,6 +262,7 @@ func _perceive() -> void:
 	_safe_after.clear()
 	_r3_budget = R3_BUDGET
 	_detect_threat()
+	_detect_shots()
 	if params.adaptation > 0.0 and _previous_target.is_valid():
 		habits.observe(_previous_target, target, me, stage)
 
@@ -300,7 +304,9 @@ func _detect_threat() -> void:
 	var move_profile := target_book.get_profile(target.move_slot)
 	if not move_profile or not move_profile.has_hitboxes() or target.state_frame >= move_profile.active_end:
 		return
-	_fill_my_path(move_profile.active_end - target.state_frame + 1)
+	if move_profile.only_if_watching and not _watching(me, target):
+		return
+	_fill_my_path(PATH_FRAMES if move_profile.shoots else move_profile.active_end - target.state_frame + 1)
 	var no_path := PackedVector2Array()
 	var attacker_path := no_path if target.grounded else predicted_path()
 	var shift := move_profile.displacement[mini(target.state_frame, move_profile.total)]
@@ -310,8 +316,29 @@ func _detect_threat() -> void:
 	if t < 0:
 		return
 	threat_in = t
-	threat_end = move_profile.active_end - target.state_frame
+	threat_end = maxi(move_profile.active_end - target.state_frame, t)
 	threat_id = target.state_started * 8 + target.index
+
+
+## Whether a projectile it has seen will reach this fighter if it stays put,
+## before any attack does.
+func _detect_shots() -> void:
+	if target.shots.is_empty():
+		return
+	_fill_my_path(PATH_FRAMES)
+	for shot in target.shots:
+		var t := shot.first_contact(reaction_delay, _my_path, me.hurt + THREAT_MARGIN)
+		if t < 0 or threat_in >= 0 and threat_in <= t:
+			continue
+		threat_in = t
+		threat_end = t + 2
+		threat_id = -shot.id - 2
+		threat_shot = shot
+
+
+## Whether [param watcher] is looking [param other]'s way.
+static func _watching(watcher: FighterSnapshot, other: FighterSnapshot) -> bool:
+	return (other.position.x - watcher.position.x) * watcher.facing >= 0.0
 
 
 func _fill_my_path(frames: int) -> void:
@@ -392,8 +419,10 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 			if tier < 3 and me.grounded and target.grounded:
 				return false
 		MoveProfile.Category.SPECIAL:
-			# Specials as attacks only out of shield (helpless risk), from tier 5.
-			if tier < 5 or not is_shielding():
+			# Recoveries as attacks only out of shield (helpless risk), from tier 5.
+			if move_profile.ends_in_helpless and (tier < 5 or not is_shielding()):
+				return false
+			if tier < 2 or offstage:
 				return false
 		MoveProfile.Category.GRAB:
 			# Out of shield needs tier 5 like everything else (approaches_now).
@@ -403,6 +432,11 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 				return false
 		MoveProfile.Category.THROW:
 			return false
+	if move_profile.only_if_watching and not _watching(target, me):
+		return false
+	# Out of ammunition, it would only refill.
+	if move_profile.move.supply > 0 and fighter.supply_used >= move_profile.move.supply:
+		return false
 	# A helpless move near the edge can carry the fighter off for good.
 	if move_profile.ends_in_helpless and stage and stage.edge_distance(me.position.x) < 45.0:
 		return false
@@ -416,6 +450,22 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 ## fighter's state allows right now.
 func hit_options(approaches: int, within: int, offstage_ok: bool = false) -> Array[MoveBook.Option]:
 	return hit_options_against(predicted_path(), approaches, within, offstage_ok)
+
+
+## Ways to hit the target with a projectile, from any distance.
+func shot_options() -> Array[MoveBook.Option]:
+	if not book.shoots or not has_target():
+		return []
+	var approaches := approaches_now() & (1 << MoveBook.Approach.STAND | 1 << MoveBook.Approach.TURN | 1 << MoveBook.Approach.AIR)
+	if approaches == 0:
+		return []
+	var filter := func(p: MoveProfile) -> bool: return p.shoots and allowed_move(p)
+	return book.moves_hitting(me, target, predicted_path(), PATH_FRAMES, stage, approaches, filter, _jump_paths)
+
+
+## Whether a move of its own has run out of supply (see [member MoveData.supply]).
+func needs_refill() -> bool:
+	return book.supplied and fighter.supply_used >= book.supplied.move.supply
 
 
 ## [method hit_options] against a given target path (e.g. where a ledge getup ends).
@@ -548,7 +598,7 @@ func option_value(option: MoveBook.Option, kill_bonus: float = 6.0) -> float:
 	var kill_key := Vector2i(move_profile.get_instance_id(), option.facing)
 	if not _kills.has(kill_key):
 		_kills[kill_key] = throw_kills(option.facing) if move_profile.is_grab \
-				else move_profile.kills(target, option.facing, stage)
+				else move_profile.kills(target, toward_target() if move_profile.strongest.away else option.facing, stage)
 	if _kills[kill_key]:
 		value += kill_bonus
 		if profile and profile.kill_moves.has(move_profile.slot):
@@ -682,7 +732,10 @@ func build_attack(target_plan: InputPlan, option: MoveBook.Option, charge: int =
 			target_plan.jump_aerial(slot, me.facing, option.delay, option.drift, maxi(option.frames - option.delay, 0))
 			target_plan.hold_until(InputPlan.Until.GROUNDED, move_profile.total)
 		MoveBook.Approach.AIR:
-			target_plan.aerial(slot, me.facing, option.drift, option.frames)
+			if move_profile.is_special:
+				target_plan.special(InputPlan.special_stick(slot, me.facing), option.drift, option.frames)
+			else:
+				target_plan.aerial(slot, me.facing, option.drift, option.frames)
 			target_plan.hold_until(InputPlan.Until.GROUNDED, move_profile.total)
 		MoveBook.Approach.OUT_OF_SHIELD:
 			if move_profile.is_grab:

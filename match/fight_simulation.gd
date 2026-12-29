@@ -61,7 +61,11 @@ static func checksum(state: Array) -> int:
 		var speed: Vector2 = fighter[7] + fighter[8]
 		values.append_array([fighter[0], fighter[1], fighter[6], fighter[12], fighter[16], fighter[17],
 				fighter[20], fighter[21], roundi(position.x * 1000.0), roundi(position.y * 1000.0),
-				roundi(speed.x * 100.0), roundi(speed.y * 100.0), roundi(fighter[14] * 100.0), roundi(fighter[15] * 100.0)])
+				roundi(speed.x * 100.0), roundi(speed.y * 100.0), roundi(fighter[14] * 100.0), roundi(fighter[15] * 100.0),
+				fighter[41]])
+		for shot: Array in fighter[40]:
+			var at: Vector2 = shot[4]
+			values.append_array([shot[3], shot[6], roundi(at.x * 100.0), roundi(at.y * 100.0)])
 	values.append_array(state[-1])
 	return hash(values) & 0xffffffff
 

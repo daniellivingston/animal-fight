@@ -82,6 +82,17 @@ class Plan:
 		return stage.home_direction(position, radius)
 
 
+	## Where an up special that goes wherever the stick points should head from
+	## [param position]: the hanging spot under the nearer ledge, or just over its edge.
+	func aim(position: Vector2, stage: StageModel, stats: FighterStats) -> Vector2:
+		var ledge := stage.ledge_toward(position)
+		var side := stage.ledge_sides[ledge]
+		var goal := stage.ledge_points[ledge] + Vector2(side * stats.radius * 0.5, -stats.height * 0.8)
+		if steer_high:
+			goal = stage.ledge_points[ledge] + Vector2(-side * 8.0, 6.0)
+		return (goal - position).normalized()
+
+
 ## What the fighter is like at the start of a plan.
 class Start:
 	var body: Predict.Body
@@ -128,6 +139,8 @@ class SimState:
 	var move_frame := 0
 	var dodge_frame := 0
 	var dodge_direction := Vector2.ZERO
+	## Where an aimed up special goes.
+	var aim := Vector2.ZERO
 	## Frames simulated so far.
 	var i := 0
 
@@ -141,6 +154,7 @@ class SimState:
 		s.move_frame = move_frame
 		s.dodge_frame = dodge_frame
 		s.dodge_direction = dodge_direction
+		s.aim = aim
 		s.i = i
 		return s
 
@@ -230,13 +244,21 @@ static func _step(s: SimState, start: Start, plan: Plan, stage: StageModel) -> i
 					physics = 0
 				elif special.is_in_motion(frame):
 					body.fast_falling = false
-					vx = special.motion_velocity.x * s.facing + stick_x * special.motion_steer
+					if frame == special.motion_start and special.motion_aim_speed > 0.0:
+						s.aim = plan.aim(body.position, stage, stats)
+						if absf(s.aim.x) >= InputTracker.STICK_DEADZONE:
+							s.facing = 1 if s.aim.x > 0.0 else -1
+					var motion := special.launch_velocity(s.facing, s.aim)
+					vx = motion.x + stick_x * special.motion_steer
 					if not special.gravity_during_motion or frame == special.motion_start:
-						vy = special.motion_velocity.y
+						vy = motion.y
 						physics = 0
 					else:
 						vy = maxf(vy - stats.gravity, -stats.fall_speed)
 						physics = 0
+				elif frame == special.motion_end + 1 and special.has_motion():
+					vx *= special.motion_end_speed
+					vy *= special.motion_end_speed
 			Phase.HELPLESS:
 				physics = 2
 			Phase.DODGE:
@@ -307,24 +329,34 @@ static func _grabs_ledge(body: Predict.Body, stage: StageModel) -> bool:
 
 
 ## How far an up special carries a fighter with [param stats] from a standstill
-## (x: horizontal reach steering forward, y: rise), cached.
+## (x: horizontal reach steering forward, y: rise), cached. For one that goes
+## wherever the stick points, each as if it pointed there.
 static func special_reach(special: MoveData, stats: FighterStats) -> Vector2:
 	var key := [special, stats]
 	if _reach_cache.has(key):
 		return _reach_cache[key]
+	var reach := _fly_special(special, stats, Vector2(0.0, 1.0))
+	if special.motion_aim_speed > 0.0:
+		reach.x = _fly_special(special, stats, Vector2(1.0, 0.0)).x
+	_reach_cache[key] = reach
+	return reach
+
+
+static func _fly_special(special: MoveData, stats: FighterStats, aim: Vector2) -> Vector2:
 	var body := Predict.Body.new(stats)
 	var reach := Vector2.ZERO
 	for frame in range(2, special.total_frames + 40):
 		if frame <= special.total_frames and special.is_in_motion(frame):
-			body.velocity_self = Vector2(special.motion_velocity.x + special.motion_steer, special.motion_velocity.y)
+			body.velocity_self = special.launch_velocity(1, aim) + Vector2(special.motion_steer, 0.0)
 		else:
+			if frame == special.motion_end + 1:
+				body.velocity_self *= special.motion_end_speed
 			Predict.gravity(body)
 			Predict.drift(body, 1.0, Fighter.HELPLESS_DRIFT if frame > special.total_frames else 1.0)
 		body.position += body.velocity_self
 		reach.y = maxf(reach.y, body.position.y)
 		if body.position.y >= -stats.height:
 			reach.x = maxf(reach.x, body.position.x)
-	_reach_cache[key] = reach
 	return reach
 
 

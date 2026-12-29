@@ -98,6 +98,8 @@ Changed from the plan's starting table: level 3 (reaction 34→32, follow-throug
 
 Also per level (see `CpuDifficulty.STARTING_VALUES`): extrapolation 0 → 1, spacing error 8 → 0.5 units, timing error 6 → 0.5 frames, combo depth 0/0/0/1/1/1/2/2/4, smash charge from level 5, tech mix-up, ledge mix-up, anticipation from level 5, adaptation from level 6, and mash interval never/never/13/11/9/7.5/6/4.5/3 frames.
 
+**Projectiles and specials.** `FighterSnapshot.shots` shows a fighter's projectiles, as late as everything else. `_detect_shots()` follows each one from where it was seen; if it will arrive, it's a threat like an attack (`threat_shot`), and Defend can also send it back with a reflecting move. `MoveProfile.first_contact()` includes the flight of a move's own projectiles, so every hit query knows when they arrive. In Neutral and Edgeguard, `shot_options()` looks for shots from any distance; `CpuPersonality.zoning` makes a character shoot more and stay up to 45 units further away. A CPU never fires an empty supply at someone (it refills once there's room), doesn't use an `only_if_watching` move on someone's back, and looks away from one when it can. Neutral, side and down specials need tier 2 and are never used offstage; specials that end helpless need tier 5 and a shield, as before.
+
 **Move tiers.** 0: jab, tilts, dash attack. 1: + smash attacks. 2: + aerials when either fighter is airborne, full-hop aerials, standing grabs. 3: + short-hop aerials, pummels. 4: + charged smash punishes, dash grabs. 5: + out of shield (jump-cancelled up smash, up special, grab, aerials). 6-8: deeper combos, dash dancing; everything at 8.
 **Recovery tiers.** 0-1: one fixed pattern. 2: + other jump timings. 3: + steering high over the stage. 4: + air dodges. 5: + delayed drift, up to six candidate plans. 6+: + jumping straight away, avoiding the edgeguarder. 8: fights back.
 **Edgeguard appetite.** ≥ 0.1 covers the ledge from the stage, ≥ 0.25 times hits on ledge getups, ≥ 0.35 dives offstage (more often higher up), ≥ 0.7 steals and holds the ledge.
@@ -153,6 +155,7 @@ The Web build hasn't been benchmarked yet; GDScript on the web is expected to be
 ## Known limitations
 
 - `StageModel` treats solid ground as boxes; corners count as floor only near the edge (0.3 × the body radius), which is conservative.
-- Specials other than up special, ledge attacks and getup attacks don't exist yet. When they're added to a moveset, the hit query picks them up, but their macros and any special handling still need adding.
+- Ledge attacks and getup attacks don't exist yet. When they're added, the hit query picks them up, but their macros and any special handling still need adding.
+- Projectiles are predicted without the ground in the way.
 - Habit adaptation drives ledge-trap positioning only.
 - No rollback state save/load.

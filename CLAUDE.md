@@ -29,6 +29,7 @@ CPU players in docs/ai.md; online play in docs/netcode.md.
   (never their live state, inputs or controllers). `RecoveryPlanner`/`Predict` mirror the fighter physics frame
   by frame: when movement, air dodge, up special or ledge-grab rules change, update them too (the recovery
   fidelity test catches drift). docs/ai.md has the rules (R0-R7) and the level table.
+- Projectiles are plain values in `Fighter.projectiles` (`ProjectileData` on a move, `Projectile` in flight): moved by their owner's tick, resolved in `HitResolver`, drawn by `ProjectileViews`. The options for special moves are listed in docs/physics.md ("Special moves"); add new ones as data on `HitboxData`/`MoveData`, not as code for one character.
 - A grab is a pair of states (`HoldingState` on the holder, `GrabbedState` on the victim). Start and end it only through
   `Fighter.catch_fighter()`, `hand_over()`, `release()` and `let_go()`, so both sides always agree.
 - Online play rewinds and replays frames, so all simulation state must be saved: a new field in `Fighter` goes into

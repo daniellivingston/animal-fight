@@ -4,7 +4,8 @@ class_name HitResolver
 ## Runs once per frame after every fighter has moved. All hits are detected
 ## before any is applied, so two attacks that connect on the same frame trade.
 ## Hits beat grabs: grabs are applied last, and only by fighters that weren't
-## hit. Pummels and throws go through here too, for the same reason.
+## hit. Pummels and throws go through here too, for the same reason. An attack
+## that touches a projectile stops it (or sends it back) before it can hit.
 
 
 ## Detects and applies this frame's hits between [param fighters].
@@ -12,6 +13,7 @@ class_name HitResolver
 static func resolve(fighters: Array[Fighter], damage_multiplier: float) -> void:
 	var hits: Array[Dictionary] = []
 	var grabs: Array[Dictionary] = []
+	var shots := _touching_projectiles(fighters)
 	for attacker in fighters:
 		var attack := attacker.current_attack()
 		if not attack:
@@ -20,9 +22,9 @@ static func resolve(fighters: Array[Fighter], damage_multiplier: float) -> void:
 		if hitboxes.is_empty():
 			continue
 		for victim in fighters:
-			if victim == attacker or attack.has_hit(victim) or not victim.can_be_hit():
+			if victim == attacker or not victim.can_be_hit():
 				continue
-			var hit := _first_contact(hitboxes, victim)
+			var hit := _first_contact(_able_to_hit(hitboxes, attacker, attack, victim), victim)
 			if not hit.is_empty():
 				hit["attacker"] = attacker
 				hit["attack"] = attack
@@ -34,6 +36,8 @@ static func resolve(fighters: Array[Fighter], damage_multiplier: float) -> void:
 
 	for hit in hits:
 		_apply(hit["attacker"], hit["attack"], hit["victim"], hit["hitbox"], hit["shield"], damage_multiplier)
+	for shot in shots:
+		_apply_projectile(shot["owner"], shot["projectile"], shot["victim"], shot["shield"], damage_multiplier)
 	for grab in grabs:
 		_apply_grab(grab, grabs, damage_multiplier)
 	for fighter in fighters:
@@ -75,6 +79,60 @@ static func hit_by_stage(hitbox: ActiveHitbox, facing: int, hazard_name: String,
 	return true
 
 
+## The hitboxes that may still hit [param victim]: not of a group that already has,
+## nor meant for someone who is watching while it looks away.
+static func _able_to_hit(hitboxes: Array[ActiveHitbox], attacker: Fighter, attack: AttackState, victim: Fighter) -> Array[ActiveHitbox]:
+	var able: Array[ActiveHitbox] = []
+	for hitbox in hitboxes:
+		if attack.has_hit(victim, hitbox.data.group):
+			continue
+		if hitbox.data.only_if_watching and not victim.is_watching(attacker):
+			continue
+		able.append(hitbox)
+	return able
+
+
+## Lets attacks knock projectiles away or send them back, and returns what the
+## others touch: an owner, a projectile and a victim each.
+static func _touching_projectiles(fighters: Array[Fighter]) -> Array[Dictionary]:
+	var touching: Array[Dictionary] = []
+	for owner in fighters:
+		if owner.projectiles.is_empty():
+			continue
+		for shot: Projectile in owner.projectiles.duplicate():
+			if _is_stopped(shot, owner, fighters):
+				continue
+			var ball := ActiveHitbox.new(shot.data.hit, shot.previous, shot.position)
+			for victim in fighters:
+				if victim == owner or not victim.can_be_hit():
+					continue
+				var hit := _first_contact([ball], victim)
+				if not hit.is_empty():
+					touching.append({"owner": owner, "projectile": shot, "victim": victim, "shield": hit["shield"]})
+					break
+	return touching
+
+
+## Whether somebody's attack meets [param shot]. It then vanishes, or belongs to whoever sent it back.
+static func _is_stopped(shot: Projectile, owner: Fighter, fighters: Array[Fighter]) -> bool:
+	for fighter in fighters:
+		if fighter == owner:
+			continue
+		for hitbox in fighter.get_active_hitboxes():
+			var data := hitbox.data
+			if data.grab or _segment_distance(hitbox.from, hitbox.to, shot.previous, shot.position) > data.radius + shot.data.hit.radius:
+				continue
+			if data.reflects and shot.data.reflectable:
+				owner.projectiles.erase(shot)
+				shot.reflect(fighter.facing)
+				fighter.projectiles.append(shot)
+				return true
+			if data.damage + Projectile.PRIORITY_RANGE >= shot.damage():
+				owner.projectiles.erase(shot)
+				return true
+	return false
+
+
 ## The highest-priority hitbox touching [param victim]'s shield or hurtbox.
 static func _first_contact(hitboxes: Array[ActiveHitbox], victim: Fighter) -> Dictionary:
 	var hurt := victim.get_hurt_segment()
@@ -98,29 +156,53 @@ static func _first_contact(hitboxes: Array[ActiveHitbox], victim: Fighter) -> Di
 # be in hitstun from the other hit when this one is applied.
 static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitbox: HitboxData,
 		on_shield: bool, damage_multiplier: float) -> void:
-	attack.mark_hit(victim)
-	var move_id := attack.slot
-	var stale := attacker.stale_queue.multiplier(move_id)
+	attack.mark_hit(victim, hitbox.group)
+	var stale := attack.use_staleness(on_shield)
 	var base_damage := hitbox.damage * attack.charge_multiplier()
 
 	var info := HitInfo.new()
 	info.attacker_name = attacker.data.display_name
 	info.move_name = attack.move.display_name
 	info.stale_multiplier = stale
-	info.damage = base_damage * stale * damage_multiplier
+	info.damage = base_damage if hitbox.exact_damage else base_damage * stale * damage_multiplier
 
 	if on_shield:
 		info.shielded = true
 		info.hitlag = SmashFormulas.hitlag_frames(base_damage * stale, hitbox.hitlag_multiplier, false, true)
-		attacker.stale_queue.push(move_id, true)
 		attacker.enter_hitlag(info.hitlag)
 		victim.receive_shield_hit(info, hitbox, base_damage * stale, attacker.global_position.x)
 		return
 
-	_launch_info(info, attacker.percent, attacker.facing, victim, hitbox, base_damage, stale)
-	attacker.stale_queue.push(move_id)
+	var facing := attacker.facing
+	if hitbox.away and victim.global_position.x != attacker.global_position.x:
+		facing = 1 if victim.global_position.x > attacker.global_position.x else -1
+	_launch_info(info, attacker.percent, facing, victim, hitbox, base_damage, stale)
 	attacker.enter_hitlag(info.hitlag)
 	victim.receive_hit(info, hitbox, attacker)
+
+
+## A projectile that hits is used up. Only the victim freezes in hitlag. Its own
+## maker's staleness counts; sent back, it is always fresh.
+static func _apply_projectile(owner: Fighter, shot: Projectile, victim: Fighter, on_shield: bool, damage_multiplier: float) -> void:
+	owner.projectiles.erase(shot)
+	var own := shot.maker == owner
+	var stale := owner.stale_queue.multiplier(shot.slot) if own else 1.0
+	var base_damage := shot.damage()
+	var data := shot.data.hit
+	if own:
+		owner.stale_queue.push(shot.slot, on_shield)
+	var info := HitInfo.new()
+	info.attacker_name = owner.data.display_name
+	info.move_name = shot.maker.moveset.get_move(shot.slot).display_name
+	info.stale_multiplier = stale
+	info.damage = base_damage if data.exact_damage else base_damage * stale * damage_multiplier
+	if on_shield:
+		info.shielded = true
+		info.hitlag = SmashFormulas.hitlag_frames(base_damage * stale, data.hitlag_multiplier, false, true)
+		victim.receive_shield_hit(info, data, base_damage * stale, Units.to_meters(shot.previous.x))
+		return
+	_launch_info(info, owner.percent, shot.direction(), victim, data, base_damage, stale)
+	victim.receive_hit(info, data, owner)
 
 
 ## Fills [param info]'s knockback, angle, hitstun and hitlag for an unshielded hit.
@@ -134,6 +216,9 @@ static func _launch_info(info: HitInfo, attacker_percent: float, facing: int, vi
 			SmashFormulas.rage(attacker_percent))
 	if crouching:
 		knockback *= SmashFormulas.CROUCH_CANCEL_KNOCKBACK
+	info.jackpot = hitbox.jackpot_percent >= 0 and floori(victim.percent) == hitbox.jackpot_percent
+	if info.jackpot:
+		knockback *= hitbox.jackpot
 
 	var angle := float(hitbox.angle)
 	if hitbox.angle == SmashFormulas.SAKURAI_ANGLE:
