@@ -114,7 +114,7 @@ class Sculpt:
         pr = np.maximum((dv*dv).sum(-1)-al*al, 0); j = np.argmin(al*al/stretch**2+pr, 1); r = np.arange(len(V))
         return ids, nb[r, j], al[r, j]/(size*stretch), np.sqrt(pr[r, j])/size
     def paint(s, blend=.022, dab=.075, dab_n=.55, seed=1, pattern=None, stretch=2.6, contrast=1.0, dab_v=.07,
-              furry=('fur',), clump=.075, clump_h=.030, chisel=.55, chisel_size=.20):
+              furry=('fur',), clump=.075, clump_h=.030, chisel=.55, chisel_size=.20, tip_v=.42, dab_h=.04):
         rng = np.random.default_rng(seed); V, N = s.V, s.N; vs = V.astype(np.float32)
         W = np.zeros(len(V)); C = np.zeros((len(V), 3)); ax = np.zeros((len(V), 3)); best = np.full(len(V), 9e9)
         s.reg = {}; s.tw = {}
@@ -147,10 +147,10 @@ class Sculpt:
         disp = sm(disp); s.V = V+N*disp[:, None]
         V = s.V; Nm = s.remesh_normals(); s.fw = fw
         # brush dabs: each dab gets one normal and one value, like a loaded brush laid on the form
-        Nd = Nm.copy(); val = tip*.42; hue = tip*.05
+        Nd = Nm.copy(); val = tip*tip_v; hue = tip*.05
         for size, amt in ((dab, 1.0), (dab*.45, .6)):
             ids, pk, u, w = s.seeds(rng, size, stretch, fl); Nd += dab_n*amt*Nm[ids][pk]
-            val += rng.normal(size=len(ids))[pk]*dab_v*amt; hue += rng.normal(size=len(ids))[pk]*.04*amt
+            val += rng.normal(size=len(ids))[pk]*dab_v*amt; hue += rng.normal(size=len(ids))[pk]*dab_h*amt
         s.Ns = Nd/np.linalg.norm(Nd, axis=1, keepdims=True)
         # painted light: warm top, cool under, dark creases, bright worn edges
         up = s.Ns[:, 1]; L = C*(1+val[:, None])

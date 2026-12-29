@@ -53,6 +53,7 @@ for it in job['meshes']:
         iris = np.array(e['iris'])**2.2; shade = np.clip(1.15-.9*(P @ up2), .35, 1.7); col[ir] = iris*shade[ir, None]
         rim = (cs > 0) & (ph >= .68) & (ph < .80); col[rim] = iris*.12
         if e['pupil'] == 'slit': pu = (cs > 0) & ((P @ side)**2/.12**2+(P @ up2)**2/.62**2 < 1)
+        elif e['pupil'] == 'oval': pu = (cs > 0) & ((P @ side)**2/(e['psize']*.62)**2+(P @ up2)**2/e['psize']**2 < 1)
         elif e['pupil'] == 'bar': pu = (cs > 0) & ((P @ side)**2/.5**2+(P @ up2)**2/.2**2 < 1)
         else: pu = (cs > 0) & (ph < e['psize'])
         col[pu] = .004
