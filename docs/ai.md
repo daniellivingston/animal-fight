@@ -27,7 +27,7 @@ Each rule fixes a documented Smash CPU flaw (plans/cpu-ai.md §1.5).
 | **R4 Defence costs something** | Shield HP, dodge intangibility frames and the air dodge are scored; hitstun cancels are used only against a perceived follow-up. |
 | **R5 Frame data, not habits** | Punish windows come from `frames_until_actionable()`; combos check true-combo timing against the predicted launch at the current percent; KOs are estimated by following the launch to the blast zone. |
 | **R6 Even targeting** | Targets are scored from snapshots only (distance, threat, percent, alive). Nothing asks who controls a fighter. Offstage dives are claimed in `AiWorld`, so only one CPU dives at a time. |
-| **R7 Stage-agnostic** | `StageModel` reads any `Stage`: solid boxes from its collision shapes, soft platforms, ledges, blast zone. No per-stage code. |
+| **R7 Stage-agnostic** | `StageModel` reads any `Stage`: solid boxes from its collision shapes, soft platforms, ledges, blast zone, moving pieces, wind and grip. No per-stage code. |
 
 **Level 9 vs Smash's level 9.** Smash's level 9 defends with one-frame reactions. Ours reacts in 10-12 frames (human visual reaction is about 15-25), extrapolates and anticipates, so it plays strongly but can be beaten with fast moves and mix-ups.
 The hidden **level 10** ("frame-perfect", debug builds only) is the Smash-faithful version: 1-frame reactions, no errors.
@@ -50,7 +50,7 @@ Entering a situation about the fighter's own state (Recover, Ledge, GroundedDown
 | `ai/cpu_controller.gd` | Level, mode, RNG, perception, shared helpers (hit queries, the R3 check, softmax pick, follow-through), debug lines. |
 | `ai/ai_world.gd`, `ai/fighter_snapshot.gd` | Snapshot ring buffer (64 frames) and what a snapshot holds. |
 | `ai/move_profile.gd`, `ai/move_book.gd` | Per-move timing, reach, motion, safety, knockback and KO estimates; the hit query (`moves_hitting`) for each way of starting a move (standing, turning, dashing, short hop, full hop, in the air, out of shield). |
-| `ai/stage_model.gd` | Stage geometry and queries, including `home_direction()`, the recovery drift rule shared by the planner and the inputs. |
+| `ai/stage_model.gd` | Stage geometry and queries, including `home_direction()`, the recovery drift rule shared by the planner and the inputs. A stage has one or more *grounds*, each with a ledge at both ends; "home" is the nearest one. `refresh()` follows pieces, wind and grip every frame. |
 | `ai/predict.gd` | Trajectories with the fighter's own gravity, fall speed, drift and launch decay, including the grounded slide (traction) and tumble landings (knockdown or bounce; techs aren't predicted). |
 | `ai/recovery_planner.gd` | Anytime search over recovery plans, frame by frame, with the game's ledge-grab rules. |
 | `ai/input_plan.gd` | Input macros. |
@@ -73,11 +73,11 @@ Gameplay additions for the AI: `FighterState.frames_until_actionable()` and `int
 - **GroundedDown.** Get up in place or roll toward or away (never off the stage), mixed by level.
 - **Respawn.** Waits 20-240 frames (shorter at high levels), drops away from the opponent; high levels wait while the opponent attacks below.
 - **Defend.** Rolls `defend_chance` once per perceived threat, then picks among options that actually cover the threat's frames: shield (cost: shield HP), spot dodge, roll away (room permitting), jump away, beating it out with a faster move; against a grab (which shields don't stop), the same without the shield, also from inside a shield; in the air, air dodge, drift away, double jump, aerial. `defend_quality` decides between the best-scored and a random option. Anticipation: pre-emptive shield when an opponent runs in inside its reach.
-- **Hazard.** In the zone of a stage hazard that has given its warning (seen after the usual reaction time): walks out toward the middle, or shields when it's too late. Whether it notices is rolled once per warning, from 25% at skill 0 to always at skill 1.
+- **Hazard.** In the zone of a stage hazard that has given its warning (seen after the usual reaction time): walks out toward the middle, or shields when it's too late (unless the hazard can't be shielded: `StageHazard.blockable()`). Whether it notices is rolled once per warning, from 25% at skill 0 to always at skill 1. A CPU that noticed doesn't walk, run or lunge into the zone either (`room_before()`), and hops over a narrow one that's already open.
 - **Punish.** Rolls `punish_chance` once per window. Any option that lands after the target's intangibility and before it can act, KO moves and charged smashes (by `smash_charge`) preferred; dashes in for long windows.
 - **Advantage.** After its own hit, true-combo follow-ups up to `combo_depth`; otherwise waits under the landing spot.
 - **Edgeguard.** Hits returning opponents from the stage, times smashes for the end of ledge getup intangibility, waits at the spot the opponent's likely getup ends (habit model), steals the ledge from a standstill (appetite ≥ 0.7), and dives with an aerial (appetite ≥ 0.35) only when R3 passes and no other CPU is diving.
-- **Neutral.** Every `decision_interval` frames: attacks the hit query finds (low levels favour dash attacks, like Melee CPUs), otherwise works toward a preferred range (outside the opponent's quick reach, inside its own, with spacing error; grab range if the opponent is seen shielding and the level can grab), with walk/run/back off/shield bait/dash dance/wait and platform jumps and drops. Runs and walks are limited by the room to the edge.
+- **Neutral.** Every `decision_interval` frames: attacks the hit query finds (low levels favour dash attacks, like Melee CPUs), otherwise works toward a preferred range (outside the opponent's quick reach, inside its own, with spacing error; grab range if the opponent is seen shielding and the level can grab), with walk/run/back off/shield bait/dash dance/wait and platform jumps and drops. Runs and walks are limited by the room to the edge. When the opponent is on another ground, it walks up to the gap and jumps it; in a pit (a sunken stone) it hops out.
 
 ## Levels
 
@@ -105,16 +105,16 @@ Also per level (see `CpuDifficulty.STARTING_VALUES`): extrapolation 0 → 1, spa
 ## Personalities and profiles
 
 `CpuPersonality` weights (-1 to 1) bias tactic scores: aggression (approach vs wait), air preference, risk (smashes), defence style (shield vs dodge), edgeguard appetite and patience (ledge, getup and respawn timing).
-Each CPU copies its character's personality with ±0.15 random variation per match, so two CPU Cats don't play alike.
+Each CPU copies its character's personality with ±0.15 random variation per match, so two CPU tigers don't play alike.
 
 | Profile | Characters | Style |
 |---|---|---|
-| `all_rounder` | Cat, Husky | Likes aerials, a little aggressive. |
-| `bear` | Bear | Grounded, smash-happy, shields; kill moves forward and up smash; never down airs offstage. |
-| `speedster` | Fox, Shiba Inu | Rushes in, dodges rather than shields, impatient, recovers low. |
-| `rushdown` | Wolf, White Horse | Pressure and risky kills. |
-| `floaty` | Deer, Alpaca | Fights in the air, waits, recovers high. |
-| `heavy` | Donkey, Stag, Horse, Cow, Bull | Patient, shields, big punishes; never down airs offstage. |
+| `all_rounder` | Chimpanzee, kangaroo, cobra | Likes aerials, a little aggressive. |
+| `bruiser` | Grizzly | Grounded, smash-happy, shields; kill moves forward and up smash; never down airs offstage. |
+| `speedster` | Puma | Rushes in, dodges rather than shields, impatient, recovers low. |
+| `rushdown` | Tiger, wolverine, cassowary | Pressure and risky kills. |
+| `floaty` | Golden eagle | Fights in the air, waits, recovers high. |
+| `heavy` | Gorilla, rhino, crocodile | Patient, shields, big punishes; never down airs offstage. |
 
 A CPU plays fine without a profile: everything else comes from the moveset, stats and stage.
 
@@ -126,12 +126,12 @@ Rollback support (`save_state`/`load_state` for the RNG, plan and situation stat
 
 ## Tests and the ladder
 
-`tests/run_tests.gd` covers (§2.14): every input macro and its gotchas, the perception delay, move profiles against the moveset data, `Predict` against a real launch, the hit query against `HitResolver` (≥ 95% agreement), determinism and input validity, reaction timing (level 3 slower than 9, never sooner than the reaction time), punishes (level 9 ≥ 90%, level 1 ≤ 20%), no self-destructs in 60 s per level against a stand dummy, the recovery grid (level 9 ≥ 98%, level 1 ≥ 80% of starts the planner says are recoverable), recovery plans playing out in the game as simulated, level 9 DI surviving a hit that kills a dummy without DI, grabbing a shield dummy (never at levels 1-2, ≥ 90% within 5 s at level 9), mashing out faster at higher levels and never before the reaction time, and not shielding a grab it sees.
+`tests/run_tests.gd` covers (§2.14): every input macro and its gotchas, the perception delay, move profiles against the moveset data, `Predict` against a real launch, the hit query against `HitResolver` (≥ 95% agreement), determinism and input validity, reaction timing (level 3 slower than 9, never sooner than the reaction time), punishes (level 9 ≥ 90%, level 1 ≤ 20%), no self-destructs in 60 s per level against a stand dummy, the recovery grid (level 9 ≥ 98%, level 1 ≥ 80% of starts the planner says are recoverable), recovery plans playing out in the game as simulated, level 9 DI surviving a hit that kills a dummy without DI, grabbing a shield dummy (never at levels 1-2, ≥ 90% within 5 s at level 9), mashing out faster at higher levels and never before the reaction time, not shielding a grab it sees, getting out of five stages' hazards (level 9 is hit at most 2 times in 16), jumping the gaps of the Outback and Tokyo, and getting back to every ledge of every stage.
 
 A **self-destruct** is a KO after the fighter stood on the stage (or held a ledge) since the last hit it took: it went offstage on its own. Failing to come back from a launch is a KO by the opponent.
 
-`tests/ai_ladder.gd` plays first-to-3-KO matches (Cat and Bear, alternating sides) and prints the win-rate matrix and telemetry per level; `--bench` times `poll()`. Several processes can split the pairs (see the script's header).
-Last full run, before grabs, 96 matches per adjacent pair (seeds 41, 42, 51, 52):
+`tests/ai_ladder.gd` plays first-to-3-KO matches (puma and rhino by default, alternating sides, on every stage in turn) and prints the win-rate matrix and telemetry per level; `--bench` times `poll()`. Several processes can split the pairs (see the script's header).
+Last full run, with the old test fighters Cat and Bear and before grabs, 96 matches per adjacent pair (seeds 41, 42, 51, 52):
 
 | Pair | 2>1 | 3>2 | 4>3 | 5>4 | 6>5 | 7>6 | 8>7 | 9>8 |
 |---|---|---|---|---|---|---|---|---|

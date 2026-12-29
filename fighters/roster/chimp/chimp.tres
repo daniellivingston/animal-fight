@@ -34,6 +34,7 @@ air_dodge_frames = 48
 [resource]
 script = ExtResource("data")
 display_name = "Shenanigan"
+species = "Chimpanzee"
 description = "Chimpanzee. Trickster: quick hands, long arms and a somersault for every occasion. Climbs out of trouble better than most. Light enough to regret it."
 color = Color(0.9, 0.74, 0.52, 1)
 model_scene = ExtResource("model")

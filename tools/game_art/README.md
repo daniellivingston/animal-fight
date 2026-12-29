@@ -18,7 +18,7 @@ python stage_sculpts.py g_ar_deck g_ar_plug          # the ground that fighters 
 ```
 
 - `<fighter>_moves.py`: every clip's poses plus the move data (frames, hitboxes, knockback). Frame `f` of a move is frame `f` of its clip, so the pose and the hitbox are written side by side.
-- `rig.py`: poses, two-bone IK, looping. `glbout.py`: static and skinned meshes to GLB. `export.py` holds the stats.
+- `rig.py`: poses, two-bone IK, looping. `glbout.py`: static and skinned meshes to GLB. `cast.py` holds each fighter's stats, name, colour, CPU profile and `power` (scales the damage of all its moves).
 - `scenes.py` reads a concept scene as data (what stands where, haze, lights, sky), so the stage in the game is the picture that was approved. `stage_specs.py` adds what the picture can't say: ledges, platforms, moving pieces, blast zone, camera, hazard, light levels. `stage_build.py` bakes light and haze into the scenery's vertex colours, textures the ground and writes the scene. `ship_stages.sh scene arctic` rewrites only the scene, which takes a second.
 - Those seven stages' `.tscn` and `.tres` files are generated too: change `stage_specs.py`, not the scenes.
-- Running `export.py` overwrites the `.tres` files, so balance changes belong in `export.py` and `<fighter>_moves.py`.
+- Running `export.py` overwrites the `.tres` files, so balance changes belong in `cast.py` and `<fighter>_moves.py`. Afterwards run `ai_ladder.gd -- --balance` (see `docs/fighter-stats.md`).

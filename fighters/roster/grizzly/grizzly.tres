@@ -4,11 +4,11 @@
 [ext_resource type="Resource" path="res://fighters/roster/grizzly/grizzly_moveset.tres" id="moveset"]
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
-[ext_resource type="Resource" path="res://ai/profiles/bear.tres" id="cpu_profile"]
+[ext_resource type="Resource" path="res://ai/profiles/bruiser.tres" id="cpu_profile"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
-weight = 128.0
+weight = 122.0
 height = 17.4
 radius = 8.0
 body_length = 23.0
@@ -47,6 +47,7 @@ air_dodge_speed = 2.3
 [resource]
 script = ExtResource("data")
 display_name = "Overbear"
+species = "Grizzly"
 description = "Grizzly bear. Bruiser: walks on four legs, fights on two. Huge swings, a hug worth avoiding, and plenty of him to hit."
 color = Color(0.66, 0.4, 0.22, 1)
 model_scene = ExtResource("model")

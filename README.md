@@ -2,16 +2,20 @@
 
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
-> Current state: the foundation, plus the first finished slice of the new look ([docs/art-direction.md](docs/art-direction.md)): the gorilla **Silver Lining**, the tiger **Symmetry** and the **Amazon canopy** stage with its tree boa. Two stages (Amazon and the plain Meadow), 16 selectable characters, Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
-> The older characters are retired as new ones land. Cat and Bear are primitive placeholders with their own movesets. The other 12 (Fox, Wolf, Husky, Shiba Inu, Deer, Stag, Alpaca, Donkey, Horse, White Horse, Cow, Bull) are rigged, animated low-poly models with their own stats; for now they share Cat's or Bear's moveset (see [docs/fighter-stats.md](docs/fighter-stats.md#the-animal-roster)).
+> Current state: twelve animals and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and 21 moves; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
+> Not there yet: neutral, side and down specials, sound, a character select screen and match rules.
+
+| Fighters | Stages (hazard) |
+|---|---|
+| Gorilla, tiger, puma, black rhino, saltwater crocodile, wolverine, grizzly bear, chimpanzee, red kangaroo, cassowary, golden eagle, king cobra | Amazon canopy (tree boa), Serengeti kopje (stampede), Arctic ice shelf (breaking ice, gusts), Himalayan ridge (crumbling ledges), Outback gorge (flash flood), Yellowstone geysers (geyser), Flooded Angkor (sinking stones), Tokyo rooftops (arcing neon sign) |
 
 ## Running
 
 - **Editor:** open the folder in Godot 4.7 and press <kbd>F5</kbd>.
 - **CLI:** `/Applications/Godot.app/Contents/MacOS/Godot --path .`
 - **Touch controls on desktop:** `Godot --path . -- --touch` (the mouse acts as one finger).
-- **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about half a minute; exits with 1 on failure). Append `-- --shard=1/4` to `4/4` to split it over four processes.
-- **CPU ladder and benchmark** (slow, by hand): `Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20` plays CPU levels against each other; `-- --bench` times the CPUs (see [docs/ai.md](docs/ai.md)).
+- **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about half a minute; exits with 1 on failure). Append `-- --shard=1/4` to `4/4` to split it over four processes, or `-- --only=ledge,stage` to run the tests with one of these words in their names.
+- **CPU ladder and benchmark** (slow, by hand): `Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20` plays CPU levels against each other; `-- --balance` plays the whole roster on every stage; `-- --bench` times the CPUs (see [docs/ai.md](docs/ai.md)).
 - **Smoke check:** `Godot --headless --path . --quit-after 120` should print only the version banner.
 
 ## Controls
@@ -58,7 +62,7 @@ Pause → **Online**. One player opens a room and shares its link or 8-character
 
 The pause menu (Esc, Start, or the touch pause button) has the playtest settings:
 
-- Pick each player's character.
+- Pick each player's character, the stage, and whether its hazard is on.
 - Make each player a human or a CPU, and set the CPU's level (1-9, as in Smash; the hidden level 10 is a frame-perfect debug CPU in debug builds). Player 2 can also be a training dummy (stand / shield / jump), or a CPU that walks back and forth or runs away. Touch devices start with a level 3 CPU as player 2; otherwise player 2 starts as the stand dummy. The choices are saved.
 - Set the dummy's DI (none / survival / combo) and the tap jump mode.
 - Toggle hitboxes and the training overlay.
@@ -83,12 +87,10 @@ core/            Units (Smash units <-> meters), PhysicsLayers, DebugSettings
 docs/            physics.md (what's ported and how), fighter-stats.md (every stat, ranges),
                  ai.md (how the CPUs work, their levels and tuning), netcode.md (online play)
 fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
-                 FighterModel (placeholder posing), AnimatedFighterModel (rigged glTF models),
-                 KeyframedFighterModel (one clip per move, frame-exact: the new roster)
+                 FighterModel (poses simple meshes), KeyframedFighterModel (one clip per move,
+                 frame-exact: the whole roster)
   states/        One FighterState per Smash action (idle, dash, jumpsquat, hitstun, ledge, ...)
-  roster/        gorilla/ and tiger/ are written by tools/game_art. One folder per character: <name>.tres (stats), <name>_model.tscn and, for
-                 animals, <name>.gltf. cat/ and bear/ also hold the shared <name>_moveset.tres.
-    _licenses/   Licenses of third-party models
+  roster/        One folder per fighter, written by tools/game_art: <name>.tres (stats), model, textures, moveset
 input/           GameInput autoload (device tracking), InputTracker (buffer, flicks),
                  PlayerController, InputActions, InputCodec (an input as 24 bits)
   touch/         TouchStick, VirtualButton, touch controls scene
@@ -96,10 +98,12 @@ match/           Match: owns the simulation loop, fighters, camera and UI; Fight
                  fight, frame by frame); PlayerSlot (who plays each fighter)
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
                  room and invite codes, NetConfig (brokers, STUN servers, protocol version)
-stages/          Stage base, SoftPlatform, StageLedge, StageHazard, StageData (the stage list)
-  amazon/        Amazon canopy: painted meshes, shaders, BoaHazard
-  meadow/        Plain stage, used by the tests
-tests/           Headless test suite (run_tests.gd), CPU ladder and benchmark (ai_ladder.gd)
+stages/          Stage base, SoftPlatform, StageLedge, StagePiece (ground that moves), StageHazard,
+                 TimedHazard, StageData (the stage list)
+  amazon/ ...    One folder per stage: scene, hazard, art/. All but Amazon are written by tools/game_art
+  shared/        Shaders and effects that several stages use
+tests/           Headless test suite (run_tests.gd), CPU ladder, balance run and benchmark (ai_ladder.gd)
+  fixtures/      Fighters and a plain stage that only the tests use
 tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-Web builds
   concept_art/   Generators of the images in concepts/
   game_art/      Sculpt to game model: low-poly, baked paint, rig, moves, stage geometry
@@ -124,15 +128,15 @@ Online, `RollbackSession` steps the simulation instead. It saves a snapshot ever
 ### Key principles
 
 - **Smash units everywhere.** Stats, moves and formulas use Ultimate's units and frame timing, so community frame data copies over directly. `Units` converts at the boundary (10 units = 1 m).
-- **Data-driven characters.** A character is a `FighterData` resource with a model scene, `FighterStats` and a `Moveset` of `MoveData` / `HitboxData`. No character-specific code; add one in the inspector.
+- **Data-driven characters.** A character is a `FighterData` resource with a model scene, `FighterStats` and a `Moveset` of `MoveData` / `HitboxData`. No character-specific code.
 - **States as small classes.** `FighterState` subclasses (`fighters/states/`) hold behaviour. `Fighter` holds physical state and shared helpers (`try_jump`, `try_ground_attack`, `apply_air_drift`, ...). States can't drift apart in how they handle a jump or an aerial.
 - **Controllers drive fighters.** `FighterController.poll()` returns an `InputFrame`. `PlayerController` reads the Input Map (keyboard, gamepad and touch all press the same `p1_*` actions). `CpuController` is a computer player (and the training dummy, as a CPU mode): it plays through the same inputs and sees other fighters only through delayed snapshots (see [docs/ai.md](docs/ai.md)). Online, `NetController` plays the inputs `RollbackSession` hands it.
-- **Visuals are separate from gameplay.** `FighterModel.sync()` poses the model from the fighter's state each frame: facing, tumble spin, hit flash, intangibility tint, and squash/lean for the placeholder models.
-  `AnimatedFighterModel` instead picks an animation per state and steps the glTF's `AnimationPlayer` manually, one simulation frame at a time, so animations freeze in hitlag and attacks stretch to the move's length.
+- **Visuals are separate from gameplay.** `FighterModel.sync()` poses the model from the fighter's state each frame: facing, tumble spin, hit flash and intangibility tint.
+  `KeyframedFighterModel` shows frame `f` of a move's clip on frame `f` of the move, so the picture always lines up with the hitboxes and freezes in hitlag.
 
 ### Rendering & physics
 
-- **Renderer:** Forward+ on desktop, Mobile on phones, Compatibility (WebGL 2) on the web.
+- **Renderer:** Compatibility (OpenGL / WebGL 2) everywhere, so the painted stages look the same on every platform.
 - **Physics:** Jolt, fixed 60 ticks per second, physics interpolation on. Fighters use `CharacterBody3D` on the XY plane.
 - **Physics layers:** 1 `world` (solid ground), 2 `platform` (soft platforms), 3 `fighter`. Fighters don't collide with each other; they're pushed apart instead. Mirrored in `core/physics_layers.gd`.
 
@@ -173,10 +177,5 @@ Other presets (Windows, macOS, Linux, Android, iOS) are set up with bundle ids. 
 - Neutral, side and down specials.
 - Ultimate's balloon knockback and parry (see [docs/physics.md](docs/physics.md#not-ported-yet)).
 - A character select screen and match rules (stocks, timer, results).
-- The rest of the new cast and stages (see [docs/art-direction.md](docs/art-direction.md)), which replace the older characters.
 - Sound and hit effects.
 - A TURN relay for players whose networks refuse direct connections.
-
-## Credits
-
-The animated animals are from [Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html) by Quaternius, released under CC0 (license in `fighters/roster/_licenses/`).

@@ -37,7 +37,7 @@ top_radius = 0.05
 bottom_radius = 0.07
 height = 0.8
 
-[node name="CatModel" type="Node3D"]
+[node name="CapsuleModel" type="Node3D"]
 script = ExtResource("1_model")
 
 [node name="Pivot" type="Node3D" parent="."]

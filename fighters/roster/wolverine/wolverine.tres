@@ -35,6 +35,7 @@ air_dodge_frames = 48
 [resource]
 script = ExtResource("data")
 display_name = "Short Fuse"
+species = "Wolverine"
 description = "Wolverine. Berserker: tiny, tireless and hits far above its weight. Has to be nose to nose to do it, and flies off when hit."
 color = Color(0.86, 0.52, 0.2, 1)
 model_scene = ExtResource("model")

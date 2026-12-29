@@ -25,9 +25,9 @@ var _stride := 0.0
 
 
 func _init() -> void:
-	_kick.damage = 11.0
+	_kick.damage = 9.0
 	_kick.angle = 58
-	_kick.base_knockback = 52.0
+	_kick.base_knockback = 50.0
 	_kick.knockback_growth = 70.0
 	_kick.radius = 7.5
 

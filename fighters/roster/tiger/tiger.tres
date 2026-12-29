@@ -35,7 +35,8 @@ air_dodge_frames = 50
 [resource]
 script = ExtResource("data")
 display_name = "Symmetry"
-description = "Tiger. Rushdown: the fastest feet here and quick, low-commitment swipes. Lives in your face. Long and low, so a big target from the side; recovers mostly upward."
+species = "Tiger"
+description = "Tiger. Rushdown: quick feet and quick, low-commitment swipes. Lives in your face. Long and low, so a big target from the side; recovers mostly upward."
 color = Color(0.96, 0.52, 0.12, 1)
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")

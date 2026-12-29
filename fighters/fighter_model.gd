@@ -7,8 +7,8 @@ extends Node3D
 ## toward +X). [method sync] turns it toward the fighter's facing, poses it in
 ## [method _pose] and applies the hit-flash / intangibility overlays. The base
 ## [method _pose] squashes, leans and spins the primitive placeholder models so
-## states read clearly without animations; [AnimatedFighterModel] plays a rigged
-## model's animations instead.
+## states read clearly without animations; [KeyframedFighterModel] places a rigged
+## model's clips instead.
 
 ## How quickly the model turns toward its facing direction (fraction per frame).
 const TURN_RATE := 0.45

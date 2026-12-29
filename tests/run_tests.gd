@@ -9,13 +9,15 @@ extends SceneTree
 ## check that stats produce the motion they describe (jump heights, speeds,
 ## fall speeds) and that combat follows the ported formulas.
 
-const CAT := preload("res://fighters/roster/cat/cat.tres")
-const BEAR := preload("res://fighters/roster/bear/bear.tres")
-const HORSE := preload("res://fighters/roster/horse/horse.tres")
-const BULL := preload("res://fighters/roster/bull/bull.tres")
+## Fighters and a plain stage that only exist for the tests, so that tuning the
+## real ones never changes what's measured here.
+const CAT := preload("res://tests/fixtures/cat.tres")
+const BEAR := preload("res://tests/fixtures/bear.tres")
+const HORSE := preload("res://tests/fixtures/horse.tres")
+const BULL := preload("res://tests/fixtures/bull.tres")
 const BadNetwork := preload("res://tests/bad_network.gd")
 const ROSTER_DIR := "res://fighters/roster/"
-const STAGE := preload("res://stages/meadow/meadow.tscn")
+const STAGE := preload("res://tests/fixtures/meadow.tscn")
 const AMAZON := preload("res://stages/amazon/amazon.tscn")
 const FIGHTER := preload("res://fighters/fighter.tscn")
 
@@ -479,6 +481,7 @@ func _test_roster() -> void:
 	var roster := _load_roster()
 	for data in roster:
 		_check(match_text.contains('path="%s"' % data.resource_path), "%s is selectable (listed in match.tscn)" % data.display_name)
+		_check(data.species != "" and data.description != "", "%s says what animal it is and how it plays" % data.display_name)
 		_test_grab_data(data)
 	_check(roster.size() >= 2, "found %d roster characters" % roster.size())
 	for data in roster:
@@ -491,13 +494,6 @@ func _test_roster() -> void:
 func _test_model(data: FighterData) -> void:
 	var model := data.model_scene.instantiate() if data.model_scene else null
 	_check(model is FighterModel, "%s has a FighterModel scene" % data.display_name)
-	var animated := model as AnimatedFighterModel
-	if animated:
-		var players := animated.find_children("*", "AnimationPlayer", true, false)
-		_check(players.size() == 1, "%s model has one AnimationPlayer" % data.display_name)
-		var player := players.front() as AnimationPlayer
-		for anim in animated.animation_names():
-			_check(player != null and player.has_animation(anim), "%s model has animation %s" % [data.display_name, anim])
 	if model is KeyframedFighterModel:
 		_test_keyframed_clips(model as KeyframedFighterModel, data)
 	if model:

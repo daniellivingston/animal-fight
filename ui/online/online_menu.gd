@@ -325,7 +325,7 @@ func _add_character() -> void:
 	row.add_child(label)
 	var select := OptionButton.new()
 	for data in _match.roster:
-		select.add_item(data.display_name)
+		select.add_item(data.menu_name())
 	select.select(_character)
 	select.custom_minimum_size = Vector2(0.0, 52.0)
 	select.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -34,6 +34,7 @@ air_dodge_frames = 50
 [resource]
 script = ExtResource("data")
 display_name = "Hoodwink"
+species = "Cobra"
 description = "King cobra. Zoner: strikes from further away than looks fair, and tips hurt most. Slow to turn a corner, and at a loss once you are past the fangs."
 color = Color(0.8, 0.74, 0.26, 1)
 model_scene = ExtResource("model")

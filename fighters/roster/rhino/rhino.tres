@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
-weight = 135.0
+weight = 127.0
 height = 17.6
 radius = 8.5
 body_length = 27.0
@@ -47,6 +47,7 @@ air_dodge_speed = 2.3
 [resource]
 script = ExtResource("data")
 display_name = "Moot Point"
+species = "Rhino"
 description = "Black rhino. Super-heavy: the hardest to launch and the hardest to stop. One long horn, one long charge, and a turning circle to match."
 color = Color(0.58, 0.6, 0.66, 1)
 model_scene = ExtResource("model")

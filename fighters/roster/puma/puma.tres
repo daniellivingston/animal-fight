@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
-weight = 84.0
+weight = 87.0
 height = 12.4
 radius = 5.5
 body_length = 20.0
@@ -35,6 +35,7 @@ air_dodge_frames = 50
 [resource]
 script = ExtResource("data")
 display_name = "Hush"
+species = "Puma"
 description = "Puma. Hit and run: the fastest runner and the longest leaps, and moves that carry her past you. Light, and nothing she does hurts much unless it lands clean."
 color = Color(0.8, 0.6, 0.34, 1)
 model_scene = ExtResource("model")

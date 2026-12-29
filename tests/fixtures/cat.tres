@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="PackedScene" path="res://fighters/roster/cat/cat_model.tscn" id="1_fxfqo"]
-[ext_resource type="Resource" path="res://fighters/roster/cat/cat_moveset.tres" id="2_dafeu"]
+[ext_resource type="PackedScene" path="res://tests/fixtures/capsule_model.tscn" id="1_fxfqo"]
+[ext_resource type="Resource" path="res://tests/fixtures/cat_moveset.tres" id="2_dafeu"]
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="5_ve44f"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="6_imjgy"]
 [ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]

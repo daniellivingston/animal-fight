@@ -37,6 +37,8 @@ var _hitboxes_toggle := CheckButton.new()
 var _info_toggle := CheckButton.new()
 var _ai_debug_toggle := CheckButton.new()
 var _stats_grid := GridContainer.new()
+## How the two chosen fighters play.
+var _about := Label.new()
 var _resume_button := Button.new()
 
 
@@ -52,7 +54,7 @@ func setup(match_node: Match) -> void:
 	for select in _character_selects:
 		select.clear()
 		for data in _match.roster:
-			select.add_item(data.display_name)
+			select.add_item(data.menu_name())
 	_stage_select.clear()
 	for data in _match.stages:
 		_stage_select.add_item(data.display_name)
@@ -159,6 +161,9 @@ func _build() -> void:
 	_stats_grid.columns = 3
 	_stats_grid.add_theme_constant_override(&"h_separation", 20)
 	stats_column.add_child(_stats_grid)
+	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_about.add_theme_font_size_override(&"font_size", 17)
+	stats_column.add_child(_about)
 
 
 func _add_row(grid: GridContainer, text: String, control: Control, options: Array[String] = []) -> Label:
@@ -295,6 +300,7 @@ func _refresh_stats() -> void:
 	for row in _stat_rows():
 		var getter: Callable = row[1]
 		_add_stat_row(row[0], getter.call(a.stats), getter.call(b.stats))
+	_about.text = a.description if a == b else "%s\n\n%s" % [a.description, b.description]
 
 
 func _add_stat_row(stat: String, left: String, right: String, header: bool = false) -> void:

@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
-weight = 72.0
+weight = 74.0
 height = 13.6
 radius = 5.0
 body_length = 13.0
@@ -38,7 +38,8 @@ air_dodge_speed = 2.7
 [resource]
 script = ExtResource("data")
 display_name = "Talon Show"
-description = "Golden eagle. Flyer: five jumps, a long glide and a dive worth waiting for. Owns the sky, rents the ground. The lightest here by a feather or two."
+species = "Eagle"
+description = "Golden eagle. Flyer: five jumps in mid-air, a long glide and a dive worth waiting for. Owns the sky, rents the ground. The lightest here by a feather or two."
 color = Color(0.88, 0.68, 0.24, 1)
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")

@@ -38,7 +38,8 @@ air_dodge_speed = 2.35
 [resource]
 script = ExtResource("data")
 display_name = "Snap Judgment"
-description = "Saltwater crocodile. Trapper: low to the ground, with the longest grab here and a tail that covers its back. Patient on foot, sudden from standing."
+species = "Crocodile"
+description = "Saltwater crocodile. Trapper: low to the ground, with jaws that stay open longer than any other grab and a tail that covers its back. Patient on foot, sudden from standing."
 color = Color(0.52, 0.62, 0.28, 1)
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")

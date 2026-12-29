@@ -46,6 +46,27 @@ def plug(n):
     s = Sculpt(AR); s.box((0,-.083,0),(.247,.083,.265),k=.01,col='rock',rd=.02)
     for a, x in ((28,-.10),(-35,.06),(12,.15)): s.box((x,0,0),(.0035,.02,.4),(0,a,0),k=.004,op='cut',col='rock2',rd=0)
     s.box((0,.2,0),(1,.2,.6),k=.006,op='cut',col='top',rd=0); s.box((0,-.018,0),(.247,.018,.265),k=.012,col='top',rd=.008); sculpted(n, s, .008, chisel_size=.2)
+def pads(n):
+    """Lily pads with their notch and a turned-up rim, some with a lotus, lying on the water (metres)."""
+    g = np.random.default_rng(8); V, N, F, C = [], [], [], []; L2 = lambda h: np.array([int(h[i:i+2], 16) for i in (1,3,5)])/255.
+    def add(P, NN, tris, c): k = sum(map(len, V)); V.append(P); N.append(NN); F.append(np.array(tris)+k); C.append(c**2.2)
+    spots = []
+    for _ in range(4000):
+        x, z = g.uniform(-24, 24), -1.2-17*g.uniform()**1.4; r = g.uniform(.38, .85)
+        if (abs(x) < 9.2 and z > -3.4) or any(np.hypot(x-a, z-b) < .82*(r+q) for a, b, q in spots): continue
+        if spots and g.uniform() > .12 and min(np.hypot(x-a, z-b)-r-q for a, b, q in spots) > .35: continue
+        spots.append((x, z, r))
+        if len(spots) == 70: break
+    for i, (x, z, r) in enumerate(spots):
+        k = 20; a = g.uniform(0, 6.28)+np.linspace(.2, 6.08, k); ring = np.c_[np.cos(a), 0*a, np.sin(a)]; w = 1+.03*np.sin(a*5+i); y = -3.17+.004*(i%5); at = np.array([x, y, z]); c = L2(['#2f7a50','#4f9a58','#7fb860'][g.integers(3)])
+        P = np.vstack([[at], at+ring*(r*.86*w)[:, None], at+ring*(r*w)[:, None]+[0,.05*r/.6,0]]); up = np.tile([0,1.,0], (len(P), 1)); up[k+1:] -= ring*.5; t = [(0, j+1, j+2) for j in range(k-1)]+[q for j in range(k-1) for q in ((j+1, j+1+k, j+2+k), (j+1, j+2+k, j+2))]
+        add(P, up/np.linalg.norm(up, axis=1, keepdims=True), t, np.vstack([[c*.72], np.where(np.arange(k)[:, None]%2, c, c*.86), np.tile(np.minimum(c*1.3, 1), (k, 1))]))
+        if i%5: continue
+        for m, (count, tilt, size, tint) in enumerate(((7,.35,.34,'#e88fb4'),(6,.85,.30,'#f4bcd0'),(4,1.25,.22,'#ffe9d8'))):
+            for j in range(count):
+                b = j*6.2832/count+m*.4; out, side = np.array([np.cos(b), 0, np.sin(b)]), np.array([-np.sin(b), 0, np.cos(b)]); d = out*np.cos(tilt)+np.array([0,np.sin(tilt),0]); o = at+[0,.04,0]; q = L2(tint)
+                add(np.array([o, o+d*size*.55+side*size*.3, o+d*size, o+d*size*.55-side*size*.3]), np.tile((out*.3+[0,.95,0]), (4, 1)), [(0,1,2), (0,2,3)], np.array([q*.75, q, np.minimum(q*1.12, 1), q]))
+    np.savez(f'mesh/{n}.npz', V=np.vstack(V), N=np.vstack(N), F=np.vstack(F), C=np.vstack(C), eyes=np.zeros(0))
 def gnu(n):
     s = Sculpt(dict(fur='#5a4a50', mane='#1e1618', horn='#2a2222', belly='#7a6560')); s.chain([(-.5,.75,0,.17),(0,.80,0,.19),(.35,.92,0,.22)],k=.1,col='fur'); s.chain([(.4,.95,0,.15),(.68,.86,0,.11),(.86,.66,0,.07)],k=.06,col='mane'); s.both(lambda z: s.chain([(.68,.96,z*.02,.03),(.72,1.02,z*.18,.03),(.66,1.16,z*.20,.01)],k=.01,col='horn'))
     s.chain([(.05,1.0,0,.05),(.35,1.13,0,.07),(.58,1.02,0,.05)],k=.03,col='mane')
@@ -56,6 +77,6 @@ JOBS = dict(
     g_ar_deck=lambda n: deck(n, AR, 1.5, seed=6, cs=.30, taper=.86, depth=.42, under=9, notch=(.25,.167)), g_ar_plug=plug,
     g_hi_deck=lambda n: deck(n, HI, .95, seed=9, cs=.22, taper=.66, depth=.62, under=8),
     g_ou_a=lambda n: deck(n, OU, .62, seed=5, cs=.16, taper=.95, depth=.75, under=0, pat=strata, d=.30), g_ou_b=lambda n: deck(n, OU, .62, seed=8, cs=.16, taper=.95, depth=.75, under=0, pat=strata, d=.30),
-    g_ye_deck=lambda n: deck(n, YE, 1.30, seed=12, cs=.14, taper=.80, depth=.40, under=8, pat=rings), g_an_deck=paving, g_an_stone=stone)
+    g_ye_deck=lambda n: deck(n, YE, 1.30, seed=12, cs=.14, taper=.80, depth=.40, under=8, pat=rings), g_an_deck=paving, g_an_stone=stone, g_an_pads=pads)
 if __name__ == '__main__':
     for n in sys.argv[1:]: JOBS[n](n); print(n, 'done')

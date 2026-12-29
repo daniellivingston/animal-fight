@@ -33,7 +33,8 @@ Each fighter has three velocities. They're added together each frame and moved w
 | Walk | Speed follows stick tilt: `walk_speed × tilt`, approached at `walk_acceleration`. |
 | Dash | A flick (stick from < 0.3 to ≥ 0.8 within 3 frames) starts a dash at `initial_dash_speed` for `dash_frames`. Flicking back re-dashes (dash dance). |
 | Run | After the dash, accelerates to `run_speed` at `run_acceleration`. Releasing skids to a stop with traction; reversing does a run turnaround (`run_turn_frames`). |
-| Traction | Grounded deceleration of `traction` units/frame². Also slows grounded launches (see Knockback). |
+| Traction | Grounded deceleration of `traction` units/frame², times the stage's `grip` (the Arctic's ice has 0.4). Also slows grounded launches (see Knockback). |
+| Wind | `Stage.wind`, in units/frame, is added to everyone's velocity on the ground and in the air. It isn't momentum: it stops when the gust does. Not from Ultimate's numbers. |
 | Jumpsquat | `jumpsquat_frames` (3) on the ground before leaving it. |
 | Short hop / full hop | Releasing jump before jumpsquat ends gives a short hop. So does pressing attack during jumpsquat (short hop aerial). |
 | Jump height | Initial velocity is solved from the height: `v₀ = (−g + √(g² + 8gh)) / 2` (`SmashFormulas.jump_velocity`). Tests check the measured peaks. |
@@ -95,9 +96,22 @@ When several of its hitboxes touch the same target on one frame, the lowest `id`
 
 Not from Ultimate. A `StageHazard` acts after the fighters' hits have been resolved. It warns for 1.5-2 seconds first, hits like a move without staleness or rage, and can be shielded and dodged. Nobody gets credit for its hit, so a KO counts for the last fighter who hit the victim.
 
-| Hazard | When | Where (units) | Hit |
-|---|---|---|---|
-| Tree boa (Amazon) | Every 14-24 s, 105 frames of falling leaves first; the strike lasts 9 frames | x 62-78, up to 46 high, past the right platform | 9%, angle 68 inward, base 48, growth 66 |
+They all share `TimedHazard`: 14-24 s of quiet (varied by a fixed formula, so every fight has the same rhythm), 105 frames of warning, the strike, and again.
+
+| Hazard | Warning | Strike (frames) | Where (units) | Hit |
+|---|---|---|---|---|
+| Tree boa (Amazon) | Falling leaves | 9 | x 62-78, up to 46 high, past the right platform | 9%, angle 68 inward, base 48, growth 66 |
+| Stampede (Serengeti) | Dust at the edge they come over | 158 | Six animals along the whole deck, up to 17 high; the other way next time | 9%, angle 58 along the run, base 50, growth 70, once per visit |
+| Breaking ice (Arctic, even visits) | Cracks | 330 | The middle 30 of the deck sinks by 10 | Water: 8%, angle 82, base 74, growth 38, again after 50 frames; can't be shielded |
+| Gust (Arctic, odd visits) | Snow streaks | 230 | Everywhere: wind of 0.42, right and left in turn | None |
+| Crumbling ledge (Himalaya) | Shaking, falling snow | 420 | One of the two high ledges is gone | None |
+| Flash flood (Outback) | Foam in the gap | 190 | The gap (x ±19), up to 5 above the cliffs | 9%, angle 80, base 72, growth 48, again after 60 frames; can't be shielded |
+| Geyser (Yellowstone) | The pool bubbles and steams | 70 | x ±12, up to 78 high, through the top platform | 7%, angle 90, base 82, growth 46, once per visit |
+| Sinking stones (Angkor) | Bubbles | 420 down, 80 to come back | One of two paving stones sinks by 9 | None |
+| Neon sign (Tokyo) | Sparks, flicker | 26 | On top of one of the two scaffolds (x 17-51 on either side) | 10%, angle 72, base 50, growth 68, once per visit |
+
+**Ground that moves.** A `StagePiece` (a floe, a paving stone, Tokyo's beam) takes along whoever stands on it. Where it is follows from the hazard's saved counters (`StageHazard.pose()`), so it has no state of its own to save. With hazards off, pieces rest where the scene put them and there is no wind.
+If the platform under a fighter disappears, they fall. States that stop at edges don't hold them there.
 
 ## Shield, dodges, techs
 

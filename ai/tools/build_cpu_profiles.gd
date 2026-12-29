@@ -5,28 +5,28 @@ extends SceneTree
 ## Roster characters point at them through FighterData.cpu_profile.
 
 const PROFILES := {
-	# All-rounder (Cat, Husky): likes aerials, a little aggressive.
+	# All-rounder (chimpanzee, kangaroo, cobra): likes aerials, a little aggressive.
 	"all_rounder": {"aggression": 0.2, "air_preference": 0.5, "risk": 0.0, "defense_style": 0.2,
 			"edgeguard_appetite": 0.2, "patience": 0.0, "recovery_height": 0.0,
 			"move_weights": {&"forward_air": 0.3, &"up_tilt": 0.2}},
-	# Grounded heavy hitter (Bear): smash-happy, shields, covers ledges.
-	"bear": {"aggression": 0.1, "air_preference": -0.4, "risk": 0.5, "defense_style": -0.3,
+	# Grounded heavy hitter (grizzly): smash-happy, shields, covers ledges.
+	"bruiser": {"aggression": 0.1, "air_preference": -0.4, "risk": 0.5, "defense_style": -0.3,
 			"edgeguard_appetite": 0.0, "patience": 0.2, "recovery_height": 0.3,
 			"move_weights": {&"forward_smash": 0.5, &"down_smash": 0.3},
 			"kill_moves": [&"forward_smash", &"up_smash"], "never_offstage": [&"down_air"]},
-	# Speedsters (Fox, Shiba Inu): rush in, dodge instead of shielding, impatient.
+	# Speedsters (puma): rush in, dodge instead of shielding, impatient.
 	"speedster": {"aggression": 0.6, "air_preference": 0.3, "risk": -0.2, "defense_style": 0.5,
 			"edgeguard_appetite": 0.4, "patience": -0.5, "recovery_height": -0.3,
 			"move_weights": {&"dash_attack": 0.3, &"neutral_air": 0.2}},
-	# Rushdown (Wolf, White Horse): pressure and risky kills.
+	# Rushdown (tiger, wolverine, cassowary): pressure and risky kills.
 	"rushdown": {"aggression": 0.7, "air_preference": 0.0, "risk": 0.3, "defense_style": 0.1,
 			"edgeguard_appetite": 0.5, "patience": -0.3, "recovery_height": 0.0,
 			"move_weights": {&"forward_tilt": 0.2, &"forward_smash": 0.2}},
-	# Floaty (Deer, Alpaca): fights in the air, waits, recovers high.
+	# Floaty (golden eagle): fights in the air, waits, recovers high.
 	"floaty": {"aggression": -0.2, "air_preference": 0.7, "risk": -0.1, "defense_style": 0.3,
 			"edgeguard_appetite": 0.3, "patience": 0.4, "recovery_height": 0.5,
 			"move_weights": {&"back_air": 0.3, &"up_air": 0.2}},
-	# Heavyweights (Donkey, Stag, Horse, Cow, Bull): patient, shield, big punishes.
+	# Heavyweights (gorilla, rhino, crocodile): patient, shield, big punishes.
 	"heavy": {"aggression": -0.1, "air_preference": -0.3, "risk": 0.4, "defense_style": -0.4,
 			"edgeguard_appetite": -0.2, "patience": 0.3, "recovery_height": 0.2,
 			"move_weights": {&"forward_smash": 0.3, &"up_smash": 0.2},

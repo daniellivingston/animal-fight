@@ -118,7 +118,7 @@ One simulated frame costs about 0.08 ms native and 0.2-0.4 ms in the browser on 
 ## Adding things
 
 - **New state in `Fighter` or a `FighterState`** must be saved and restored: `Fighter.save_state()`, or `save_fields()` / `load_fields()` of the state. New states also go into `FighterStateCodec`. `_test_rollback_restores_everything` replays random fights and fails when something is missing.
-- **Stage hazards** save their state through `StageHazard.save_state()`; it's the last entry of a snapshot. The host's stage and hazard switch travel in START.
+- **Stage hazards** save their state through `StageHazard.save_state()` (four counters; moving ground and wind are worked out from them); it's the last entry of a snapshot. The host's stage and hazard switch travel in START.
 - **Randomness in the simulation** has to come from saved state, never `randf()`.
 - **Effects and sounds** set off by the simulation happen again when frames are replayed. Check how `Fighter._announce_hit()` avoids it.
 

@@ -1,6 +1,6 @@
 # Art direction
 
-**Status: concepts approved.** The gorilla, the tiger and the Amazon are in the game; the rest follow the same recipe. The images are in [`concepts/`](../concepts), which Godot ignores.
+**Status: built.** All twelve fighters and eight stages are in the game. The images are in [`concepts/`](../concepts), which Godot ignores.
 
 ## Decisions
 
@@ -14,26 +14,26 @@
 | Scale | Compressed: the tallest concept pose is about 2.2x the shortest |
 | Stages | One bold two-colour key and time of day each; low-contrast backgrounds so fighters stand out |
 | Hazards | 1.5-2 s warning, a real effect, a menu switch to turn them off. Deterministic, for rollback |
-| Old roster | The 12 Quaternius animals and the placeholder Cat and Bear are retired as new fighters land |
+| Old roster | Retired. Cat, Bear, Horse, Bull and the Meadow live on as test fixtures |
 | Build order | Gorilla, tiger and the Amazon finished and playable first; the rest follow that recipe |
 
 ## Cast
 
-Names and weights are proposals. Heights are of the concept pose, in Smash units (10 = 1 m).
+Heights are of the concept pose, in Smash units (10 = 1 m). In-game stats: [fighter-stats.md](fighter-stats.md#the-roster).
 
 | Fighter | Name | Role | Weight | Height | Mark |
 |---|---|---|---|---|---|
 | Gorilla | Silver Lining | Grappler | 118 | 19.5 | Scarred, cocked brow |
-| Tiger | Symmetry | Rushdown | 100 | 14 | To add: cheek scar |
+| Tiger | Symmetry | Rushdown | 100 | 14 | Scar through the cheek stripes |
 | Chimpanzee | Shenanigan | Trickster | 82 | 17.5 (arm raised) | Torn ear |
-| Puma | Hush | Hit and run | 84 | 13 | Claw rake on the shoulder |
-| Grizzly bear | Overbear | Bruiser | 128 | 23 (reared) | To add: visible chest scars |
-| Golden eagle | Talon Show | Flyer | 72 | 21 (wings raised) | To add: missing flight feather |
-| Saltwater crocodile | Snap Judgment | Trapper | 110 | 11.5 | To add: gap in the teeth |
-| Black rhino | Moot Point | Super-heavy | 135 | 18.5 | Snapped second horn, oxpecker |
+| Puma | Hush | Hit and run | 87 | 13 | Claw rake on the shoulder |
+| Grizzly bear | Overbear | Bruiser | 122 | 23 (reared) | Claw scars down both shoulders |
+| Golden eagle | Talon Show | Flyer | 74 | 21 (wings raised) | Missing flight feather |
+| Saltwater crocodile | Snap Judgment | Trapper | 110 | 11.5 | Gap where a tooth was knocked out |
+| Black rhino | Moot Point | Super-heavy | 127 | 18.5 | Snapped second horn, oxpecker |
 | Red kangaroo | Jab Hopkins | Boxer | 96 | 22 | Notched ear, chest scar |
-| King cobra | Hoodwink | Zoner | 80 | 17 | To add: broken band |
-| Wolverine | Short Fuse | Berserker | 78 | 10.5 | Blond mask and blaze |
+| King cobra | Hoodwink | Zoner | 80 | 17 | One band broken on top |
+| Wolverine | Short Fuse | Berserker | 79 | 10.5 | Blond mask and blaze |
 | Cassowary | Kick Drum | Kicker | 92 | 21 | Chipped casque |
 
 ## Stages
@@ -41,23 +41,27 @@ Names and weights are proposals. Heights are of the concept pose, in Smash units
 | Stage | Colour key | Layout | Hazard |
 |---|---|---|---|
 | Amazon canopy | Teal, gold; dawn | 16 m log, two hung platforms | Tree boa strikes from a branch |
-| Serengeti kopje | Orange, plum; dusk | Dome, low ledge, high acacia crown | Wildebeest stampede |
-| Arctic ice shelf | Violet, mint; polar night | 18 m low-traction slab, drifting floes | Gusts, a hole opening in the ice |
-| Himalayan ridge | Cobalt, rose; sunrise | 11 m floor, two far, high ledges | Ledges crumble and refreeze |
+| Serengeti kopje | Orange, plum; dusk | 17 m of flat rock, a low side ledge, a high acacia crown | Wildebeest stampede along the whole deck |
+| Arctic ice shelf | Violet, mint; polar night | 18 m slab with 40% of the usual traction, a drifting floe on each side | In turn: the middle breaks through into freezing water; gusts |
+| Himalayan ridge | Cobalt, rose; sunrise | 11 m floor, two far, high ledges | The ledges crumble and refreeze |
 | Outback gorge | Ochre, turquoise; noon | Two cliffs, 4 m gap, log bridge | Flash flood in the gap |
-| Yellowstone geysers | Sulphur, sky blue; morning | Terrace, triangle of platforms | Geyser launches whoever is over it |
-| Flooded Angkor | Jade, moonlight; midnight | Causeway, one wide lintel | Paving stones sink |
+| Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace, triangle of platforms | Geyser launches whoever is over the pool |
+| Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, one wide lintel | Two paving stones sink in turn |
 | Tokyo rooftop | Magenta, cyan; rain | Three rooftops: 11 m centre, a 4 m roof each side, 1 m lower, across 3 m gaps; two scaffolds and a moving beam over the centre | Neon sign arcs across a scaffold |
+
+The numbers behind the hazards are in [physics.md](physics.md#stage-hazards).
 
 Angkor's stone faces and the Himalayan prayer flags are scenery only: never platforms, targets or breakable.
 
-## How the first slice does it
+## How it's built
 
-- **Hurtboxes.** Long animals lie down: `FighterStats.body_length` turns the capsule sideways. The rhino (about 3.9 m long) and crocodile (3.3 m) should still be shortened by about a fifth.
+- **Hurtboxes.** Long animals lie down: `FighterStats.body_length` turns the capsule sideways.
 - **Fighters.** 14,000 triangles, one 1024 px albedo and normal map with the brushwork baked in, lit by the stage's sun and backlight.
-- **Scenery.** Light and haze are baked into vertex colours, and the whole forest is a few merged, unshaded meshes. Only the log, platforms and fighters are lit in the game. The Amazon draws about 200,000 triangles in 28 draw calls, shadow pass included. No real phone has been measured.
+- **Scenery.** The concept scenes are read as data and rebuilt, so a stage in the game is its approved picture. Light and haze are baked into vertex colours, and everything behind the fight is one merged, unshaded mesh. Only the ground, platforms and fighters are lit in the game.
+- **Cost.** 90,000-210,000 triangles in 25-35 draw calls, shadow pass included, and about 200 MB of video memory. No real phone has been measured.
 - **Camera.** Comes in to 15 m (it was 19).
 - **Hazards.** `StageHazard` is simulation state: saved, loaded and replayed with the rest of `FightSimulation`. Online, the host's stage and hazard switch count for both.
+- **Colours.** The painted shaders put out sRGB on the Compatibility renderer. Every platform uses it, so all of them show the same picture.
 
 `tools/game_art/` turns sculpts into game assets. See its README.
 
