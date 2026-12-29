@@ -1,6 +1,6 @@
 # Art direction
 
-**Status: concepts awaiting approval.** Nothing here is in the game yet. The images are in [`concepts/`](../concepts), which Godot ignores.
+**Status: concepts approved.** The gorilla, the tiger and the Amazon are in the game; the rest follow the same recipe. The images are in [`concepts/`](../concepts), which Godot ignores.
 
 ## Decisions
 
@@ -51,12 +51,15 @@ Names and weights are proposals. Heights are of the concept pose, in Smash units
 
 Angkor's stone faces and the Himalayan prayer flags are scenery only: never platforms, targets or breakable.
 
-## Known costs
+## How the first slice does it
 
-- **Hurtboxes.** Fighters use one upright capsule. The rhino (about 3.9 m long) and crocodile (3.3 m) need body-shaped hurtboxes, and both should be shortened by about a fifth.
-- **Rendering.** Concepts are path-traced in Blender. The game runs on WebGL 2 in phone browsers, so light has to be baked into painted textures. This is untested until the first slice runs.
-- **Camera.** At the closest distance (19 m) a gorilla fills about a fifth of the frame height. Proposal: come in to about 15 m when fighters are close.
-- **Hazards online.** They become simulation state: saved, loaded and replayed like everything else in `FightSimulation`.
+- **Hurtboxes.** Long animals lie down: `FighterStats.body_length` turns the capsule sideways. The rhino (about 3.9 m long) and crocodile (3.3 m) should still be shortened by about a fifth.
+- **Fighters.** 14,000 triangles, one 1024 px albedo and normal map with the brushwork baked in, lit by the stage's sun and backlight.
+- **Scenery.** Light and haze are baked into vertex colours, and the whole forest is a few merged, unshaded meshes. Only the log, platforms and fighters are lit in the game. The Amazon draws about 200,000 triangles in 28 draw calls, shadow pass included. No real phone has been measured.
+- **Camera.** Comes in to 15 m (it was 19).
+- **Hazards.** `StageHazard` is simulation state: saved, loaded and replayed with the rest of `FightSimulation`. Online, the host's stage and hazard switch count for both.
+
+`tools/game_art/` turns sculpts into game assets. See its README.
 
 ## Regenerating the concepts
 

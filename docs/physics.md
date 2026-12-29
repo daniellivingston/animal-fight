@@ -87,9 +87,17 @@ Then:
 
 ## Hit detection
 
-Hitboxes are spheres (`HitboxData`) and hurtboxes are vertical capsules from the fighter's stats (shorter while crouching or lying down).
+Hitboxes are spheres (`HitboxData`) and hurtboxes are capsules from the fighter's stats (lower while crouching or lying down): upright, or lying along the body for fighters with a `body_length`.
 Each active hitbox sweeps from last frame's position to this frame's, so fast moves can't tunnel through a target. A move hits each target once.
 When several of its hitboxes touch the same target on one frame, the lowest `id` wins. All hits on a frame are found before any is applied, so simultaneous hits trade.
+
+## Stage hazards
+
+Not from Ultimate. A `StageHazard` acts after the fighters' hits have been resolved. It warns for 1.5-2 seconds first, hits like a move without staleness or rage, and can be shielded and dodged. Nobody gets credit for its hit, so a KO counts for the last fighter who hit the victim.
+
+| Hazard | When | Where (units) | Hit |
+|---|---|---|---|
+| Tree boa (Amazon) | Every 14-24 s, 105 frames of falling leaves first; the strike lasts 9 frames | x 62-78, up to 46 high, past the right platform | 9%, angle 68 inward, base 48, growth 66 |
 
 ## Shield, dodges, techs
 

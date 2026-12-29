@@ -138,6 +138,8 @@ func _build() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override(&"separation", 12)
 	settings.add_child(buttons)
+	# Right under the title: on small screens the settings below have to scroll.
+	settings.move_child(buttons, 1)
 	_resume_button.text = "Resume"
 	_resume_button.pressed.connect(close)
 	buttons.add_child(_resume_button)

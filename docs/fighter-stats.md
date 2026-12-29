@@ -14,6 +14,7 @@ Ranges are the extremes across Ultimate's cast (holder in brackets), from ultima
 |---|---|---|---|---|
 | `weight` | Knockback resistance (`200/(w+100)` in the formula). | 62 (Pichu) – 135 (Bowser) | 98 | 130 |
 | `height`, `radius` | Hurtbox and collision capsule (units). Bigger is easier to hit. | — | 15 × 4 | 20 × 6.2 |
+| `body_length` | Length of a long body, nose to rump (units). Above 0 the hurtbox lies down along it, `height` tall. | — | 0 | 0 |
 | `crouch_height_ratio` | Hurtbox height while crouching. | — | 0.6 | 0.6 |
 | `walk_speed` | Max walk speed at full tilt. | 0.62 (Incineroar) – 1.575 (Marth) | 1.155 | 1.0 |
 | `walk_acceleration` | How fast walking reaches its target speed. | — | 0.15 | 0.12 |
@@ -52,6 +53,13 @@ It has a spiking forward air and a mostly vertical up special (*Skyward Pounce*)
 **Bear (heavyweight, DK/Bowser-like):** heavy (130), big (20 × 6.2 hurtbox), falls fast (1.75, gravity 0.11) and has low air acceleration and air friction, so it's slow to change direction in the air.
 Its moves come out later (jab frame 5, forward smash frame 19) but hit much harder (22% forward smash) with bigger hitboxes. Its down air is a meteor smash.
 Its recovery (*Spinning Heave*) goes far sideways but barely up. That's the classic heavyweight trade: lives long, hits hard, gets comboed and edge-guarded.
+
+## The new roster
+
+Written by `tools/game_art/export.py`, which holds their stats; the moves are in `gorilla_moves.py` and `tiger_moves.py`. Change balance there, not in the `.tres` files.
+
+**Silver Lining (gorilla, grappler):** heavy (118) with long arms, four real throws and an overhead smash that ends stocks. Slow to start (run 1.75) and easy to juggle.
+**Symmetry (tiger, rushdown):** the fastest feet of the two (run 2.35) and quick, low-commitment swipes. Long and low (`height` 14, `body_length` 23), so it ducks under some attacks but is a big target from the side. Recovers mostly upward.
 
 ## The animal roster
 
@@ -105,6 +113,7 @@ The move-reach test fires every grounded attack from every fighter at every othe
 1. Duplicate a roster folder, e.g. `fighters/roster/wolf/` → `fighters/roster/lion/`, renaming the files to match the folder (`lion/lion.tres`).
 2. Build the model scene. Its root needs a `%Pivot` node, with the origin at the feet and the nose toward +X. Match its size to `height` and `radius`.
    - Primitive meshes: use the `FighterModel` script.
+   - One clip per move, as `tools/game_art` exports: use `KeyframedFighterModel`. Clips are named after states and move slots, and frame `f` of a move shows frame `f` of its clip.
    - A rigged glTF: use `AnimatedFighterModel` and instance the glTF under `Pivot`, rotated and scaled to fit. Set the animation names in the inspector if they aren't the Quaternius ones.
 3. Edit the stats and moves in the inspector, using ultimateframedata for reference values. To share a moveset, point `moveset` at an existing `<name>_moveset.tres`; to give the character its own, make it unique.
 4. Add the `.tres` to `Match.roster` in `match/match.tscn`. It then shows up in the pause menu.

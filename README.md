@@ -2,8 +2,8 @@
 
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
-> Current state: the foundation. One stage (Meadow: a main platform with two soft platforms above it), 14 selectable characters, Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
-> Cat and Bear are primitive placeholders with their own movesets. The other 12 (Fox, Wolf, Husky, Shiba Inu, Deer, Stag, Alpaca, Donkey, Horse, White Horse, Cow, Bull) are rigged, animated low-poly models with their own stats; for now they share Cat's or Bear's moveset (see [docs/fighter-stats.md](docs/fighter-stats.md#the-animal-roster)).
+> Current state: the foundation, plus the first finished slice of the new look ([docs/art-direction.md](docs/art-direction.md)): the gorilla **Silver Lining**, the tiger **Symmetry** and the **Amazon canopy** stage with its tree boa. Two stages (Amazon and the plain Meadow), 16 selectable characters, Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
+> The older characters are retired as new ones land. Cat and Bear are primitive placeholders with their own movesets. The other 12 (Fox, Wolf, Husky, Shiba Inu, Deer, Stag, Alpaca, Donkey, Horse, White Horse, Cow, Bull) are rigged, animated low-poly models with their own stats; for now they share Cat's or Bear's moveset (see [docs/fighter-stats.md](docs/fighter-stats.md#the-animal-roster)).
 
 ## Running
 
@@ -83,9 +83,10 @@ core/            Units (Smash units <-> meters), PhysicsLayers, DebugSettings
 docs/            physics.md (what's ported and how), fighter-stats.md (every stat, ranges),
                  ai.md (how the CPUs work, their levels and tuning), netcode.md (online play)
 fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
-                 FighterModel (placeholder posing), AnimatedFighterModel (rigged glTF models)
+                 FighterModel (placeholder posing), AnimatedFighterModel (rigged glTF models),
+                 KeyframedFighterModel (one clip per move, frame-exact: the new roster)
   states/        One FighterState per Smash action (idle, dash, jumpsquat, hitstun, ledge, ...)
-  roster/        One folder per character: <name>.tres (stats), <name>_model.tscn and, for
+  roster/        gorilla/ and tiger/ are written by tools/game_art. One folder per character: <name>.tres (stats), <name>_model.tscn and, for
                  animals, <name>.gltf. cat/ and bear/ also hold the shared <name>_moveset.tres.
     _licenses/   Licenses of third-party models
 input/           GameInput autoload (device tracking), InputTracker (buffer, flicks),
@@ -95,10 +96,13 @@ match/           Match: owns the simulation loop, fighters, camera and UI; Fight
                  fight, frame by frame); PlayerSlot (who plays each fighter)
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
                  room and invite codes, NetConfig (brokers, STUN servers, protocol version)
-stages/          Stage base, SoftPlatform, StageLedge
-  meadow/        The first stage
+stages/          Stage base, SoftPlatform, StageLedge, StageHazard, StageData (the stage list)
+  amazon/        Amazon canopy: painted meshes, shaders, BoaHazard
+  meadow/        Plain stage, used by the tests
 tests/           Headless test suite (run_tests.gd), CPU ladder and benchmark (ai_ladder.gd)
 tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-Web builds
+  concept_art/   Generators of the images in concepts/
+  game_art/      Sculpt to game model: low-poly, baked paint, rig, moves, stage geometry
 ui/              HUD (damage meters), training overlay, pause and online menus, theme, SafeArea
 ```
 
@@ -169,7 +173,8 @@ Other presets (Windows, macOS, Linux, Android, iOS) are set up with bundle ids. 
 - Neutral, side and down specials.
 - Ultimate's balloon knockback and parry (see [docs/physics.md](docs/physics.md#not-ported-yet)).
 - A character select screen and match rules (stocks, timer, results).
-- Per-animal movesets for the 12 animated animals, and hurtboxes that fit four-legged bodies (today's vertical capsule covers the torso; heads and tails stick out).
+- The rest of the new cast and stages (see [docs/art-direction.md](docs/art-direction.md)), which replace the older characters.
+- Sound and hit effects.
 - A TURN relay for players whose networks refuse direct connections.
 
 ## Credits
