@@ -50,7 +50,7 @@ func show_picture(picture: Texture2D, tint: Color) -> void:
 ## Call after changing [member tags] or [member second_cursor].
 func refresh() -> void:
 	_picture.lit = is_chosen() or marked or has_focus() or second_cursor or is_hovered()
-	z_index = 2 if has_focus() or second_cursor else 1 if is_chosen() or marked else 0
+	z_index = 2 if has_focus() or second_cursor or is_hovered() else 1 if is_chosen() or marked else 0
 	_frame.queue_redraw()
 
 
@@ -74,6 +74,9 @@ func _draw_frame() -> void:
 		_outline(2.0, Look.AMBER, _PICKED)
 	if has_focus():
 		_outline(6.0, Look.CREAM, 5.0)
+	elif is_hovered() and GameInput.device != GameInput.Device.TOUCH:
+		# What a mouse points at is shown large, so it has to be clear which one it is.
+		_outline(5.0, Look.CREAM, 3.0)
 	if second_cursor:
 		_outline(6.0, Look.PLAYERS[1].lightened(0.55), 5.0)
 	for side in 2:

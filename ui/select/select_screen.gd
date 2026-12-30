@@ -597,7 +597,6 @@ func _build_fighters() -> void:
 	for i in _match.roster.size():
 		var data := _match.roster[i]
 		var tile := ChoiceTile.new(data.head, data.color, Look.LEAN)
-		tile.tooltip_text = data.menu_name()
 		tile.pressed.connect(_on_tile_pressed.bind(i))
 		_connect_looks(tile, _on_tile_looked_at, i)
 		_fighter_grid.add_child(tile)
@@ -609,7 +608,6 @@ func _build_stages() -> void:
 	for i in _match.stages.size():
 		var data := _match.stages[i]
 		var tile := ChoiceTile.new(data.picture, Color.WHITE, Look.LEAN, Vector2(data.glimpse, 0.5))
-		tile.tooltip_text = data.display_name
 		tile.pressed.connect(_on_stage_pressed.bind(i))
 		_connect_looks(tile, _on_stage_looked_at, i)
 		_stage_grid.add_child(tile)
