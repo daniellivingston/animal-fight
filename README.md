@@ -16,13 +16,13 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 - **Touch controls on desktop:** `Godot --path . -- --touch` (the mouse acts as one finger).
 - **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about half a minute; exits with 1 on failure). Append `-- --shard=1/4` to `4/4` to split it over four processes, or `-- --only=ledge,stage` to run the tests with one of these words in their names.
 - **Menu tests:** `Godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn` plays through the select screen, a fight, the results and the online menus with input events (about 15 seconds).
-- **Straight into a fight:** `Godot --path . -- --fight` (or `-- --train`) skips the select screen and uses the last choices.
+- **Straight into a fight:** `Godot --path . -- --fight` (or `-- --train`) skips the title and the select screen and uses the last choices.
 - **CPU ladder and benchmark** (slow, by hand): `Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20` plays CPU levels against each other; `-- --balance` plays the whole roster on every stage; `-- --bench` times the CPUs (see [docs/ai.md](docs/ai.md)).
 - **Smoke check:** `Godot --headless --path . --quit-after 120` should print only the version banner.
 
 ## Playing
 
-The game opens on the select screen: pick both animals, then the stage, its hazard and the rules, and fight. The tabs at the top switch to **Training** and **Online**. Everything chosen is remembered.
+The game opens on its title screen; any button goes on to the select screen (a main menu will come between them). Pick both animals, then the stage, its hazard and the rules, and fight. The tabs at the top switch to **Training** and **Online**. Everything chosen is remembered.
 
 - **Rules.** 1-9 stocks or none, 1-9 minutes or no clock, but never neither. Three stocks and seven minutes to begin with. Without stocks, or when time runs out, the fewest falls win.
 - **Sudden death.** A tie is settled with one more life each, at 300%. After 15 seconds the blast zone closes in on the stage, so somebody has to go.
@@ -109,8 +109,8 @@ fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
 input/           GameInput autoload (device tracking), InputTracker (buffer, flicks),
                  PlayerController, InputActions, InputCodec (an input as 24 bits)
   touch/         TouchStick, VirtualButton, touch controls scene
-match/           Match: owns the simulation loop, fighters, camera and UI, and goes from the select screen to
-                 the fight to the results; FightSimulation (a fight, frame by frame: countdown, end, sudden
+match/           Match: owns the simulation loop, fighters, camera and UI, and goes from the title to the select
+                 screen, the fight and the results; FightSimulation (a fight, frame by frame: countdown, end, sudden
                  death); MatchRules (stocks, minutes); PlayerSlot (who plays each fighter)
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
                  room and invite codes, NetConfig (brokers, STUN servers, protocol version)
@@ -130,6 +130,7 @@ ui/              Training overlay, pause and online menus
   results/       ResultsScreen
   select/        SelectScreen (fighters, stage, rules), VersusCard
   theme/         Theme and font (Lilita One, OFL)
+  title/         TitleScreen: the logo, its intro and the picture shown while the game loads
 ```
 
 ## Architecture

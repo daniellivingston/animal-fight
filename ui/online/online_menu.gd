@@ -60,16 +60,18 @@ func close() -> void:
 
 ## Goes to the room in the page's address: from a shared link, or because the
 ## browser reloaded the page during a match.
-func open_room_link() -> void:
+## Returns whether there is one.
+func open_room_link() -> bool:
 	var code := WebPage.room_code()
 	if not RoomCode.is_valid(code) or not RtcLink.is_supported():
-		return
+		return false
 	if WebPage.hosted_room():
 		_match.offer_match()
 		_online.host_room(_fighter(), code)
 	else:
 		_page = _Page.JOIN
 	open()
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:

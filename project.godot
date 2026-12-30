@@ -14,6 +14,8 @@ config/name="Animal Fight"
 config/description="A Smash-style platform fighter with animals."
 run/main_scene="res://match/match.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/bg_color=Color(0.008, 0.008, 0.011, 1)
+boot_splash/image="res://ui/title/art/splash.png"
 config/icon="res://icon.svg"
 
 [autoload]

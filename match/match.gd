@@ -1,7 +1,7 @@
 class_name Match
 extends Node
-## The game: the select screen, then a fight or training (the stage, two fighters,
-## the camera and the UI), then the results.
+## The game: the title and the select screen, then a fight or training (the stage,
+## two fighters, the camera and the UI), then the results.
 ##
 ## The match owns the simulation loop. Each physics tick (one Smash frame) it
 ## runs one step of the [FightSimulation], records what CPUs will see
@@ -55,6 +55,8 @@ var _local_controls := PlayerController.new(1)
 var _projectiles := ProjectileViews.new()
 # The entry of [member stages] that [member stage] was made from.
 var _stage_data: StageData
+## Null, unless it's what the player sees.
+var _title: TitleScreen
 var _select := SelectScreen.new()
 var _versus := VersusCard.new()
 var _results := ResultsScreen.new()
@@ -107,9 +109,12 @@ func _ready() -> void:
 	if arguments.has(FIGHT_ARG) or arguments.has(TRAIN_ARG):
 		training = arguments.has(TRAIN_ARG)
 		start()
+		_online_menu.open_room_link()
 	else:
 		open_select()
-	_online_menu.open_room_link()
+		# Whoever comes for a room doesn't want to wait.
+		if not _online_menu.open_room_link():
+			open_title(true)
 
 
 ## P1 is a human, P2 a level 3 CPU. In training it stands still, except on touch devices.
@@ -280,7 +285,7 @@ func _physics_process(_delta: float) -> void:
 
 ## Call after opening or closing a menu. Offline, the game stands still while one is open.
 func refresh_menus() -> void:
-	var covered := _select.visible or _results.visible
+	var covered := _title != null or _select.visible or _results.visible
 	get_tree().paused = not is_online() and (covered or _loading or _pause_menu.visible or _online_menu.visible)
 	_touch_controls.suspended = covered or _loading or _online_menu.visible
 	_hud.visible = simulation != null and not covered
@@ -293,11 +298,28 @@ func is_menu_above() -> bool:
 	return _online_menu.visible or _pause_menu.visible or _loading
 
 
+## Shows the title screen, with its [param intro] when the game starts.
+func open_title(intro: bool = false) -> void:
+	_select.close()
+	_title = TitleScreen.new()
+	add_child(_title)
+	_title.started.connect(_on_title_started)
+	_title.open(intro)
+	refresh_menus()
+
+
+## The way into the game. (A main menu will go here.)
+func _on_title_started() -> void:
+	# It fades out and frees itself.
+	_title = null
+	open_select()
+
+
 ## Goes to the select screen, which ends an offline fight.
 func open_select(page: SelectScreen.Page = SelectScreen.Page.FIGHTERS) -> void:
 	_pause_menu.close()
 	_results.close()
-	_select.open(SelectScreen.Mode.TRAINING if training else SelectScreen.Mode.FIGHT, page)
+	_select.open(SelectScreen.Mode.TRAINING if training else SelectScreen.Mode.FIGHT, page, true)
 	refresh_menus()
 
 
@@ -326,13 +348,15 @@ func _on_select_confirmed() -> void:
 func _on_select_cancelled() -> void:
 	if _select.mode > SelectScreen.Mode.TRAINING:
 		_return_from_online_select()
+	else:
+		open_title()
 
 
 func _return_from_online_select() -> void:
 	if _borrowed_select.is_empty():
 		_select.close()
 	else:
-		_select.open(_borrowed_select[0] as SelectScreen.Mode, _borrowed_select[1] as SelectScreen.Page)
+		_select.open(_borrowed_select[0] as SelectScreen.Mode, _borrowed_select[1] as SelectScreen.Page, true)
 	if is_online():
 		_results.visible = _results_shown
 		refresh_menus()
@@ -405,6 +429,9 @@ func _start_online_round(characters: Array[int], local_index: int) -> FightSimul
 	_begin(online.rules)
 	_camera.setup(stage, fighters)
 	_borrowed_select.clear()
+	if _title:
+		_title.queue_free()
+		_title = null
 	_select.close()
 	_results.close()
 	_pause_menu.close()
@@ -472,7 +499,7 @@ func _notification(what: int) -> void:
 func _open_menu() -> void:
 	if is_online():
 		_online_menu.open()
-	elif not _online_menu.visible and not _select.visible and not _results.visible and not _loading:
+	elif not _online_menu.visible and not _title and not _select.visible and not _results.visible and not _loading:
 		_pause_menu.open()
 
 

@@ -14,13 +14,15 @@ var _failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Match.settings_path = _SETTINGS
-	for test: Callable in [_test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
+	for test: Callable in [_test_title, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
 			_test_touch, _test_online_choices, _test_settings]:
 		DirAccess.remove_absolute(_SETTINGS)
 		_match = (load("res://match/match.tscn") as PackedScene).instantiate() as Match
 		add_child(_match)
 		await _frames(3)
 		print("%s" % test.get_method())
+		if test != _test_title:
+			await _start_game()
 		await test.call()
 		_match.queue_free()
 		get_tree().paused = false
@@ -33,9 +35,40 @@ func _ready() -> void:
 
 #region Tests
 
+func _test_title() -> void:
+	var title := _match._title
+	_check(title != null and title.is_playing() and not _match._select.visible, "the game starts with the title's intro")
+	_check(_match.simulation == null and get_tree().paused, "nothing runs behind it")
+	await _press(&"pause")
+	_check(not _match._pause_menu.visible, "nothing to pause either")
+	_check(_match._title == title and not title.is_playing(), "the first button only skips the intro")
+	await _press(&"toggle_hitboxes")
+	_check(_match._title == null and _match._select.visible, "the next one starts the game")
+	_check(_focused() == _match._select._fighter_tiles[0] and _match._select.page == SelectScreen.Page.FIGHTERS, "and does nothing else there")
+	await _until(func() -> bool: return _title_count() == 0, 1.0)
+	_check(_title_count() == 0, "then the title is gone")
+	await _press(&"p1_special")
+	_check(_match._title != null and not _match._title.is_playing() and not _match._select.visible, "back leads to it again, without the intro")
+	await _click(Vector2(40.0, 40.0), false)
+	_check(_match._title == null and _match._select.visible, "a click starts too")
+	_match.open_title(true)
+	await _frames(2)
+	await _click(Vector2(40.0, 40.0), true)
+	_check(_match._title.is_playing(), "the click that comes with a touch doesn't count twice")
+	await _until(func() -> bool: return not _match._title.is_playing(), 6.0)
+	_check(not _match._title.is_playing() and _match._title._prompt.visible, "the intro ends by itself")
+	# A round begins while this player is still here.
+	_match.online.characters.assign([4, 11])
+	_match.online._begin_round(1)
+	await _frames(2)
+	_check(_match._title == null and _match.is_online() and not get_tree().paused, "an online round closes it")
+	_match.online.leave()
+	await _frames(2)
+
+
 func _test_one_player() -> void:
 	var select := _match._select
-	_check(select.visible and _match.simulation == null, "the game starts with the select screen, without loading a stage")
+	_check(select.visible and _match.simulation == null, "choosing comes first, without loading a stage")
 	_check(get_tree().paused, "nothing runs behind it")
 	# From fighter 0: right, right, down is fighter 6.
 	await _press(&"p1_right")
@@ -318,14 +351,31 @@ func _press(action: StringName) -> void:
 		await _frames(2)
 
 
+## Past the title screen.
+func _start_game() -> void:
+	_match._title.finish_intro()
+	await _press(&"p1_attack")
+	await _until(func() -> bool: return _title_count() == 0, 1.0)
+
+
+## Title screens that are there, also those fading out.
+func _title_count() -> int:
+	return _match.find_children("*", "TitleScreen", false, false).size()
+
+
 ## A tap in the middle of [param control].
 func _tap(control: Control) -> void:
+	await _click(control.get_global_rect().get_center(), true)
+
+
+## A click at [param at] on the canvas, or the one that Godot makes [param from_touch].
+func _click(at: Vector2, from_touch: bool) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()
-		event.device = InputEvent.DEVICE_ID_EMULATION
+		event.device = InputEvent.DEVICE_ID_EMULATION if from_touch else 0
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = pressed
-		event.position = get_viewport().get_screen_transform() * control.get_global_rect().get_center()
+		event.position = get_viewport().get_screen_transform() * at
 		event.global_position = event.position
 		Input.parse_input_event(event)
 		await _frames(2)
