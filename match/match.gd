@@ -566,18 +566,10 @@ func _tick_online() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(InputActions.PAUSE):
 		_open_menu()
-	elif event.is_action_pressed(InputActions.TOGGLE_HITBOXES):
-		DebugSettings.show_hitboxes = not DebugSettings.show_hitboxes
-	elif event.is_action_pressed(InputActions.TOGGLE_TRAINING_INFO):
-		DebugSettings.show_training_info = not DebugSettings.show_training_info
-	elif event.is_action_pressed(InputActions.TOGGLE_AI_DEBUG):
-		DebugSettings.show_ai_debug = not DebugSettings.show_ai_debug
-		if DebugSettings.show_ai_debug:
-			DebugSettings.show_training_info = true
 	elif event.is_action_pressed(InputActions.RESET_MATCH):
 		if training and not is_online():
 			reset()
-	else:
+	elif not DebugSettings.handle_shortcut(event):
 		return
 	get_viewport().set_input_as_handled()
 

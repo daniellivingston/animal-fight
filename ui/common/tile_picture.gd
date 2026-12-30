@@ -8,6 +8,7 @@ const _SHADER := preload("res://ui/common/tile_picture.gdshader")
 var texture: Texture2D:
 	set(value):
 		texture = value
+		(material as ShaderMaterial).set_shader_parameter(&"ground_only", texture == null)
 		if texture:
 			(material as ShaderMaterial).set_shader_parameter(&"picture_size", texture.get_size())
 		queue_redraw()
@@ -52,3 +53,5 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	if texture:
 		draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false, tint)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), tint)

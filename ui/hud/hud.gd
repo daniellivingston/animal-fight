@@ -49,8 +49,8 @@ func _make_room() -> void:
 	var over := 0.0
 	if GameInput.device == GameInput.Device.TOUCH:
 		over = maxf((_safe_area.size.x + _meters.size.x) * 0.5 - (_safe_area.size.x - _TOUCH_BUTTONS), 0.0)
-	_meters.offset_left = -_meters.size.x * 0.5 - over
-	_meters.offset_right = _meters.size.x * 0.5 - over
+	# Move both edges at once. Changing one offset at a time emits resized again.
+	_meters.position.x = (_safe_area.size.x - _meters.size.x) * 0.5 - over
 
 
 ## Updates the CPU tags after slots change.

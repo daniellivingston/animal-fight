@@ -91,7 +91,6 @@ func _is_wanted() -> bool:
 
 
 func _refresh() -> void:
-	var touch := GameInput.device == GameInput.Device.TOUCH
 	_root.visible = _is_wanted()
 	var size := get_viewport().get_visible_rect().size
-	_rotate_hint.visible = touch and size.y > size.x and not arranging
+	_rotate_hint.visible = _root.visible and size.y > size.x and not arranging
