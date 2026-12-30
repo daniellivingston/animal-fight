@@ -24,6 +24,8 @@ const INNER_HEIGHT := 10.0
 @export var respawn_marker: Marker3D
 ## How well feet hold here: multiplies every fighter's traction.
 @export_range(0.05, 1.0) var grip := 1.0
+## Patches with normal grip, as (x, y, width, height) in meters around the surface.
+@export var grip_patches: Array[Rect2] = []
 ## Height of the water around the ground, in meters, for the splashes. None by default.
 @export var water_level := -INF
 
@@ -43,6 +45,15 @@ func _ready() -> void:
 	for node in find_children("*", "StageHazard", true, false):
 		hazard = node as StageHazard
 		hazard.stage = self
+
+
+## The traction multiplier at [param feet], in units. Shared by fighters and CPU predictions.
+static func surface_grip(feet: Vector2, base_grip: float, patches: Array[Rect2]) -> float:
+	var meters := feet / Units.PER_METER
+	for patch in patches:
+		if patch.has_point(meters):
+			return 1.0
+	return base_grip
 
 
 ## Where the blast zone ends up in sudden death: right behind the outer ledges

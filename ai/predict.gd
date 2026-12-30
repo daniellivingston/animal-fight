@@ -76,7 +76,8 @@ static func move(body: Body, stage: StageModel, through_platforms: bool = false)
 	var total := body.velocity_self + body.velocity_knockback + (stage.wind if stage else Vector2.ZERO)
 	if body.velocity_knockback != Vector2.ZERO:
 		if body.grounded:
-			body.velocity_knockback = SmashFormulas.decay_ground_launch(body.velocity_knockback, body.stats.traction * (stage.grip if stage else 1.0))
+			var traction := body.stats.traction * (stage.grip_at(body.position) if stage else 1.0)
+			body.velocity_knockback = SmashFormulas.decay_ground_launch(body.velocity_knockback, traction)
 		else:
 			body.velocity_knockback = SmashFormulas.decay_launch(body.velocity_knockback)
 	var previous := body.position
@@ -162,7 +163,6 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 	var fall := -stats.fall_speed
 	var fast := -stats.fast_fall_speed() if body.fast_falling else 0.0
 	var friction := stats.air_friction
-	var traction := stats.traction * (stage.grip if stage else 1.0)
 	var wind := stage.wind if stage else Vector2.ZERO
 	var ground := stage.ground_at(body.position.x) if stage else Vector3.ZERO
 	var px := body.position.x
@@ -181,6 +181,7 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 		if frozen > 0:
 			frozen -= 1
 		elif grounded:
+			var traction := stats.traction * (stage.grip_at(Vector2(px, py)) if stage else 1.0)
 			if not moving:
 				vsx = move_toward(vsx, 0.0, traction)
 			if vkx != 0.0 and i > slide_end:
@@ -307,7 +308,7 @@ static func launch_velocity(knockback: float, angle_degrees: float, stick: Vecto
 
 
 ## Feet positions of a fighter jumping from the ground at [param position] now:
-## jumpsquat, then a full or short hop holding [param stick_x], with an aerial
+## Jumpsquat, then a full or short hop holding [param stick_x]. An aerial is
 ## started on the frame after leaving the ground (so no gravity that frame).
 ## Index 0 is now; [param frames] + 1 positions.
 static func jump_path(stats: FighterStats, position: Vector2, velocity_x: float, full_hop: bool,
@@ -319,9 +320,11 @@ static func jump_path(stats: FighterStats, position: Vector2, velocity_x: float,
 	var squat := stats.jumpsquat_frames
 	out[0] = position
 	for i in range(1, frames + 1):
+		# The first frame enters JumpSquatState; its update first runs on frame 2.
+		if i > 1 and i <= squat + 1:
+			vx = move_toward(vx, 0.0, stats.traction * stage.grip_at(body.position))
 		if i <= squat:
-			vx = move_toward(vx, 0.0, stats.traction * stage.grip)
-			body.position.x += vx
+			body.position.x += vx + stage.wind.x
 		elif i == squat + 1:
 			var speed_x := vx * stats.jump_momentum + stick_x * stats.jump_initial_x
 			var height := stats.full_hop_height if full_hop else stats.short_hop_height

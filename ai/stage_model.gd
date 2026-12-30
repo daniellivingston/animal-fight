@@ -43,10 +43,12 @@ var grip := 1.0
 var _stage: Stage
 var _pieces: Array[StagePiece] = []
 var _piece_index := PackedInt32Array()
+var _grip_patches: Array[Rect2] = []
 
 
 func _init(stage: Stage) -> void:
 	_stage = stage
+	_grip_patches = stage.grip_patches.duplicate()
 	for node in stage.find_children("*", "StaticBody3D", true, false):
 		var body := node as StaticBody3D
 		if body is SoftPlatform:
@@ -118,6 +120,11 @@ func refresh() -> void:
 		else:
 			solids[index] = rect
 			surfaces[index] = top
+
+
+## The traction multiplier at [param feet], in units.
+func grip_at(feet: Vector2) -> float:
+	return Stage.surface_grip(feet, grip, _grip_patches)
 
 
 ## The stage's blast zone, which closes in during sudden death.

@@ -60,18 +60,32 @@ SPECS['serengeti'] = dict(title='Serengeti kopje', danger='Stampede', glimpse=0.
     play=dict(blast=(25,-15,22), camera=(17,-8,13), solid=slab(8.52, 0, 2.4), ledges=pair(8.52), spawns=[(-4.5,0),(4.0,0)], pieces=[('Rock','soft',-6.2,2.6,3.24,.3,None), *SE_ACACIA], respawn=8), hazard=se_hazard)
 #endregion
 #region Arctic
+AR_BRAKES = [(-3.9, -.06, 2.3, .12), (1.6, -.06, 2.3, .12)]
 def ar_hazard(sc):
     water(sc, 'Sea', -5.2, '#24307a', '#9a84d0', '#d8d0ff', .5, .6); water_in = paint(sc, 'Material_pool', 'water', near_color=rgbv('#0f2a6a'), far_color=rgbv('#0f2a6a'), glint=rgbv('#a8d8ff'), glints=.7, speed=1.5)
     sc.node('Pool', 'MeshInstance3D', position=vec(0,-.55,0), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_Pool', size=vec(3.02,3.1)), material_override=water_in)
     sheet(sc, 'Cracks', (0,.012,0), (3.6,3.0), paint(sc, 'Material_cracks', 'crack'), orientation=1)
-    hazard(sc, 'stages/arctic/ice_hazard.gd', dict(slab='../Slab', floe_left='../FloeLeft', floe_right='../FloeRight', splash='Splash', chips='Chips', cracks='../Cracks', snow='../Set/snow'))
+    snow = 'stages/arctic/packed_snow.gdshader'
+    brakes = paint(sc, 'Material_brakes', snow)
+    for side, (x, _, w, _) in zip(('West', 'East'), AR_BRAKES):
+        sheet(sc, 'SnowBrakes'+side, (x+w/2,.035,0), (w,2.95), brakes, orientation=1)
+    sheet(sc, 'Refreezing', (0,.045,0), (3.92,2.95), paint(sc, 'Material_refreezing', snow, refreezing='true', strength=0.), orientation=1)
+    # Ice-blue marks on the shelf's front lip frame the inner ferry stops.
+    docks = sc.make('StandardMaterial3D', 'Material_docks', albedo_color=rgbv('#5ca9be'), roughness=.85)
+    for side, x in (('West',-8.72), ('East',8.72)):
+        for i, z in enumerate((-.9,.9)):
+            sc.node('Dock'+side+str(i+1), 'MeshInstance3D', position=vec(x,.025,z), cast_shadow=0,
+                mesh=sc.make('PrismMesh', 'Dock_'+side+str(i+1), size=vec(.24,.12,.46)), material_override=docks)
+    hazard(sc, 'stages/arctic/ice_hazard.gd', dict(slab='../Slab', floe_left='../FloeLeft', floe_right='../FloeRight', splash='Splash', chips='Chips', cracks='../Cracks', frost='../Refreezing', frost_mist='FrostMist', snow='../Set/snow'))
     spray(sc, 'Splash', (0,-.4,.2), 70, box=vec(1.3,.1,.8), throw=vec(0,7.5,0), spread=vec(2,2,1), size=.34, life=.9, gravity=16., color_a=rgbv('#e8f4ff'), color_b=rgbv('#7fb0f0'))
     spray(sc, 'Chips', (0,.05,.3), 50, soft=0., box=vec(1.6,.05,1), throw=vec(0,2.6,0), spread=vec(1.4,1.2,.5), size=.16, life=.7, color_a=rgbv('#ffffff'), color_b=rgbv('#a0c8f4'))
+    spray(sc, 'FrostMist', (0,.10,.3), 48, box=vec(1.45,.04,1), throw=vec(0,1.5,0), spread=vec(.45,.5,.4),
+        size=.44, life=.8, growth=1.5, gravity=.6, opacity=.8, color_a=rgbv('#f1ffff'), color_b=rgbv('#65c9ff'))
 SPECS['arctic'] = dict(title='Arctic ice shelf', danger='Cracking ice', glimpse=0.3, swap=dict(ar_deck='g_ar_deck'), skip=('ar_sea','ar_floe'), hero=dict(g_ar_deck=(5000,2048), g_ar_plug=(500,512), ar_floe2=(1400,1024)), extra=[item('g_ar_plug',(0,0,0),6), dict(file='/mesh/ar_floe2.npz', pos=[-12.7,-.9,0], scale=6, yaw=0), dict(file='/mesh/ar_floe2.npz', pos=[12.7,.5,0], scale=5.6, yaw=180)],
     far=dict(ar_berg=('back',1100,0), ar_mt=('back',None,0)), ambient=('#8f8fd0', .85), sun=.95, rim=1.0, tint=[.80,.80,.82], cut=('ar_berg',), shine=.5, rough=.55, sky=dict(aurora=.55), more=(lambda l: specks('snow', 420, (-20,-8,-10), (20,14,5), .03,.10),),
     looks=dict(snow=dict(shader='weather', tint=rgbv('#eef0ff'), fall=vec(-.5,-1.1,0))),
-    play=dict(blast=(29,-15,22), camera=(20,-8,13), grip=.4, solid=[(-9,-1.5,-2,0), (1.5,9,-2,0), (-1.5,1.5,-2,-1.0), (-7.4,7.4,-3.6,-2)], ledges=pair(9), spawns=[(-4.5,0),(4.5,0)],
-        pieces=[('Slab','solid',0,0,3.0,1.0,'plug'), ('FloeLeft','soft',-12.7,-.9,3.5,.3,'floe2'), ('FloeRight','soft',12.7,.5,3.3,.3,'floe2__2')]), hazard=ar_hazard)
+    play=dict(blast=(29,-15,22), camera=(20,-8,13), grip=.4, grip_patches=AR_BRAKES, solid=[(-9,-1.5,-2,0), (1.5,9,-2,0), (-1.5,1.5,-2,-1.0), (-7.4,7.4,-3.6,-2)], ledges=pair(9), spawns=[(-4.5,0),(4.5,0)],
+        pieces=[('Slab','solid',0,0,3.0,2.65,'plug'), ('FloeLeft','soft',-12.7,-.9,3.5,.3,'floe2'), ('FloeRight','soft',12.7,.5,3.3,.3,'floe2__2')]), hazard=ar_hazard)
 #endregion
 #region Himalaya
 HI_SHOULDER = (2.7, 5.7, -2.6, .75)

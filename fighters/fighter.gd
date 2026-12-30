@@ -636,7 +636,8 @@ func break_shield() -> void:
 
 ## How fast it slows down on this stage's ground, units/frame each frame.
 func traction() -> float:
-	return stats.traction * (stage.grip if stage else 1.0)
+	var grip := Stage.surface_grip(Units.point_to_units(global_position), stage.grip, stage.grip_patches) if stage else 1.0
+	return stats.traction * grip
 
 
 func apply_traction(multiplier: float = 1.0) -> void:

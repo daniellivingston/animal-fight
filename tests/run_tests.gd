@@ -266,6 +266,9 @@ func _run() -> void:
 		_test_stage_seams,
 		_test_ice_and_wind,
 		_test_predict_wind_and_ice,
+		_test_arctic_snow_brakes,
+		_test_arctic_ice_jack,
+		_test_arctic_floe_ferries,
 		_test_cpu_crosses_gaps,
 		_test_outback_routes,
 		_test_tokyo_crane,
@@ -2561,7 +2564,7 @@ func _test_stage_pieces() -> void:
 	world.free()
 
 	# The beam in Tokyo and a floe in the Arctic carry a fighter who does nothing.
-	for case: Array in [["tokyo", "Beam", Vector2(0, 5.1)], ["arctic", "FloeLeft", Vector2(-12.7, -0.9)]]:
+	for case: Array in [["tokyo", "Beam", Vector2(0, 5.1)], ["arctic", "FloeLeft", Vector2(-10.8, -1.0)]]:
 		world = _world(_stage_scene(case[0]))
 		var piece := world.stage.get_node(case[1]) as StagePiece
 		var rider := _add_fighter(world, CAT, Vector3(case[2].x, case[2].y, 0.0), func(_f: int) -> InputFrame: return null)
@@ -2745,11 +2748,11 @@ func _test_ice_and_wind() -> void:
 	var slides: Array[float] = []
 	for name: String in ["arctic", "yellowstone"]:
 		var world := _world(_stage_scene(name))
-		var fighter := _add_fighter(world, CAT, Vector3(-4.0, 0.0, 0.0), func(_f: int) -> InputFrame: return null)
+		var fighter := _add_fighter(world, CAT, Vector3(-4.2, 0.0, 0.0), func(_f: int) -> InputFrame: return null)
 		await _frames(5)
-		fighter.velocity_self.x = 2.0
+		fighter.velocity_self.x = -1.6
 		await _frames(120)
-		slides.append(Units.to_units(fighter.global_position.x) + 40.0)
+		slides.append(-Units.to_units(fighter.global_position.x) - 42.0)
 		world.free()
 	_near(slides[0] / slides[1], 2.5, 0.25, "ice is 2.5 times as slippery (%.1f against %.1f units)" % [slides[0], slides[1]])
 	var blown := await _meet_hazard("arctic", 1, 1, Vector2(-5, 0), 100)
@@ -2832,6 +2835,140 @@ func _test_predict_wind_and_ice() -> void:
 			worst = maxf(worst, absf(Units.to_units(fighter.global_position.x) - body.position.x))
 		_check(worst < 0.6, "predicted in the wind from %s (off by %.2f units)" % [at, worst])
 		world.free()
+
+
+## Both snow brakes work independently of hazards. All predictor paths sample
+## the surface under their feet as they cross from ice onto packed snow.
+func _test_arctic_snow_brakes() -> void:
+	for side: float in [-1.0, 1.0]:
+		var world := _world(_stage_scene("arctic"))
+		world.stage.hazard.enabled = side < 0.0
+		var fighter := _add_fighter(world, CAT, Vector3(side * 4.15, 0.0, 0.0), func(_f: int) -> InputFrame: return null)
+		await _frames(2)
+		var model := world.ai_world.stage_model
+		var start := fighter.global_position
+		var snow := Vector2(side * 25.0, 0.0)
+		_near(model.grip_at(snow), 1.0, 0.001, "CPU: packed snow has normal grip")
+		_near(model.grip_at(snow + Vector2(0.0, 14.0)), 0.4, 0.001, "only the deck surface has packed snow")
+		_near(fighter.traction(), CAT.stats.traction * 0.4, 0.001, "ice still has low grip")
+		fighter.velocity_self.x = -side * 2.1
+		var snapshot := FighterSnapshot.new()
+		snapshot.capture(fighter, 0, 0, world.fighters)
+		var path := PackedVector2Array()
+		Predict.trajectory(snapshot, 32, model, path)
+		var worst := 0.0
+		for i in range(1, path.size()):
+			await physics_frame
+			worst = maxf(worst, path[i].distance_to(Units.point_to_units(fighter.global_position)))
+		_near(worst, 0.0, 0.02, "CPU trajectory brakes on the same frames as the fighter")
+		_near(fighter.traction(), CAT.stats.traction, 0.001, "fighter stops on normal-grip snow")
+		fighter.spawn(start)
+		fighter.velocity_knockback.x = -side * 2.0
+		var launch := Predict.Body.new(CAT.stats, Units.point_to_units(start), Vector2.ZERO, fighter.velocity_knockback)
+		launch.grounded = true
+		worst = 0.0
+		for i in 18:
+			Predict.move(launch, model)
+			await physics_frame
+			worst = maxf(worst, absf(launch.velocity_knockback.x - fighter.velocity_knockback.x))
+		_near(worst, 0.0, 0.001, "predicted ground launch decays at each surface's grip")
+		fighter.spawn(start)
+		fighter.velocity_knockback = Vector2.ZERO
+		fighter.velocity_self.x = -side * 2.1
+		fighter.controller = ScriptedController.new(func(frame: int) -> InputFrame:
+			var input := InputFrame.new()
+			input.jump = frame == 1
+			return input)
+		var frames := CAT.stats.jumpsquat_frames + 1
+		path = Predict.jump_path(CAT.stats, Units.point_to_units(start), fighter.velocity_self.x, false, 0.0, frames, model)
+		worst = 0.0
+		for i in range(1, path.size()):
+			await physics_frame
+			worst = maxf(worst, absf(path[i].x - Units.to_units(fighter.global_position.x)))
+		_near(worst, 0.0, 0.02, "jump prediction samples grip through takeoff")
+		world.free()
+
+
+func _test_arctic_ice_jack() -> void:
+	await physics_frame
+	var simulation := _simulation(CAT, BULL, false, _stage_scene("arctic"))
+	var ice := simulation.stage.hazard as IceHazard
+	var strike := TimedHazard.wait_before(0) + TimedHazard.WARNING
+	ice.load_state([0, 0, strike + IceHazard.HOLE, 0])
+	ice.sync_visuals()
+	_check(ice.frost.visible and ice.frost_mist.visible and ice.danger_in() < 0 and ice.slab.offset == Vector2.ZERO, "frost warns on the flush, refrozen deck")
+	var rider := simulation.fighters[0]
+	var shoulder := simulation.fighters[1]
+	rider.spawn(Vector3.ZERO)
+	shoulder.spawn(Vector3(1.66, 0.0, 0.0))
+	for i in IceHazard.JACK_START - IceHazard.HOLE + IceHazard.JACK_LIFT / 2:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	var rewind := simulation.save_state()
+	var partial := ice.slab.offset
+	var ferry := ice.floe_left.offset
+	for i in IceHazard.JACK_LIFT / 2 + 12:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	_near(rider.global_position.y, 1.6, 0.015, "the jack raises a fighter onto its high ground")
+	_near(shoulder.global_position.y, 0.0, 0.015, "the piston leaves the neighboring fighter on the deck")
+	_check(rider.grounded and shoulder.grounded, "the raised plug and shoulder both support a fighter")
+	var model := StageModel.new(simulation.stage)
+	_near(model.ground_below(Vector2(0.0, 20.0)), IceHazard.JACK_HEIGHT, 0.01, "CPU sees the raised surface")
+	_near(ice.slab.visual.position.y, ice.slab.get_top(), 0.001, "plug art rises to its collision surface")
+	var at_top := simulation.save_state()
+	simulation.load_state(rewind)
+	_check(ice.slab.offset == partial and ice.floe_left.offset == ferry, "rollback restores moving Arctic surfaces")
+	for i in IceHazard.JACK_LIFT / 2 + 12:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	_check(simulation.save_state() == at_top, "replaying the ascent restores the riders frame for frame")
+	for i in IceHazard.JACK_TOP + IceHazard.JACK_LOWER:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	ice.sync_visuals()
+	_near(rider.global_position.y, 0.0, 0.015, "the rider settles flush with the deck")
+	_near(shoulder.global_position.y, 0.0, 0.015, "no fighter is held in the air at the shoulder")
+	_check(ice.slab.offset == Vector2.ZERO and not ice.frost.visible and rider.grounded and shoulder.grounded, "the ice jack closes without trapping fighters at its walls")
+	simulation.stage.free()
+
+
+func _test_arctic_floe_ferries() -> void:
+	var world := _world(_stage_scene("arctic"))
+	var ice := world.stage.hazard as IceHazard
+	ice.enabled = false
+	ice.load_state([115, 0, TimedHazard.wait_before(0) + TimedHazard.WARNING + IceHazard.JACK_START + 60, 0])
+	var west := ice.floe_left
+	var east := ice.floe_right
+	var inner_west := west.offset
+	var inner_east := east.offset
+	var ledges := world.ai_world.stage_model.ledge_points.duplicate()
+	_check(west.get_rect().end.x >= -95.0 and east.get_rect().position.x <= 95.0, "both ferries dock just beside the fixed main ledges")
+	_check(west.get_top() < 0.0 and east.get_top() > 0.0, "west ferry docks low, east ferry docks high")
+	var riders: Array[Fighter] = []
+	for floe: StagePiece in [west, east]:
+		var position := Vector3(floe.get_rect().get_center().x / Units.PER_METER, floe.get_top(), 0.0)
+		riders.append(_add_fighter(world, CAT, position, func(_f: int) -> InputFrame: return null))
+	await _frames(10)
+	var west_relative := Units.to_units(riders[0].global_position.x) - west.get_rect().get_center().x
+	var east_relative := Units.to_units(riders[1].global_position.x) - east.get_rect().get_center().x
+	ice.sync_visuals()
+	_check(west.offset == inner_west and east.offset == inner_east and ice.slab.offset == Vector2.ZERO and not ice.frost.visible, "hazards off keeps the deck flush and both ferries still")
+	ice.enabled = true
+	ice.reset()
+	await _frames(IceHazard.FERRY_TRAVEL + 8)
+	var outer_west := west.offset
+	await _frames(30)
+	_check(outer_west.distance_to(inner_west) > 35.0 and west.offset == outer_west and east.offset == inner_east, "west ferry waits at its outer dock while the east waits inside")
+	await _frames(IceHazard.FERRY_TRIP - 30)
+	var outer_east := east.offset
+	await _frames(30)
+	_check(outer_east.distance_to(inner_east) > 35.0 and east.offset == outer_east and west.offset == inner_west, "east ferry docks outside after the west comes home")
+	for i in riders.size():
+		var floe: StagePiece = [west, east][i]
+		var rider := riders[i]
+		var feet := Units.point_to_units(rider.global_position)
+		_near(feet.x - floe.get_rect().get_center().x, [west_relative, east_relative][i], 0.03, "rider keeps its place on the ferry")
+		_near(world.ai_world.stage_model.ground_below(feet), Units.to_units(floe.get_top()), 0.01, "CPU geometry follows the ferry's collision surface")
+		_check(rider.grounded and rider.falls == 0 and floe.visual.position.is_equal_approx(Vector3(floe.offset.x, floe.offset.y, 0.0) / Units.PER_METER), "ferry collision, rider and art move together")
+	_check(world.ai_world.stage_model.ledge_points == ledges, "main ledges don't move with the ferries")
+	world.free()
 
 
 ## CPUs get across gaps: on every stage with several grounds a level 9 reaches
