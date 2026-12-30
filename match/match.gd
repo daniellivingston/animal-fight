@@ -84,6 +84,24 @@ var _borrowed_select: Array[int] = []
 @onready var _touch_controls: TouchControls = %TouchControls
 
 
+func _enter_tree() -> void:
+	get_window().size_changed.connect(_fit_window)
+	_fit_window()
+
+
+## Keep the whole stage and every control in the same canvas coordinate system.
+## With stretch/aspect = expand, extra height goes to the portrait layout.
+func _fit_window() -> void:
+	var window := get_window()
+	var pixels := window.size
+	if pixels.x <= 0 or pixels.y <= 0:
+		return
+	var design := Vector2i(640, 960) if pixels.y > pixels.x else Vector2i(1280, 720)
+	# Changing the design size itself signals another resize.
+	if window.content_scale_size != design:
+		window.content_scale_size = design
+
+
 func _ready() -> void:
 	_default_slots()
 	load_settings()
