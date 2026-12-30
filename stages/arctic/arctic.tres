@@ -9,3 +9,4 @@ display_name = "Arctic ice shelf"
 scene_path = "res://stages/arctic/arctic.tscn"
 hazard_name = "Cracking ice"
 picture = ExtResource("picture")
+glimpse = 0.3

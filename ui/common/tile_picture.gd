@@ -1,18 +1,31 @@
 class_name TilePicture
 extends Control
-## A picture with rounded corners on a painted ground. Brightens when it's [member lit].
+## A picture with rounded corners on a painted ground, which fills its place whatever
+## their shapes. Brightens when it's [member lit].
 
 const _SHADER := preload("res://ui/common/tile_picture.gdshader")
 
 var texture: Texture2D:
 	set(value):
 		texture = value
+		if texture:
+			(material as ShaderMaterial).set_shader_parameter(&"picture_size", texture.get_size())
 		queue_redraw()
 ## Colour of the ground behind transparent pictures.
 var tint := Color.WHITE:
 	set(value):
 		tint = value
 		queue_redraw()
+## See [constant Look.LEAN].
+var lean := 0.0:
+	set(value):
+		lean = value
+		(material as ShaderMaterial).set_shader_parameter(&"lean", lean)
+## The part of the picture that should be in the middle, from (0, 0) to (1, 1).
+var focus := Vector2(0.5, 0.5):
+	set(value):
+		focus = value
+		(material as ShaderMaterial).set_shader_parameter(&"focus", focus)
 var lit := true:
 	set(value):
 		if value != lit:

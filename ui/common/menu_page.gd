@@ -56,7 +56,7 @@ func open(match_node: Match, over_menu: bool) -> void:
 	bar.custom_minimum_size.y = 58.0
 	bar.add_theme_constant_override(&"separation", 18)
 	rows.add_child(bar)
-	_back = Look.button("Back", go_back)
+	_back = Look.back_button(go_back)
 	bar.add_child(_back)
 	_heading = Look.title("", 38, Look.CREAM, 12)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL

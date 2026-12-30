@@ -517,6 +517,7 @@ func _test_roster() -> void:
 		_check(data.species != "" and data.description != "", "%s says what animal it is and how it plays" % data.display_name)
 		_test_grab_data(data)
 	_check(roster.size() >= 2, "found %d roster characters" % roster.size())
+	_test_ratings(roster)
 	for data in roster:
 		_test_model(data)
 		await _test_move_visuals(data)
@@ -524,6 +525,17 @@ func _test_roster() -> void:
 		await _test_jump_heights(data)
 		await _test_ground_speeds(data)
 		await _test_fall_speeds(data)
+
+
+## The bars in the menus: for everything somebody is the best and somebody the
+## worst, and they follow the stats.
+func _test_ratings(roster: Array[FighterData]) -> void:
+	var ratings := FighterRating.of_all(roster)
+	for i in FighterRating.TITLES.size():
+		var values := ratings.map(func(rating: PackedFloat32Array) -> float: return rating[i])
+		_check(values.min() >= 0.0 and values.max() <= 1.0 and values.max() - values.min() > 0.75, "%s tells the animals apart (%.2f to %.2f)" % [FighterRating.TITLES[i], values.min(), values.max()])
+	for i in roster.size():
+		_check(roster.any(func(data: FighterData) -> bool: return data.stats.weight > roster[i].stats.weight) or ratings[i][2] == 1.0, "the heaviest has a full bar")
 
 
 func _test_model(data: FighterData) -> void:

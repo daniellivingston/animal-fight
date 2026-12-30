@@ -6,23 +6,31 @@ extends CanvasLayer
 ##
 ## One person chooses both fighters, one after the other, with a finger, mouse,
 ## keyboard or gamepad. Two people on one device each have their own cursor.
+##
+## Like the [MainMenu] it's made of slanted cuts: the animals stand face to face
+## above a strip with the roster, or the stage fills the screen above cuts of all stages.
 
 ## Everything is chosen.
 signal confirmed
 ## Back to where it was opened from.
 signal cancelled
-signal online_pressed
 
 ## For an online match, a player chooses only their own fighter, or as its host the stage and rules.
 enum Mode { FIGHT, TRAINING, ONLINE_FIGHTER, ONLINE_STAGE }
 enum Page { FIGHTERS, STAGE }
 
-const _COLUMNS := 4
-const _TILE_GAP := 9
-const _MARGIN := 24
-const _STAGE_GAP := 14
-## Height of everything on the stage page but the pictures.
-const _STAGE_REST := 270.0
+const _COLUMNS := 8
+const _MARGIN := 24.0
+const _TOP := 14.0
+const _BAR := 58.0
+## Height of the strip with everything to choose from, as a share of the screen's.
+const _STRIP := 0.295
+## Between the slanted sides of the strip's parts.
+const _GAP := 14.0
+const _STAGE_NAME_SIZE := 74
+## The stage's picture is moved up by this share of the screen, out from behind the strip.
+const _RAISED := 0.13
+const _KEYS_HINT := "%s to choose, %s to go back"
 ## Behaviours of the second player to go through in training.
 const _DUMMY := CpuController.Mode.STAND
 
@@ -32,28 +40,35 @@ var page := Page.FIGHTERS
 var can_go_back := false
 
 var _match: Match
+var _ratings: Array[PackedFloat32Array] = []
 var _backdrop := PaintBackdrop.new()
+## The stage's picture, and the one before it while they change.
 var _scenery := TextureRect.new()
-var _shade := ColorRect.new()
+var _scenery_before := TextureRect.new()
+var _scenery_tween: Tween
+var _ground_shade := ColorRect.new()
+var _head_shade := TextureRect.new()
+var _foot_shade := TextureRect.new()
 var _area := SafeArea.new()
+var _bar := HBoxContainer.new()
 var _heading: Label
-var _tabs: Array[Button] = []
-var _tab_row := HBoxContainer.new()
-var _fighters_page := HBoxContainer.new()
-var _stage_page := VBoxContainer.new()
-var _grid := GridContainer.new()
-## Gives the grid its room without growing with it.
-var _grid_area := Control.new()
+var _hint: Label
+var _fighter_grid := LeanGrid.new(_COLUMNS)
+var _stage_grid := LeanGrid.new(_COLUMNS)
 var _cards: Array[FighterCard] = [FighterCard.new(0), FighterCard.new(1)]
 var _fighter_tiles: Array[ChoiceTile] = []
 var _stage_tiles: Array[ChoiceTile] = []
+var _stage_words: LeanBox
+var _stage_name: Label
+## Who is going to fight there, beside the stage's name.
+var _pair := LeanGrid.new(2)
+var _pair_tiles: Array[ChoiceTile] = []
 var _hazard: Button
-var _stocks := Stepper.new(150.0)
-var _minutes := Stepper.new(150.0)
+var _stocks := Stepper.new(136.0, 50.0)
+var _minutes := Stepper.new(136.0, 50.0)
 var _back: Button
-var _random: Button
-var _next: Button
-var _hint: Label
+var _random: SlantButton
+var _next: SlantButton
 
 ## The side the next fighter is for, while one person chooses both.
 var _active := 0
@@ -62,8 +77,11 @@ var _second_cursor := 1
 var _inputs: Array[MenuInput] = [MenuInput.new(1), MenuInput.new(2)]
 ## The fighter each side is looking at before choosing, or -1.
 var _preview: Array[int] = [-1, -1]
+## The same for the stage.
+var _stage_preview := -1
 ## Whether it was taking input a frame ago.
 var _awake := false
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -84,6 +102,7 @@ func open(p_mode: Mode, p_page: Page = Page.FIGHTERS, p_can_go_back: bool = fals
 	visible = true
 	_chosen = [false, false]
 	_preview = [-1, -1]
+	_stage_preview = -1
 	_active = 0
 	_second_cursor = _match.slots[1].character
 	if _match.slots[1].kind == PlayerSlot.Kind.HUMAN and not _can_be_two():
@@ -132,6 +151,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if visible and page == Page.STAGE:
+		_time += delta
+		_place_scenery()
 	if is_active() != _awake:
 		_awake = not _awake
 		if _awake:
@@ -225,6 +247,7 @@ func _pick(side: int, index: int) -> void:
 		_go_on_from_grid()
 	_repaint()
 	_refresh()
+	_backdrop.flash(side)
 	_cards[side].cheer()
 
 
@@ -243,6 +266,7 @@ func _look_at(side: int, index: int) -> void:
 	if _preview[side] == index:
 		return
 	_preview[side] = index
+	_repaint()
 	_refresh()
 
 
@@ -259,6 +283,7 @@ func _activate(side: int) -> void:
 	if _sides() == 2 and not _has_two_cursors():
 		_preview = [-1, -1]
 		_active = side
+		_repaint()
 		_refresh()
 
 
@@ -270,8 +295,18 @@ func _choose_random() -> void:
 		_pick(0 if _has_two_cursors() else _active, randi() % _match.roster.size())
 
 
+## Shows stage [param index] without choosing it.
+func _on_stage_looked_at(index: int, looking: bool) -> void:
+	if looking:
+		_stage_preview = index
+	elif _stage_preview == index:
+		_stage_preview = -1
+	_refresh()
+
+
 func _choose_stage(index: int) -> void:
 	_match.stage_index = index
+	_stage_preview = -1
 	_stage_tiles[index].pop()
 	_refresh()
 
@@ -338,13 +373,6 @@ func _go_on() -> void:
 	else:
 		confirmed.emit()
 
-
-func _on_tab(p_mode: Mode) -> void:
-	mode = p_mode
-	_active = 0
-	_chosen = [false, false]
-	_show_page(page)
-
 #endregion
 
 
@@ -352,13 +380,24 @@ func _on_tab(p_mode: Mode) -> void:
 
 func _show_page(which: Page) -> void:
 	page = which
-	_fighters_page.visible = page == Page.FIGHTERS
-	_stage_page.visible = page == Page.STAGE
-	_backdrop.visible = page == Page.FIGHTERS
-	_scenery.visible = page == Page.STAGE
-	_shade.visible = page == Page.STAGE
+	var fighters := page == Page.FIGHTERS
+	for control: CanvasItem in [_backdrop, _fighter_grid]:
+		control.visible = fighters
+	for control: CanvasItem in [_ground_shade, _scenery, _scenery_before, _head_shade, _stage_grid, _stage_words]:
+		control.visible = not fighters
+	_foot_shade.modulate.a = 0.7 if fighters else 1.0
+	_pair.visible = not fighters and _sides() == 2
+	var grid := _fighter_grid if fighters else _stage_grid
+	_link(_random, SIDE_RIGHT, grid.get_child(0) as Control)
+	_link(_next, SIDE_LEFT, grid.get_child(mini(_COLUMNS, grid.get_child_count()) - 1) as Control)
+	_lay_out()
 	_refresh()
 	_wake()
+	grid.enter()
+	if not fighters:
+		var slide := create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		slide.tween_property(_stage_words, ^"position:x", _MARGIN, 0.3).from(_MARGIN - 90.0)
+		slide.tween_property(_stage_words, ^"modulate:a", 1.0, 0.2).from(0.0)
 
 
 ## Takes the focus, when a page opens or a menu above it has closed.
@@ -379,25 +418,28 @@ func _reset_inputs() -> void:
 func _refresh() -> void:
 	var training := mode == Mode.TRAINING
 	_heading.text = _title()
-	_tab_row.visible = mode <= Mode.TRAINING
-	for i in 2:
-		_tabs[i].theme_type_variation = &"PrimaryButton" if i == mode else &""
 	_back.visible = can_go_back or page == Page.STAGE and _has_page(Page.FIGHTERS)
 	_next.text = _next_text()
 	_hint.text = _hint_text()
 
 	var two := _has_two_cursors()
+	_backdrop.light(two or _active == 0 or _chosen[0], two or _active == 1 or _chosen[1])
 	for side in 2:
 		var slot := _match.slots[side]
 		var card := _cards[side]
-		card.visible = side < _sides()
-		card.show_fighter(_match.roster[_preview[side] if _preview[side] >= 0 else slot.character])
-		card.active = not _chosen[side] if two else side == _active
+		card.visible = page == Page.FIGHTERS and side < _sides()
+		var shown := _shown(side)
+		card.show_fighter(_match.roster[shown], _ratings[shown])
+		var all := _chosen[0] and _chosen[1] or _sides() == 1
+		card.show_turn(not _chosen[side] if two else side == _active and not all, not two and not all and side > _active)
 		var kind := "Human"
 		if slot.is_cpu():
 			kind = "CPU" if slot.mode(training) == CpuController.Mode.FIGHT else "Dummy"
 		card.show_player(_player_name(side), kind if _sides() == 2 else "",
 				slot.cpu_level if kind == "CPU" and _sides() == 2 else 0)
+		_pair_tiles[side].show_picture(_match.roster[slot.character].head, _match.roster[slot.character].color)
+		_pair_tiles[side].tags[side] = _player_name(side) if kind == "Human" else kind
+		_pair_tiles[side].refresh()
 	for i in _fighter_tiles.size():
 		var tile := _fighter_tiles[i]
 		for side in 2:
@@ -405,10 +447,11 @@ func _refresh() -> void:
 		tile.second_cursor = two and _second_cursor == i and not _chosen[1]
 		tile.refresh()
 
-	var stage := _match.stages[_match.stage_index]
-	_scenery.texture = stage.picture
+	var stage := _match.stages[_stage_preview if _stage_preview >= 0 else _match.stage_index]
+	_show_scenery(stage.picture)
+	_stage_name.text = stage.display_name
 	for i in _stage_tiles.size():
-		_stage_tiles[i].tags[0] = "Stage" if i == _match.stage_index else ""
+		_stage_tiles[i].marked = i == _match.stage_index
 		_stage_tiles[i].refresh()
 	_hazard.visible = not stage.hazard_name.is_empty()
 	_hazard.text = "%s: %s" % [stage.hazard_name, "on" if _match.hazards else "off"]
@@ -426,6 +469,8 @@ func _player_name(side: int) -> String:
 func _title() -> String:
 	if page == Page.STAGE:
 		return "Pick your turf"
+	if mode == Mode.TRAINING:
+		return "Pick your sparring partners"
 	return "Pick your animals" if _sides() == 2 else "Pick your animal"
 
 
@@ -438,16 +483,20 @@ func _next_text() -> String:
 func _hint_text() -> String:
 	match GameInput.device:
 		GameInput.Device.GAMEPAD:
-			return "A choose, B back"
+			return _KEYS_HINT % ["A", "B"]
 		GameInput.Device.KEYBOARD_MOUSE:
-			return "P1: WASD, J, K     P2: arrows, comma, period" if _has_two_cursors() else ""
+			return "P1: WASD, J, K     P2: arrows, comma, period" if _has_two_cursors() else _KEYS_HINT % ["Enter", "Esc"]
 	return ""
 
 
-## The colours on the wall: each fighter's own.
+## The colours on the wall: those of the fighters on the cards.
 func _ground(side: int) -> Color:
-	var shown := _match.slots[side].character if side < _sides() else _match.slots[0].character
-	return _match.roster[shown].color
+	return _match.roster[_shown(side if side < _sides() else 0)].color
+
+
+## The fighter on [param side]'s card: the one under the cursor, or else the chosen one.
+func _shown(side: int) -> int:
+	return _preview[side] if _preview[side] >= 0 else _match.slots[side].character
 
 
 func _split() -> float:
@@ -457,139 +506,177 @@ func _split() -> float:
 func _repaint() -> void:
 	_backdrop.paint(_ground(0), _ground(1), _split())
 
+
+## Fades over to [param picture].
+func _show_scenery(picture: Texture2D) -> void:
+	if _scenery.texture == picture:
+		return
+	_scenery_before.texture = _scenery.texture
+	_scenery.texture = picture
+	if _scenery_tween:
+		_scenery_tween.kill()
+	_scenery_tween = create_tween()
+	_scenery_tween.tween_property(_scenery, ^"modulate:a", 1.0, 0.25).from(0.0)
+
+
+## The picture drifts a little, like those of the main menu.
+func _place_scenery() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	for picture: TextureRect in [_scenery, _scenery_before]:
+		picture.size = screen * 1.02
+		picture.position = Vector2(screen.x * 0.01 * (sin(_time * 0.21) - 1.0), -screen.y * _RAISED)
+
 #endregion
 
 
 #region Building
 
 func _build() -> void:
+	_ratings = FighterRating.of_all(_match.roster)
 	add_child(_backdrop)
-	_scenery.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_scenery.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	add_child(Look.fill(_scenery))
-	_shade.color = Color(Look.INK, 0.62)
-	add_child(Look.fill(_shade))
+	_ground_shade.color = Look.INK
+	add_child(Look.fill(_ground_shade))
+	for picture: TextureRect in [_scenery_before, _scenery]:
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(picture)
+	_paint_shade(_head_shade, 0.0, 0.2, 0.62, 0.0)
+	_paint_shade(_foot_shade, 0.4, 1.0 - _RAISED - 0.03, 0.0, 1.0)
 
 	add_child(_area)
-	_area.resized.connect(_fit_tiles)
-	var margins := MarginContainer.new()
-	for side: StringName in [&"margin_left", &"margin_right"]:
-		margins.add_theme_constant_override(side, _MARGIN)
-	margins.add_theme_constant_override(&"margin_top", 14)
-	margins.add_theme_constant_override(&"margin_bottom", 14)
-	_area.add_child(Look.fill(margins))
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override(&"separation", 10)
-	margins.add_child(rows)
-	rows.add_child(_build_top())
-	rows.add_child(_build_fighters())
-	rows.add_child(_build_stages())
-	rows.add_child(_build_bottom())
+	_area.resized.connect(_lay_out)
+	_build_fighters()
+	_build_stages()
+	_build_strip()
+	_build_bar()
 	GameInput.device_changed.connect(func(_device: GameInput.Device) -> void:
 		if visible:
 			_refresh())
 
 
-func _build_top() -> Control:
-	var bar := HBoxContainer.new()
-	bar.custom_minimum_size.y = 58.0
-	bar.z_index = 1
+## Darkens the screen between two heights, where text stands.
+func _paint_shade(shade: TextureRect, from: float, to: float, alpha_from: float, alpha_to: float) -> void:
+	var paint := GradientTexture2D.new()
+	paint.width = 4
+	paint.height = 256
+	paint.fill_from = Vector2(0.0, from)
+	paint.fill_to = Vector2(0.0, to)
+	paint.gradient = Gradient.new()
+	paint.gradient.set_color(0, Color(Look.INK, alpha_from))
+	paint.gradient.set_color(1, Color(Look.INK, alpha_to))
+	paint.gradient.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	shade.texture = paint
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(Look.fill(shade))
+
+
+func _build_bar() -> void:
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.add_theme_constant_override(&"separation", 18)
+	_back = Look.back_button(_step_out)
+	_bar.add_child(_back)
 	_heading = Look.title("", 38, Look.CREAM, 12)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.add_child(_heading)
-	_tab_row.add_theme_constant_override(&"separation", 8)
-	bar.add_child(_tab_row)
-	for entry: Array in [["Fight", Mode.FIGHT], ["Training", Mode.TRAINING]]:
-		var tab := Look.button(entry[0], _on_tab.bind(entry[1]))
-		_tabs.append(tab)
-		_tab_row.add_child(tab)
-	_tab_row.add_child(Look.button("Online", func() -> void: online_pressed.emit()))
-	if OS.has_feature("web") or OS.has_feature("mobile"):
-		_tab_row.add_child(Look.button("Fullscreen", Match.toggle_fullscreen))
-	return bar
+	_bar.add_child(_heading)
+	_hint = Look.title("", 18, Look.SAND, 8)
+	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bar.add_child(_hint)
+	_area.add_child(_bar)
 
 
-func _build_fighters() -> Control:
-	_fighters_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_fighters_page.add_theme_constant_override(&"separation", 22)
-	_grid.columns = _COLUMNS
-	_grid.add_theme_constant_override(&"h_separation", _TILE_GAP)
-	_grid.add_theme_constant_override(&"v_separation", _TILE_GAP)
-	_grid.set_anchors_preset(Control.PRESET_CENTER)
-	_grid.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_grid.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_grid_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_grid_area.add_child(_grid)
+func _build_fighters() -> void:
+	for side in 2:
+		var card := _cards[side]
+		card.picked.connect(_activate.bind(side))
+		card.kind_pressed.connect(_next_kind.bind(side))
+		card.level_stepped.connect(_step_level.bind(side))
+		_area.add_child(card)
 	for i in _match.roster.size():
 		var data := _match.roster[i]
-		var tile := ChoiceTile.new(data.head, data.color)
+		var tile := ChoiceTile.new(data.head, data.color, Look.LEAN)
 		tile.tooltip_text = data.menu_name()
 		tile.pressed.connect(_on_tile_pressed.bind(i))
-		for looking: Signal in [tile.focus_entered, tile.mouse_entered]:
-			looking.connect(_on_tile_looked_at.bind(i, true))
-		for leaving: Signal in [tile.focus_exited, tile.mouse_exited]:
-			leaving.connect(_on_tile_looked_at.bind(i, false))
-		_grid.add_child(tile)
+		_connect_looks(tile, _on_tile_looked_at, i)
+		_fighter_grid.add_child(tile)
 		_fighter_tiles.append(tile)
-	_fighters_page.add_child(_cards[0])
-	_fighters_page.add_child(_grid_area)
-	_fighters_page.add_child(_cards[1])
-	for side in 2:
-		_cards[side].picked.connect(_activate.bind(side))
-		_cards[side].kind_pressed.connect(_next_kind.bind(side))
-		_cards[side].level_stepped.connect(_step_level.bind(side))
-	_fighters_page.resized.connect(_fit_tiles)
-	return _fighters_page
+	_area.add_child(_fighter_grid)
 
 
-func _build_stages() -> Control:
-	_stage_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_stage_page.alignment = BoxContainer.ALIGNMENT_CENTER
-	_stage_page.add_theme_constant_override(&"separation", 22)
-	var grid := GridContainer.new()
-	grid.columns = _COLUMNS
-	grid.add_theme_constant_override(&"h_separation", _STAGE_GAP)
-	grid.add_theme_constant_override(&"v_separation", _STAGE_GAP)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+func _build_stages() -> void:
 	for i in _match.stages.size():
 		var data := _match.stages[i]
-		var tile := ChoiceTile.new(data.picture, Color.WHITE, data.display_name)
+		var tile := ChoiceTile.new(data.picture, Color.WHITE, Look.LEAN, Vector2(data.glimpse, 0.5))
+		tile.tooltip_text = data.display_name
 		tile.pressed.connect(_on_stage_pressed.bind(i))
-		grid.add_child(tile)
+		_connect_looks(tile, _on_stage_looked_at, i)
+		_stage_grid.add_child(tile)
 		_stage_tiles.append(tile)
-	_stage_page.add_child(grid)
+	_area.add_child(_stage_grid)
+
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_theme_constant_override(&"separation", 6)
+	_stage_name = Look.title("", _STAGE_NAME_SIZE, Look.CREAM, 20)
+	words.add_child(_stage_name)
 	var rules := HBoxContainer.new()
-	rules.alignment = BoxContainer.ALIGNMENT_CENTER
-	rules.add_theme_constant_override(&"separation", 34)
+	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rules.add_theme_constant_override(&"separation", 20)
 	_hazard = Look.button("", func() -> void:
 		_match.hazards = not _match.hazards
-		_refresh())
-	_hazard.custom_minimum_size.x = 270.0
+		_refresh(), false, 23)
+	_hazard.custom_minimum_size.x = 236.0
 	_stocks.stepped.connect(_step_stocks)
 	_minutes.stepped.connect(_step_minutes)
 	for control: Control in [_hazard, _stocks, _minutes]:
 		rules.add_child(control)
-	_stage_page.add_child(rules)
-	return _stage_page
+	words.add_child(rules)
+	_stage_words = LeanBox.new(words)
+	_area.add_child(_stage_words)
+
+	for side in 2:
+		var tile := ChoiceTile.new(null, Color.WHITE, Look.LEAN)
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.pressed.connect(func() -> void:
+			_show_page(Page.FIGHTERS)
+			_activate(side))
+		_pair.add_child(tile)
+		_pair_tiles.append(tile)
+	_area.add_child(_pair)
 
 
-func _build_bottom() -> Control:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override(&"separation", 12)
-	_back = Look.button("Back", _step_out)
-	bar.add_child(_back)
-	_random = Look.button("Random", _choose_random)
-	bar.add_child(_random)
-	_hint = Look.title("", 19, Look.SAND, 8)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.add_child(_hint)
-	_next = Look.button("", _go_on, true, 32)
-	_next.custom_minimum_size.x = 220.0
-	bar.add_child(_next)
-	return bar
+## The two large buttons beside the strip, and the way through it with a stick.
+func _build_strip() -> void:
+	_random = SlantButton.new(SlantButton.Sign.DICE, _choose_random)
+	_random.text = "Random"
+	_next = SlantButton.new(SlantButton.Sign.FORWARD, _go_on, true, 36)
+	_area.add_child(_random)
+	_area.add_child(_next)
+	for tiles: Array[ChoiceTile] in [_fighter_tiles, _stage_tiles]:
+		for i in tiles.size():
+			var column := i % _COLUMNS
+			_link(tiles[i], SIDE_LEFT, tiles[i - 1] if column > 0 else _random)
+			_link(tiles[i], SIDE_RIGHT, tiles[i + 1] if column < _COLUMNS - 1 and i + 1 < tiles.size() else _next)
+			if i >= _COLUMNS:
+				_link(tiles[i], SIDE_TOP, tiles[i - _COLUMNS])
+			elif tiles == _fighter_tiles:
+				_link(tiles[i], SIDE_TOP, _cards[0 if column < _COLUMNS / 2 else 1].first_button())
+			if i + _COLUMNS < tiles.size():
+				_link(tiles[i], SIDE_BOTTOM, tiles[i + _COLUMNS])
+
+
+func _connect_looks(tile: ChoiceTile, look: Callable, index: int) -> void:
+	for looking: Signal in [tile.focus_entered, tile.mouse_entered]:
+		looking.connect(look.bind(index, true))
+	for leaving: Signal in [tile.focus_exited, tile.mouse_exited]:
+		leaving.connect(look.bind(index, false))
+
+
+## Leaning tiles overlap, so the way from one to the next can't be found by measuring.
+func _link(from: Control, side: Side, to: Control) -> void:
+	from.set_focus_neighbor(side, from.get_path_to(to))
 
 
 ## The button always leaves the page; undoing single choices is for keys.
@@ -600,20 +687,39 @@ func _step_out() -> void:
 		cancelled.emit()
 
 
-## Tiles are as large as the screen allows, and leave the cards some room.
-func _fit_tiles() -> void:
-	var stage_wide := minf((_area.size.x - 2.0 * _MARGIN - 3.0 * _STAGE_GAP) / _COLUMNS,
-			(_area.size.y - _STAGE_REST) * 0.5 * 16.0 / 9.0)
-	stage_wide = floorf(clampf(stage_wide, 200.0, 400.0))
-	for tile in _stage_tiles:
-		tile.custom_minimum_size = Vector2(stage_wide, floorf(stage_wide * 9.0 / 16.0))
-	var rows := ceili(float(_fighter_tiles.size()) / _COLUMNS)
-	var tall := (_fighters_page.size.y - _TILE_GAP * (rows - 1)) / rows
-	# From the screen's width: the page can be wider while its tiles are too large.
-	var wide := (_area.size.x - 2.0 * (_MARGIN + 322.0) - _TILE_GAP * (_COLUMNS - 1)) / _COLUMNS
-	var side := floorf(clampf(minf(tall, wide), 80.0, 190.0))
-	for tile in _fighter_tiles:
-		tile.custom_minimum_size = Vector2(side, side)
-	_grid_area.custom_minimum_size.x = side * _COLUMNS + _TILE_GAP * (_COLUMNS - 1)
+func _lay_out() -> void:
+	var screen := _area.size
+	_bar.position = Vector2(_MARGIN, _TOP)
+	_bar.size = Vector2(screen.x - 2.0 * _MARGIN, _BAR)
+
+	var tall := floorf(clampf(screen.y * _STRIP, 180.0, 300.0))
+	var top := screen.y - _TOP - 4.0 - tall
+	var lean := Look.LEAN * tall
+	# Between the slanted sides.
+	var random_wide := clampf(screen.x * 0.078, 96.0, 150.0)
+	var next_wide := clampf(screen.x * 0.135, 170.0, 250.0)
+	_random.position = Vector2(_MARGIN, top)
+	_random.size = Vector2(random_wide + lean, tall)
+	_next.position = Vector2(screen.x - _MARGIN - next_wide - lean, top)
+	_next.size = Vector2(next_wide + lean, tall)
+	var from := _MARGIN + random_wide + _GAP
+	for grid: LeanGrid in [_fighter_grid, _stage_grid]:
+		grid.position = Vector2(from, top)
+		grid.size = Vector2(screen.x - _MARGIN - next_wide - _GAP - from, tall)
+
+	var card_top := _TOP + _BAR + 6.0
+	var card_wide := (screen.x - 2.0 * _MARGIN) / _sides()
+	for side in _sides():
+		_cards[side].position = Vector2(_MARGIN + side * card_wide, card_top)
+		_cards[side].size = Vector2(card_wide, top - 16.0 - card_top)
+
+	var pair_tall := 104.0
+	_pair.size = Vector2(2.0 * 104.0 + 8.0 + Look.LEAN * pair_tall, pair_tall)
+	_pair.position = Vector2(screen.x - _MARGIN - _pair.size.x, top - 20.0 - pair_tall)
+	# Small, wide screens are phones, which need larger words.
+	_stage_words.zoom = 1.0
+	_stage_words.zoom = clampf((_pair.position.x - 2.0 * _MARGIN) / _stage_words.needed().x, 1.0, 1.25)
+	_stage_words.size = _stage_words.needed()
+	_stage_words.position = Vector2(_MARGIN, top - 20.0 - _stage_words.size.y)
 
 #endregion

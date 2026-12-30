@@ -11,6 +11,8 @@ const AMBER := Color(1.0, 0.722, 0.22)
 const ALERT := Color(1.0, 0.42, 0.3)
 ## Player 1 and player 2, wherever they have to be told apart.
 const PLAYERS: Array[Color] = [Color(1.0, 0.4, 0.26), Color(0.2, 0.7, 0.88)]
+## How far things lean to the right per unit of height: like the letters of the logo.
+const LEAN := 0.2126
 
 
 ## Text in the display font. With an [param outline] it can stand on any picture.
@@ -69,6 +71,37 @@ static func box(color: Color, radius: int = 14, margin: float = 0.0) -> StyleBox
 	style.set_content_margin_all(margin)
 	style.anti_aliasing = true
 	return style
+
+
+## A box that leans like the logo. It leans around its middle, so its corners stick out at the sides.
+static func slanted(color: Color, radius: int = 12, lean: float = LEAN) -> StyleBoxFlat:
+	var style := box(color, radius)
+	style.skew = Vector2(lean, 0.0)
+	return style
+
+
+## Whether [param point] is in a slanted shape that touches all sides of a control of [param size].
+static func is_in_slant(point: Vector2, size: Vector2, lean: float = LEAN) -> bool:
+	var left := lean * (size.y - point.y)
+	return point.y >= 0.0 and point.y <= size.y and point.x >= left and point.x <= left + size.x - lean * size.y
+
+
+## Draws a frame in a control of [param size] whose sides lean, [param grown] outside of it.
+static func draw_slanted(on: Control, style: StyleBoxFlat, grown: float = 0.0) -> void:
+	on.draw_style_box(style, Rect2(Vector2.ZERO, on.size).grow_individual(grown - style.skew.x * on.size.y * 0.5, grown, grown - style.skew.x * on.size.y * 0.5, grown))
+
+
+## The button in the upper left corner that leads back, with an arrow.
+static func back_button(action: Callable) -> Button:
+	var button := button("Back", action)
+	for state: StringName in [&"normal", &"hover", &"pressed"]:
+		var style := button.get_theme_stylebox(state).duplicate() as StyleBox
+		style.content_margin_left = 44.0
+		button.add_theme_stylebox_override(state, style)
+	button.draw.connect(func() -> void:
+		var tip := Vector2(18.0, button.size.y * 0.5 - 2.0)
+		button.draw_polyline(PackedVector2Array([tip + Vector2(10.0, -10.0), tip, tip + Vector2(10.0, 10.0)]), CREAM, 5.0, true))
+	return button
 
 
 ## Lets [param control] fill its parent.

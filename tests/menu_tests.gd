@@ -94,10 +94,10 @@ func _test_main_menu() -> void:
 	await _press(&"p1_left")
 	await _enter()
 	_check(_match._select.is_active() and _match._select.mode == SelectScreen.Mode.FIGHT, "fight chooses them for a fight")
-	_match._select._on_tab(SelectScreen.Mode.TRAINING)
 	await _press(&"ui_cancel")
 	await _until(menu.is_active, 1.0)
-	_check(menu.entry == MainMenu.Entry.TRAINING, "having changed to training there counts")
+	_check(menu.entry == MainMenu.Entry.FIGHT, "Escape leads back too")
+	await _press(&"p1_right")
 	await _press(&"p1_right")
 	await _enter()
 	_check(_match._online_menu.visible and menu.visible and not menu.is_active() and not _match._select.visible, "online opens on the picture")
@@ -291,10 +291,16 @@ func _test_one_player() -> void:
 	_check(select.visible and _match.simulation == null, "choosing doesn't load a stage")
 	_check(_focused() == select._fighter_tiles[0] and select.page == SelectScreen.Page.FIGHTERS, "it begins with the first fighter")
 	_check(get_tree().paused, "nothing runs behind it")
-	# From fighter 0: right, right, down is fighter 6.
-	await _press(&"p1_right")
-	await _press(&"ui_right")
-	await _press(&"p1_down")
+	var words := select.find_children("*", "Button", true, false).map(func(button: Button) -> String: return button.text)
+	_check(not words.has("Online") and not words.has("Fight") and not words.has("Training"), "nothing here belongs to the main menu")
+	_check(not _match.roster.any(func(data: FighterData) -> bool: return not select.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.text == data.style()).is_empty()), "bars say how they fight, not texts")
+	await _test_strip(select)
+	# From fighter 0: right, right, down, left, left, up, and then six to the right.
+	for step: StringName in [&"p1_right", &"ui_right", &"p1_down", &"p1_left", &"p1_left", &"p1_up"]:
+		await _press(step)
+	_check(_focused() == select._fighter_tiles[0], "around in a square")
+	for i in 6:
+		await _press(&"p1_right")
 	_check(select._cards[0]._shown == _match.roster[6], "the card shows the fighter under the cursor")
 	_check(_match.slots[0].character == 0, "which isn't chosen yet")
 	await _test_living_animals(select)
@@ -312,6 +318,7 @@ func _test_one_player() -> void:
 	_check(select.page == SelectScreen.Page.FIGHTERS, "special goes back")
 	select._go_on()
 	await _press(&"p1_right")
+	_check(select._stage_name.text == _match.stages[1].display_name and _match.stage_index == 0, "a stage can be looked at first")
 	await _press(&"p1_attack")
 	_check(_match.stage_index == 1, "chooses a stage")
 	await _press(&"p1_attack")
@@ -335,6 +342,38 @@ func _test_one_player() -> void:
 	_match.open_select()
 	await _frames(2)
 	_check(select.visible and get_tree().paused and not _match._hud.visible, "quitting leads back to the select screen")
+
+
+## The roster leans, and sticks still find their way through it.
+func _test_strip(select: SelectScreen) -> void:
+	await _press(&"p1_left")
+	_check(_focused() == select._random, "random is left of the first fighter")
+	await _press(&"p1_right")
+	await _press(&"p1_up")
+	_check(_focused() == select._cards[0]._kind, "who plays is above")
+	await _press(&"p1_up")
+	_check(_focused() == select._back, "and the way back above that")
+	select._fighter_tiles[7].grab_focus()
+	await _press(&"p1_right")
+	_check(_focused() == select._next, "the last one leads to the button that goes on")
+	select._fighter_tiles[0].grab_focus()
+	await _frames(20)
+	var ratings := FighterRating.of_all(_match.roster)
+	for bar in FighterRating.TITLES.size():
+		_check(is_equal_approx(select._cards[0]._bars[bar]._value, StatBar.filled(ratings[0][bar])), "%s is shown as it is" % FighterRating.TITLES[bar])
+	var before := select._cards[0]._bars[0]._value
+	select._fighter_tiles[1].grab_focus()
+	await _frames(40)
+	_check(select._cards[0]._bars[0]._value < before, "a bar changes with the fighter")
+	select._fighter_tiles[0].grab_focus()
+	await _frames(2)
+	# The corners of a tile belong to its neighbours.
+	var tile := select._fighter_tiles[2]
+	_check(not tile._has_point(Vector2(3.0, 3.0)) and tile._has_point(Vector2(3.0, tile.size.y - 3.0)), "tiles lean, and so does what a click hits")
+	_check(tile._has_point(tile.size * 0.5), "around their middle")
+	var third := tile.get_global_rect()
+	var fourth := select._fighter_tiles[3].get_global_rect()
+	_check(third.end.x > fourth.position.x and third.position.x < fourth.position.x, "side by side")
 
 
 ## The animals on the cards are the models of the fight, and don't stand still.
@@ -372,7 +411,7 @@ func _test_rules() -> void:
 	var hazards := _match.hazards
 	select._hazard.pressed.emit()
 	_check(_match.hazards != hazards, "the hazard has a switch")
-	select._on_tab(SelectScreen.Mode.TRAINING)
+	select.open(SelectScreen.Mode.TRAINING, SelectScreen.Page.STAGE, true)
 	_check(not select._stocks.visible and select._hazard.visible, "training has no rules")
 
 
@@ -408,7 +447,7 @@ func _test_results() -> void:
 
 func _test_training() -> void:
 	var select := _match._select
-	select._on_tab(SelectScreen.Mode.TRAINING)
+	select.open(SelectScreen.Mode.TRAINING, SelectScreen.Page.FIGHTERS, true)
 	_match.slots[1].kind = PlayerSlot.Kind.CPU
 	_match.slots[1].cpu_mode = CpuController.Mode.STAND
 	select._refresh()
@@ -441,19 +480,19 @@ func _test_two_players() -> void:
 	await _frames(2)
 	await _press(&"p2_right")
 	await _press(&"p2_down")
-	_check(select._second_cursor == 6 and _focused() == select._fighter_tiles[0], "player 2 has a cursor of their own")
+	_check(select._second_cursor == 10 and _focused() == select._fighter_tiles[0], "player 2 has a cursor of their own")
 	await _press(&"p1_down")
-	_check(select._second_cursor == 6 and _focused() == select._fighter_tiles[4], "and so does player 1")
+	_check(select._second_cursor == 10 and _focused() == select._fighter_tiles[8], "and so does player 1")
 	await _press(&"p2_attack")
-	_check(_match.slots[1].character == 6 and _match.slots[0].character == 0, "each chooses for themselves")
+	_check(_match.slots[1].character == 10 and _match.slots[0].character == 0, "each chooses for themselves")
 	await _press(&"p2_right")
-	_check(select._second_cursor == 6, "whoever has chosen stands still")
+	_check(select._second_cursor == 10, "whoever has chosen stands still")
 	await _press(&"p2_special")
 	await _press(&"p2_right")
-	_check(select._second_cursor == 7, "until they take it back")
+	_check(select._second_cursor == 11, "until they take it back")
 	await _press(&"p2_attack")
 	await _press(&"p1_attack")
-	_check(_match.slots[0].character == 4 and _match.slots[1].character == 7 and _focused() == select._next, "then they go on")
+	_check(_match.slots[0].character == 8 and _match.slots[1].character == 11 and _focused() == select._next, "then they go on")
 	await _start()
 	_check(_match.fighters[0].controller is PlayerController and _match.fighters[1].controller is PlayerController, "two humans fight")
 
@@ -462,7 +501,7 @@ func _test_touch() -> void:
 	GameInput.device = GameInput.Device.TOUCH
 	var select := _match._select
 	_match.slots[1].kind = PlayerSlot.Kind.HUMAN
-	select.open(SelectScreen.Mode.FIGHT)
+	select.open(SelectScreen.Mode.FIGHT, SelectScreen.Page.FIGHTERS, true)
 	await _frames(3)
 	_check(_focused() == null, "a finger needs no cursor")
 	_check(_match.slots[1].is_cpu(), "one touch screen, one human")
@@ -479,6 +518,17 @@ func _test_touch() -> void:
 	await _tap(select._next)
 	await _tap(select._stage_tiles[3])
 	_check(_match.stage_index == 3, "another tap chooses the stage")
+	await _tap(select._back)
+	_check(select.page == SelectScreen.Page.FIGHTERS, "the button in the corner leads back to the fighters")
+	await _tap(select._next)
+	await _tap(select._pair_tiles[1])
+	_check(select.page == SelectScreen.Page.FIGHTERS and select._active == 1, "tapping a fighter there does as well, to change this one")
+	await _tap(select._back)
+	_check(not select.visible and _match._menu.is_open(), "and once more to the main menu")
+	select.open(SelectScreen.Mode.FIGHT, SelectScreen.Page.STAGE, true)
+	_match._menu.close()
+	_match.refresh_menus()
+	await _frames(3)
 	_check(not _match._touch_controls._root.visible, "no fighting buttons on the select screen")
 	await _tap(select._next)
 	await _until(func() -> bool: return not _match._loading, 5.0)

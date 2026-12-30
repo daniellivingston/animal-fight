@@ -9,3 +9,4 @@ display_name = "Yellowstone geysers"
 scene_path = "res://stages/yellowstone/yellowstone.tscn"
 hazard_name = "Geyser"
 picture = ExtResource("picture")
+glimpse = 0.5

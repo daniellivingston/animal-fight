@@ -103,7 +103,6 @@ func _ready() -> void:
 	_select.setup(self)
 	_select.confirmed.connect(_on_select_confirmed)
 	_select.cancelled.connect(_on_select_cancelled)
-	_select.online_pressed.connect(open_online_menu)
 	_menu.setup(self)
 	_menu.chosen.connect(_on_menu_chosen)
 	_menu.left.connect(open_title)

@@ -9,3 +9,4 @@ display_name = "Flooded Angkor"
 scene_path = "res://stages/angkor/angkor.tscn"
 hazard_name = "Sinking stones"
 picture = ExtResource("picture")
+glimpse = 0.42

@@ -6,6 +6,11 @@ uniform vec4 right_color : source_color = vec4(0.2, 0.4, 0.5, 1.0);
 // Where they meet, from 0 (all right) to 1 (all left).
 uniform float split = 0.5;
 uniform float aspect = 1.78;
+// Of the left and the right side.
+uniform vec2 light = vec2(1.0);
+uniform vec2 flash = vec2(0.0);
+// How far the edge leans to the right per unit of height, like the logo.
+uniform float lean = 0.2126;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -32,8 +37,15 @@ vec3 strokes(vec3 color, vec2 p) {
 void fragment() {
 	vec2 p = vec2(UV.x * aspect, UV.y);
 	float teeth = abs(fract(UV.y * 2.5 + 0.2) - 0.5) * 0.07 + (noise(vec2(UV.y * 22.0, 3.0)) - 0.5) * 0.022;
-	float edge = UV.x - split - (0.5 - UV.y) * 0.16 - teeth;
+	float edge = UV.x - split - (0.5 - UV.y) * lean / aspect - teeth;
 	vec3 color = edge < 0.0 ? strokes(left_color.rgb, p) : strokes(right_color.rgb, vec2(aspect - p.x, p.y) + 5.0);
+	float lit = edge < 0.0 ? light.x : light.y;
+	float grey = dot(color, vec3(0.299, 0.587, 0.114));
+	color = mix(vec3(grey) * vec3(1.0, 0.95, 0.9), color, 0.45 + 0.55 * lit) * lit;
+	// The gleam starts at the edge.
+	float gleam = edge < 0.0 ? flash.x : flash.y;
+	float far = (abs(edge) + (0.5 - UV.y) * 0.1 * sign(edge)) * 2.0;
+	color += vec3(1.0, 0.9, 0.7) * gleam * (0.1 + 0.55 * exp(-pow((far - 1.2 * (1.0 - gleam)) / 0.16, 2.0)));
 	float torn = smoothstep(0.011 + noise(vec2(UV.y * 40.0, 9.0)) * 0.008, 0.004, abs(edge)) * step(0.001, split) * step(split, 0.999);
 	color = mix(color, vec3(1.0, 0.92, 0.78), torn * 0.85);
 	// Darker towards the lower edge and the corners, where text stands.

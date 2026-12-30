@@ -24,7 +24,7 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 
 The game opens on its title screen; any button goes on to the main menu, six slices of the game's places with an animal and a few lines of a poem in each. Left and right (or a finger that slides) look around, attack or a tap goes in, special goes back.
 
-- **Fight** and **Training** lead to the select screen: pick both animals, then the stage, its hazard and the rules. The tabs at the top switch between the two and **Online**. Everything chosen is remembered.
+- **Fight** and **Training** lead to the select screen: pick both animals, then the stage, its hazard and the rules. The bars compare the animals with each other: power, speed, weight, reach and air, worked out from their stats and moves. **Back**, Escape or B leads to the previous screen. Everything chosen is remembered.
 - **Online** opens a room, or joins one (see [Online play](#online-play)).
 - **Field guide:** every animal up close, to turn around; what's true about it, how it fights, and all of its moves to watch, done by a real fighter in a small world of its own.
 - **Options:** screen shake, tap jump, fullscreen, the size and places of the touch buttons, and a page with every control. The pause menu has them too.

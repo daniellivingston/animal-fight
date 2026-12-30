@@ -9,3 +9,4 @@ display_name = "Serengeti kopje"
 scene_path = "res://stages/serengeti/serengeti.tscn"
 hazard_name = "Stampede"
 picture = ExtResource("picture")
+glimpse = 0.73

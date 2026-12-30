@@ -25,6 +25,7 @@ var _style: Label
 var _home: Label
 var _note: Label
 var _bars: Array[StatBar] = []
+var _ratings: Array[PackedFloat32Array] = []
 var _tabs: Array[Button] = []
 var _pages: Array[Control] = []
 var _tab := 0
@@ -36,6 +37,7 @@ var _actions := PlayerActions.new(1)
 
 func _build() -> void:
 	_heading.text = "Field guide"
+	_ratings = FighterRating.of_all(_match.roster)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override(&"separation", 16)
@@ -91,10 +93,8 @@ func _show(index: int) -> void:
 	_style.text = data.style()
 	_home.text = data.home
 	_note.text = data.wild_note
-	var getters: Array[Callable] = _stats()
 	for i in _bars.size():
-		var values := _match.roster.map(func(other: FighterData) -> float: return getters[i].call(other.stats))
-		_bars[i].show_value(inverse_lerp(values.min(), values.max(), getters[i].call(data.stats)), data.color)
+		_bars[i].show_value(_ratings[index][i], data.color)
 	for move in _MOVES:
 		var slot: StringName = move[0]
 		var has := data.moveset.get_move(slot)
@@ -121,15 +121,6 @@ func _on_device_changed(device: GameInput.Device) -> void:
 			_hint.text = "LB and RB to turn"
 		_:
 			_hint.text = "Drag to turn, or %s and %s" % [ControlNames.keys([_actions.shield]), ControlNames.keys([_actions.grab])]
-
-
-static func _stats() -> Array[Callable]:
-	return [
-		func(s: FighterStats) -> float: return s.weight,
-		func(s: FighterStats) -> float: return s.run_speed,
-		func(s: FighterStats) -> float: return s.full_hop_height + s.air_jump_height * (s.jump_count - 1) * 0.5,
-		func(s: FighterStats) -> float: return s.air_speed,
-	]
 
 
 #region Building
@@ -199,7 +190,7 @@ func _build_animal() -> Control:
 	for text: Label in [_note, _style]:
 		text.add_theme_constant_override(&"line_spacing", 0)
 	column.add_child(Look.gap(0.4))
-	for title: String in ["Weight", "Speed", "Jumps", "In the air"]:
+	for title in FighterRating.TITLES:
 		var bar := StatBar.new(title)
 		column.add_child(bar)
 		_bars.append(bar)

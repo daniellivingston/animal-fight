@@ -9,6 +9,9 @@ extends Resource
 @export var hazard_name := ""
 ## What it looks like, for menus: 1280 x 720.
 @export var picture: Texture2D
+## Which part of the picture (0 to 1, from left to right) to show where there's
+## only room for a narrow cut.
+@export var glimpse := 0.5
 
 
 func load_scene() -> PackedScene:

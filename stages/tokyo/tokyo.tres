@@ -9,3 +9,4 @@ display_name = "Tokyo rooftops"
 scene_path = "res://stages/tokyo/tokyo.tscn"
 hazard_name = "Neon sign"
 picture = ExtResource("picture")
+glimpse = 0.6

@@ -19,8 +19,6 @@ const OPENING := 0.34
 const CLOSING := 0.3
 const FADE := 0.22
 const _ENTRANCE := 0.75
-## Lean of the slices, the same as that of the logo's letters.
-const _LEAN := 0.2126
 ## A finger that has moved this far is looking around, not choosing.
 const _DRAG := 28.0
 ## The outer edges are this far off the screen.
@@ -314,7 +312,7 @@ func _choose(which: Entry) -> void:
 
 ## How far the top of a slice leans to the right.
 func _slant() -> float:
-	return minf(_root.size.y * _LEAN, _root.size.x * 0.13)
+	return minf(_root.size.y * Look.LEAN, _root.size.x * 0.13)
 
 
 ## Width of the entries that aren't chosen: the outer two lose a corner to the

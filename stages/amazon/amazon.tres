@@ -9,3 +9,4 @@ display_name = "Amazon canopy"
 scene_path = "res://stages/amazon/amazon.tscn"
 hazard_name = "Tree boa"
 picture = ExtResource("picture")
+glimpse = 0.3

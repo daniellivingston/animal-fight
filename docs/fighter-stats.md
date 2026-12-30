@@ -86,6 +86,18 @@ Ultimate stats with no ultimateframedata figure (walk/run acceleration, jump mom
 
 This says how the fighters do in the hands of these CPUs. People will find other strengths, so treat it as a starting point for playtests.
 
+## The bars in the menus
+
+The select screen and the field guide show five bars, computed by `FighterRating` from stats and moves (never typed in by hand, so they follow every change). Each compares an animal with the rest of the roster: empty is the lowest value, full the highest.
+
+| Bar | Measured by |
+| --- | --- |
+| Power | Knockback of the 13 normal attacks on an opponent of weight 98 at 100 %, on average |
+| Speed | Half run speed, half how early the normal attacks hit |
+| Weight | Weight |
+| Reach | How far jab, forward and down tilt, forward smash, forward air and neutral special hit beyond the animal's own body, on average. Projectiles count up to 45 units |
+| Air | Half air speed, half the height of all jumps together |
+
 ## Test fighters
 
 `tests/fixtures/` holds Cat (every stat is Mario's), Bear, Horse and Bull, plus the plain Meadow stage. They were the first characters. Now only the tests use them: the physics tests compare against exact numbers, which mustn't move when the real fighters are tuned. They aren't exported.

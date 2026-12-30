@@ -123,6 +123,7 @@ display_name = "{S["title"]}"
 scene_path = "res://stages/{name}/{name}.tscn"
 hazard_name = "{S["danger"]}"
 picture = ExtResource("picture")
+glimpse = {S["glimpse"]}
 ''')
 if __name__ == '__main__':
     from stage_specs import SPECS

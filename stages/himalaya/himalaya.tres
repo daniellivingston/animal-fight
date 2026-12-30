@@ -9,3 +9,4 @@ display_name = "Himalayan ridge"
 scene_path = "res://stages/himalaya/himalaya.tscn"
 hazard_name = "Crumbling ledges"
 picture = ExtResource("picture")
+glimpse = 0.5
