@@ -80,7 +80,7 @@ static func entries() -> Array[MainMenuEntry]:
 				.with_poem("Here we go in a flung festoon,\nHalf-way up to the jealous moon!", "Rudyard Kipling"),
 		MainMenuEntry.new("Credits", Color("2fc4b2"), "Angkor", 0.3, 0.17) \
 				.with_front("Sammy", place.call(0.0, 528.0, 320.0)) \
-				.with_poem("Loving friend, the gift of one\nWho her own true faith has run", "Elizabeth Barrett Browning"),
+				.with_poem("Loving friend, the gift of one,\nWho, her own true faith, hath run,", "Elizabeth Barrett Browning"),
 	]
 
 

@@ -55,7 +55,8 @@ func _init(p_entry: MainMenuEntry, scenery: Texture2D, front: Texture2D, back: T
 	_title_width = Look.FONT.get_string_size(entry.title, HORIZONTAL_ALIGNMENT_LEFT, -1, _TITLE_SIZE).x
 	_poem.add_theme_constant_override(&"separation", 1)
 	_poem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lines = Look.body(entry.poem, _POEM_SIZE, Look.CREAM)
+	# With word joiners, so that no line ends within "plumb-weighted".
+	_lines = Look.body(entry.poem.replace("-", "-\u2060"), _POEM_SIZE, Look.CREAM)
 	_poet = Look.body(entry.poet, 15, Look.AMBER)
 	for label: Label in [_lines, _poet]:
 		label.add_theme_color_override(&"font_outline_color", Color(Look.INK, 0.9))
