@@ -1,8 +1,6 @@
 class_name PauseMenu
 extends CanvasLayer
-## The pause menu: go on, start over or back to the select screen, change the
-## controls and the debug views, and compare the two fighters' stats. In training,
-## also what player 2 does. Settings of player 2 are saved.
+## Offline match actions, a matchup preview and the training partner controls.
 
 ## What player 2 can be in training: label, slot kind, CPU mode.
 const _CONTROL_OPTIONS: Array[Array] = [
@@ -15,31 +13,41 @@ const _CONTROL_OPTIONS: Array[Array] = [
 	["CPU: run away", PlayerSlot.Kind.CPU, CpuController.Mode.EVADE],
 ]
 const _DI_OPTIONS: Array[String] = ["None", "Survival DI", "Combo DI"]
-const _TAP_JUMP_OPTIONS: Array[String] = ["Auto (off on keyboard)", "On", "Off"]
+
+const Action := preload("res://ui/pause/pause_action.gd")
+const Stats := preload("res://ui/pause/pause_stats.gd")
 
 var _match: Match
-var _control_select := OptionButton.new()
-var _level := Stepper.new(150.0)
-var _di_select := OptionButton.new()
-var _tap_jump_select := OptionButton.new()
-## The rows that only training shows, and those among them for some behaviours only.
-var _training_rows: Array[Control] = []
-var _level_row: Array[Control] = []
-var _di_row: Array[Control] = []
-var _hitboxes_toggle := Look.toggle()
-var _info_toggle := Look.toggle()
-var _ai_debug_toggle := Look.toggle()
-var _columns := BoxContainer.new()
-var _buttons := GridContainer.new()
-var _stats_grid := GridContainer.new()
+var _safe := SafeArea.new()
+var _home := BoxContainer.new()
+var _actions := VBoxContainer.new()
+var _matchup := VBoxContainer.new()
+var _stage := Look.title("", 24, Look.SAND, 6)
+var _pictures: Array[TextureRect] = []
+var _tags: Array[Label] = []
+var _names: Array[Label] = []
 var _resume_button: Button
+var _stats_button: Button
+var _stats: Stats
+var _control_select := OptionRow.new("Player 2", "")
+var _level := OptionRow.new("CPU level", "")
+var _di_select := OptionRow.new("Dummy DI", "")
+var _input_device := MenuInput.new(1)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 30
 	visible = false
-	_build()
+	var shade := ColorRect.new()
+	shade.color = Color(Look.INK, 0.82)
+	add_child(Look.fill(shade))
+	shade.add_child(_safe)
+	_safe.add_child(_home)
+	_build_actions()
+	_build_matchup()
+	_safe.resized.connect(_fit)
+	_home.minimum_size_changed.connect(_fit)
 
 
 func setup(match_node: Match) -> void:
@@ -49,201 +57,247 @@ func setup(match_node: Match) -> void:
 func open() -> void:
 	if visible:
 		return
-	_refresh_slots()
-	_tap_jump_select.select(int(GameInput.tap_jump))
-	_hitboxes_toggle.button_pressed = DebugSettings.show_hitboxes
-	_info_toggle.button_pressed = DebugSettings.show_training_info
-	_ai_debug_toggle.button_pressed = DebugSettings.show_ai_debug
-	_refresh_stats()
+	_stage.text = _match.stages[_match.stage_index].display_name
+	for i in 2:
+		var fighter := _match.roster[_match.slots[i].character]
+		_pictures[i].texture = fighter.hero
+		_pictures[i].flip_h = i == 1 and fighter.hero_mirrors
+		_names[i].text = fighter.display_name
+		_names[i].add_theme_font_size_override(&"font_size", 34 if fighter.display_name.length() > 12 else 40)
 	visible = true
 	_match.refresh_menus()
 	wake()
+	_home.modulate.a = 0.0
+	create_tween().tween_property(_home, ^"modulate:a", 1.0, 0.14)
 
 
 ## Takes the focus, when it opens or a page above it has closed.
 func wake() -> void:
-	_tap_jump_select.select(int(GameInput.tap_jump))
-	_resume_button.grab_focus.call_deferred()
+	_home.show()
+	_refresh()
+	_fit()
+	_focus(_resume_button)
+
+
+func _focus(button: Button) -> void:
+	_input_device.reset(true)
+	if GameInput.device == GameInput.Device.TOUCH:
+		get_viewport().gui_release_focus()
+	else:
+		button.grab_focus.call_deferred()
 
 
 func close() -> void:
 	visible = false
+	if _stats:
+		_hide_stats()
 	_match.refresh_menus()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and not _match.is_above_pause_menu() and (event.is_action_pressed(InputActions.PAUSE) or event.is_action_pressed(&"ui_cancel")):
-		close()
-		get_viewport().set_input_as_handled()
+func _show_stats() -> void:
+	_stats = Stats.new(_match.roster[_match.slots[0].character], _match.roster[_match.slots[1].character], _hide_stats)
+	_home.hide()
+	_safe.add_child(_stats)
+	_stats.minimum_size_changed.connect(_fit)
+	_fit()
+	_focus(_stats.back)
 
 
-func _build() -> void:
-	var panel := MenuPanel.add_to(self)
-	_columns.add_theme_constant_override(&"separation", 32)
-	panel.add_child(_columns)
+func _hide_stats() -> void:
+	_stats.hide()
+	_stats.queue_free()
+	_stats = null
+	_home.show()
+	_fit()
+	if visible:
+		_focus(_stats_button)
 
-	var settings := VBoxContainer.new()
-	settings.add_theme_constant_override(&"separation", 10)
-	_columns.add_child(settings)
-	settings.add_child(Look.title("Paused", 44))
 
-	_buttons.add_theme_constant_override(&"h_separation", 10)
-	_buttons.add_theme_constant_override(&"v_separation", 10)
-	settings.add_child(_buttons)
-	_resume_button = Look.button("Resume", close, true)
-	_buttons.add_child(_resume_button)
-	_buttons.add_child(Look.button("Restart", func() -> void:
+## The project's expanding canvas can be thousands of units high on a phone.
+## Lay out first, then scale the whole menu (including its hit targets) to the safe area.
+func _fit() -> void:
+	if not visible or _safe.size.x <= 0 or _safe.size.y <= 0:
+		return
+	var stacked := _safe.is_portrait()
+	if _home.vertical != stacked or not _home.has_theme_constant_override(&"separation"):
+		_home.vertical = stacked
+		_home.add_theme_constant_override(&"separation", 26 if stacked else 50)
+	var page: Container = _stats if _stats else _home
+	var extent := page.get_combined_minimum_size()
+	if _stats:
+		extent.x = maxf(extent.x, 620 if stacked else 890)
+		if stacked:
+			extent.y = 990
+	if extent.x <= 0 or extent.y <= 0:
+		return
+	var zoom := minf(_safe.size.x * 0.91 / extent.x, _safe.size.y * 0.9 / extent.y)
+	page.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+	page.size = extent
+	page.scale = Vector2.ONE * zoom
+	page.position = (_safe.size - extent * zoom) * 0.5
+
+
+func _build_actions() -> void:
+	_actions.custom_minimum_size.x = 400
+	_actions.add_theme_constant_override(&"separation", 12)
+	_home.add_child(_actions)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override(&"separation", 16)
+	_actions.add_child(heading)
+	var bars := Control.new()
+	bars.custom_minimum_size = Vector2(48, 48)
+	bars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bars.draw.connect(func() -> void:
+		for x in [8, 30]:
+			bars.draw_style_box(Look.slanted(Look.AMBER, 3), Rect2(x, 0, 14, 48)))
+	heading.add_child(bars)
+	heading.add_child(Look.title("Paused", 68, Look.CREAM, 10))
+	_actions.add_child(_stage)
+	_resume_button = Action.new("Resume", Action.Icon.PLAY, close)
+	_actions.add_child(_resume_button)
+	_actions.add_child(Action.new("Restart", Action.Icon.RESTART, func() -> void:
 		_match.reset()
 		close()))
-	_buttons.add_child(Look.button("Options", func() -> void: _match.open_page(OptionsScreen.new())))
-	_buttons.add_child(Look.button("Quit", func() -> void: _match.open_select()))
-	if OS.has_feature("web") or OS.has_feature("mobile"):
-		_buttons.add_child(Look.button("Fullscreen", Match.toggle_fullscreen))
+	_actions.add_child(Action.new("Options", Action.Icon.OPTIONS, func() -> void:
+		_home.hide()
+		_match.open_page(OptionsScreen.new())))
+	_stats_button = Action.new("Fighter stats", Action.Icon.STATS, _show_stats)
+	_actions.add_child(_stats_button)
+	_actions.add_child(Action.new("Quit", Action.Icon.QUIT, func() -> void: _match.open_select()))
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", 18)
-	grid.add_theme_constant_override(&"v_separation", 8)
-	settings.add_child(grid)
-	var options: Array[String] = []
-	for option in _CONTROL_OPTIONS:
-		options.append(option[0])
-	_training_rows = _add_row(grid, "Player 2", _control_select, options)
-	_level_row = _add_row(grid, "CPU level", _level)
-	_di_row = _add_row(grid, "Dummy DI", _di_select, _DI_OPTIONS)
-	_add_row(grid, "Tap jump", _tap_jump_select, _TAP_JUMP_OPTIONS)
-	_add_row(grid, "Hitboxes (F1)", _hitboxes_toggle)
-	_add_row(grid, "Training info (F2)", _info_toggle)
-	_add_row(grid, "AI debug (F3)", _ai_debug_toggle)
 
-	_control_select.item_selected.connect(_on_control_selected)
-	_level.stepped.connect(_on_level_step)
-	_di_select.item_selected.connect(func(index: int) -> void:
-		_match.slots[1].dummy_di = index as AiDi.Mode
+func _build_matchup() -> void:
+	_matchup.custom_minimum_size.x = 596
+	_matchup.add_theme_constant_override(&"separation", 12)
+	_home.add_child(_matchup)
+	var banner := Control.new()
+	banner.custom_minimum_size.y = 384
+	banner.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_matchup.add_child(banner)
+	for i in 2:
+		var card := TilePicture.new(null, Look.PLAYERS[i], 19)
+		card.lean = Look.LEAN
+		card.anchor_right = 1
+		card.anchor_top = i * 0.5
+		card.anchor_bottom = (i + 1) * 0.5
+		card.offset_top = 15
+		card.offset_bottom = -15
+		banner.add_child(card)
+
+		var hero := TextureRect.new()
+		hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		hero.anchor_left = 0.49 * i
+		hero.anchor_right = hero.anchor_left + 0.51
+		hero.anchor_bottom = 1
+		hero.offset_top = -24
+		hero.offset_bottom = 12
+		card.add_child(hero)
+		_pictures.append(hero)
+
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.anchor_left = 0.48 if i == 0 else 0.08
+		words.anchor_right = words.anchor_left + 0.44
+		words.anchor_bottom = 1
+		card.add_child(words)
+		var tag := Look.title("", 25, Look.AMBER, 8)
+		var label := Look.title("", 40, Look.CREAM, 10)
+		for line in [tag, label]:
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			words.add_child(line)
+		_tags.append(tag)
+		_names.append(label)
+	var vs := Look.title("VS", 66, Look.AMBER, 16)
+	banner.add_child(vs)
+	vs.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	for option: OptionRow in [_control_select, _level, _di_select]:
+		option.custom_minimum_size.y = 68
+		_matchup.add_child(option)
+	_control_select.stepped.connect(_step_player)
+	_level.add_step_buttons()
+	_level.stepped.connect(func(by: int) -> void:
+		_match.slots[1].step_level(by)
 		_apply_slots())
-	_tap_jump_select.item_selected.connect(func(index: int) -> void:
-		GameInput.tap_jump = index as GameInput.TapJump
-		_match.save_settings())
-	_hitboxes_toggle.toggled.connect(func(on: bool) -> void: DebugSettings.show_hitboxes = on)
-	_info_toggle.toggled.connect(func(on: bool) -> void: DebugSettings.show_training_info = on)
-	_ai_debug_toggle.toggled.connect(func(on: bool) -> void:
-		DebugSettings.show_ai_debug = on
-		if on:
-			DebugSettings.show_training_info = true
-			_info_toggle.button_pressed = true)
-
-	var stats_column := VBoxContainer.new()
-	_columns.add_child(stats_column)
-	stats_column.add_child(Look.title("Stats (Ultimate units)", 24, Look.AMBER))
-	_stats_grid.columns = 3
-	_stats_grid.add_theme_constant_override(&"h_separation", 20)
-	stats_column.add_child(_stats_grid)
-	get_viewport().size_changed.connect(_layout)
-	_layout()
+	_di_select.stepped.connect(func(by: int) -> void:
+		_match.slots[1].dummy_di = posmod(_match.slots[1].dummy_di + by, _DI_OPTIONS.size()) as AiDi.Mode
+		_apply_slots())
 
 
-func _layout() -> void:
-	var screen := get_viewport().get_visible_rect().size
-	var portrait := screen.y > screen.x
-	_columns.vertical = portrait
-	_buttons.columns = 2 if portrait else _buttons.get_child_count()
-	for child in _buttons.get_children():
-		var button := child as Button
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 72.0 if portrait else (60.0 if button == _resume_button else 54.0)
-	for control: Control in [_level, _control_select, _di_select, _tap_jump_select, _hitboxes_toggle, _info_toggle, _ai_debug_toggle]:
-		control.custom_minimum_size.y = 62.0 if portrait else 48.0
+func _player_index() -> int:
+	var player := _match.slots[1]
+	for i in _CONTROL_OPTIONS.size():
+		if _CONTROL_OPTIONS[i][1] == player.kind and (not player.is_cpu() or _CONTROL_OPTIONS[i][2] == player.cpu_mode):
+			return i
+	return 0
 
 
-## Returns the row's label and control.
-func _add_row(grid: GridContainer, text: String, control: Control, options: Array[String] = []) -> Array[Control]:
-	var label := Label.new()
-	label.text = text
-	grid.add_child(label)
-	var select := control as OptionButton
-	if select:
-		for option in options:
-			select.add_item(option)
-	control.custom_minimum_size = Vector2(240.0, 48.0)
-	grid.add_child(control)
-	return [label, control]
-
-
-func _on_control_selected(index: int) -> void:
-	var option: Array = _CONTROL_OPTIONS[index]
+func _step_player(by: int) -> void:
+	var option: Array = _CONTROL_OPTIONS[posmod(_player_index() + by, _CONTROL_OPTIONS.size())]
 	_match.slots[1].kind = option[1]
 	_match.slots[1].cpu_mode = option[2]
-	_apply_slots()
-
-
-func _on_level_step(step: int) -> void:
-	_match.slots[1].step_level(step)
 	_apply_slots()
 
 
 func _apply_slots() -> void:
 	_match.apply_controllers()
 	_match.save_settings()
-	_refresh_slots()
+	_refresh()
 
 
-func _refresh_slots() -> void:
+func _refresh() -> void:
 	var player := _match.slots[1]
-	for i in _CONTROL_OPTIONS.size():
-		if _CONTROL_OPTIONS[i][1] == player.kind and (player.kind == PlayerSlot.Kind.HUMAN or _CONTROL_OPTIONS[i][2] == player.cpu_mode):
-			_control_select.select(i)
-	_level.show_value("Level %d" % player.cpu_level, PlayerSlot.level_color(player.cpu_level).lightened(0.45))
-	_di_select.select(int(player.dummy_di))
-	# DI is a setting of the training dummy modes only.
 	var dummy := player.is_cpu() and player.cpu_mode in [CpuController.Mode.STAND, CpuController.Mode.SHIELD, CpuController.Mode.JUMP]
-	for control in _training_rows:
-		control.visible = _match.training
-	for control in _level_row:
-		control.visible = _match.training and player.is_cpu() and not dummy
-	for control in _di_row:
-		control.visible = _match.training and dummy
+	_control_select.visible = _match.training
+	_level.visible = _match.training and player.is_cpu() and not dummy
+	_di_select.visible = _match.training and dummy
+	_control_select.show_value(_CONTROL_OPTIONS[_player_index()][0])
+	_level.show_value("Level %d" % player.cpu_level)
+	_di_select.show_value(_DI_OPTIONS[player.dummy_di])
+	for i in 2:
+		var tag := _match.slots[i].label(_match.training)
+		_tags[i].text = tag if tag else "P%d" % (i + 1)
 
 
-func _refresh_stats() -> void:
-	for child in _stats_grid.get_children():
-		child.queue_free()
-	var a := _match.roster[_match.slots[0].character]
-	var b := _match.roster[_match.slots[1].character]
-	_add_stat_row("", a.display_name, b.display_name, true)
-	for row in _stat_rows():
-		var getter: Callable = row[1]
-		_add_stat_row(row[0], getter.call(a.stats), getter.call(b.stats))
+func _process(delta: float) -> void:
+	if not visible or _match.is_above_pause_menu() or _stats:
+		return
+	var direction := _input_device.poll(delta)
+	if direction == Vector2i.ZERO:
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	if not focused:
+		_resume_button.grab_focus()
+	elif direction.x and focused is OptionRow:
+		focused.stepped.emit(direction.x)
+	elif direction.x > 0 and not _home.vertical and _match.training:
+		_control_select.grab_focus()
+	elif direction.y:
+		# Both columns form a single loop, leaving left/right for changing values.
+		var buttons: Array[Button] = []
+		for column in [_actions, _matchup]:
+			for child in column.get_children():
+				if child is Button and child.visible:
+					buttons.append(child)
+		buttons[posmod(buttons.find(focused) + direction.y, buttons.size())].grab_focus()
 
 
-func _add_stat_row(stat: String, left: String, right: String, header: bool = false) -> void:
-	for text: String in [stat, left, right]:
-		var label := Label.new()
-		label.text = text
-		label.add_theme_font_size_override(&"font_size", 20 if header else 17)
-		if text != stat:
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			if header:
-				label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				label.custom_minimum_size.x = 136.0
-				label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_stats_grid.add_child(label)
-
-
-func _stat_rows() -> Array:
-	return [
-		["Weight", func(s: FighterStats) -> String: return "%.0f" % s.weight],
-		["Walk speed", func(s: FighterStats) -> String: return "%.3f" % s.walk_speed],
-		["Initial dash", func(s: FighterStats) -> String: return "%.3f" % s.initial_dash_speed],
-		["Dash frames", func(s: FighterStats) -> String: return "%d" % s.dash_frames],
-		["Run speed", func(s: FighterStats) -> String: return "%.3f" % s.run_speed],
-		["Traction", func(s: FighterStats) -> String: return "%.3f" % s.traction],
-		["Full / short hop", func(s: FighterStats) -> String: return "%.1f / %.1f" % [s.full_hop_height, s.short_hop_height]],
-		["Air jump × count", func(s: FighterStats) -> String: return "%.1f × %d" % [s.air_jump_height, s.jump_count - 1]],
-		["Air speed", func(s: FighterStats) -> String: return "%.3f" % s.air_speed],
-		["Air accel (max)", func(s: FighterStats) -> String: return "%.3f" % s.air_acceleration(1.0)],
-		["Air friction", func(s: FighterStats) -> String: return "%.4f" % s.air_friction],
-		["Gravity", func(s: FighterStats) -> String: return "%.3f" % s.gravity],
-		["Fall / fast fall", func(s: FighterStats) -> String: return "%.2f / %.2f" % [s.fall_speed, s.fast_fall_speed()]],
-		["Landing (hard)", func(s: FighterStats) -> String: return "%d f" % s.hard_landing_frames],
-		["Size (h × r)", func(s: FighterStats) -> String: return "%.0f × %.1f" % [s.height, s.radius]],
-	]
+func _input(event: InputEvent) -> void:
+	if not visible or _match.is_above_pause_menu():
+		return
+	if event.is_action_pressed(InputActions.PAUSE) or _input_device.press(event) == MenuInput.Press.BACK:
+		get_viewport().set_input_as_handled()
+		if _stats:
+			_hide_stats()
+		else:
+			close()
+		return
+	if MenuInput.is_control(event):
+		get_viewport().set_input_as_handled()
+		if _input_device.press(event) == MenuInput.Press.CHOOSE:
+			var focused := get_viewport().gui_get_focus_owner() as Button
+			if focused and focused.is_visible_in_tree():
+				focused.pressed.emit()
+			else:
+				_focus(_stats.back if _stats else _resume_button)

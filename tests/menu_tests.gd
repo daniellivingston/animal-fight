@@ -217,10 +217,29 @@ func _test_options() -> void:
 	await _until(_match._menu.is_active, 1.0)
 	await _start()
 	await _press(&"pause")
-	_match.open_page(OptionsScreen.new())
+	var buttons: Array[String] = []
+	for child in _match._pause_menu._home.find_children("*", "Button", true, false):
+		if child.is_visible_in_tree():
+			buttons.append(child.text)
+	_check(buttons == ["Resume", "Restart", "Options", "Fighter stats", "Quit"], "pause only shows match actions")
+	await _press(&"p1_down")
+	await _press(&"p1_down")
+	await _press(&"p1_attack")
 	await _frames(3)
-	_check(_match._page != null and _match._pause_menu.visible and get_tree().paused, "the pause menu has them too")
-	_check((_match._page as OptionsScreen)._shake._value.text == "Off", "as they are")
+	options = _match._page as OptionsScreen
+	_check(options != null and _match._pause_menu.visible and get_tree().paused, "the pause menu has them too")
+	_check(options._shake._value.text == "Off", "as they are")
+	_check(get_viewport().get_visible_rect().encloses(options._debug.get_global_rect()), "the last option fits")
+	var hitboxes := DebugSettings.show_hitboxes
+	await _tap(options._hitboxes)
+	_check(DebugSettings.show_hitboxes != hitboxes, "a tap switches hitboxes")
+	await _press(&"toggle_hitboxes")
+	_check(DebugSettings.show_hitboxes == hitboxes and options._hitboxes._value.text == ("On" if hitboxes else "Off"), "F1 keeps the list in sync")
+	await _tap(options._debug)
+	_check(DebugSettings.show_ai_debug and DebugSettings.show_training_info and options._info._value.text == "On", "AI debug turns training info on too")
+	await _tap(options._debug)
+	await _tap(options._info)
+	_check(not DebugSettings.show_ai_debug and not DebugSettings.show_training_info, "both can be turned off")
 	await _press(&"ui_cancel")
 	_check(_match._page == null and _match._pause_menu.visible and get_tree().paused, "back leads to the pause menu")
 	await _frames(2)
@@ -333,7 +352,16 @@ func _test_one_player() -> void:
 	_check((_match.fighters[1].controller as CpuController).mode == CpuController.Mode.FIGHT, "which fights, whatever it does in training")
 
 	await _press(&"pause")
-	_check(_match._pause_menu.visible and get_tree().paused, "Escape pauses")
+	var pause := _match._pause_menu
+	_check(pause.visible and get_tree().paused, "Escape pauses")
+	_check(pause._stats == null and _focused() == pause._resume_button, "the comparison is opt-in")
+	for i in 3:
+		await _press(&"p1_down")
+	_check(_focused() == pause._stats_button, "the stick reaches fighter stats")
+	await _press(&"p1_attack")
+	_check(pause._stats != null and not pause._home.visible and get_tree().paused, "stats replace the actions")
+	await _press(&"p1_special")
+	_check(pause._stats == null and _focused() == pause._stats_button and get_tree().paused, "back returns to the same button")
 	await _press(&"pause")
 	_check(not _match._pause_menu.visible and not get_tree().paused, "and goes on")
 	var before := _match.simulation.phase_frame
@@ -467,8 +495,18 @@ func _test_training() -> void:
 	await _press(&"reset_match")
 	_check(_match.fighters[1].percent == 0.0, "the reset key starts over")
 	await _press(&"pause")
-	_check(_match._pause_menu._control_select.visible, "the pause menu has the dummy's settings")
-	_match._pause_menu.close()
+	var pause := _match._pause_menu
+	_check(pause._control_select.visible and pause._di_select.visible, "the pause menu has the dummy's settings")
+	await _press(&"ui_right")
+	await _press(&"p1_left")
+	_check(pause._level.visible and not pause._di_select.visible, "switching to CPU replaces DI with level")
+	var level := _match.slots[1].cpu_level
+	await _press(&"ui_down")
+	await _press(&"ui_right")
+	_check(_match.slots[1].cpu_level == level + 1, "the stick adjusts CPU level")
+	await _press(&"ui_left")
+	_check(_match.slots[1].cpu_level == level, "the level goes both ways")
+	pause.close()
 
 
 func _test_two_players() -> void:
@@ -534,6 +572,15 @@ func _test_touch() -> void:
 	await _until(func() -> bool: return not _match._loading, 5.0)
 	await _frames(2)
 	_check(_match._touch_controls._root.visible, "but in the fight")
+	await _press(&"pause")
+	var pause := _match._pause_menu
+	await _tap(pause._stats_button)
+	_check(pause._stats != null, "a tap opens stats")
+	if pause._stats:
+		await _tap(pause._stats.back)
+	_check(pause._home.visible and get_tree().paused, "back keeps the fight paused")
+	await _tap(pause._resume_button)
+	_check(not get_tree().paused, "tap Resume to play")
 
 
 ## A phone browser can resize its canvas at any time, even during a match.
@@ -619,6 +666,24 @@ func _test_portrait() -> void:
 	_match._pause_menu.open()
 	await _frames(4)
 	_check(get_viewport().get_visible_rect().encloses(_match._pause_menu._resume_button.get_global_rect()), "Resume stays reachable")
+	for child in _match._pause_menu._actions.get_children():
+		if child is Button and child.text == "Options":
+			await _tap(child)
+			break
+	var options := _match._page as OptionsScreen
+	_check(options != null, "Options opens from portrait Pause")
+	if options:
+		_check(options._list_columns.vertical, "portrait settings stack")
+		_check(get_viewport().get_visible_rect().encloses(options._debug.get_global_rect()), "all portrait settings fit")
+		window.size = Vector2i(844, 390)
+		await _frames(5)
+		_check(not options._list_columns.vertical, "open Options reflows on rotation")
+		await _tap(options._controls)
+		window.size = Vector2i(390, 664)
+		await _frames(5)
+		_check(options._device.is_visible_in_tree() and options._table.columns == 2, "portrait Controls keeps its device picker")
+		await _tap(options._back)
+		await _tap(options._back)
 	_match._pause_menu.close()
 	window.size = original
 	await _frames(3)

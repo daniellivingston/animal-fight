@@ -18,12 +18,21 @@ const _TIPS: Array[Array] = [
 
 var _view := _View.LIST
 var _views: Array[Control] = [null, null, null]
-var _shake := OptionRow.new("Screen shake", "When somebody is hit hard, or knocked out")
-var _tap_jump := OptionRow.new("Tap jump", "Flicking the stick up jumps. Auto: not on keyboards")
-var _fullscreen := OptionRow.new("Fullscreen", "Nothing but animals")
-var _touch := OptionRow.new("Touch buttons", "How big they are, and where", true)
-var _controls := OptionRow.new("Controls", "Every button on every device", true)
-var _list_gap := Look.gap(0.62)
+const SettingsButton := preload("res://ui/options/settings_button.gd")
+
+var _shake := SettingsButton.new("Screen shake when hit heavy")
+var _tap_jump := SettingsButton.new("Tap to jump (touchscreen only)")
+var _fullscreen := SettingsButton.new("Fullscreen")
+var _touch := SettingsButton.new("Touch buttons", true)
+var _controls := SettingsButton.new("Controls", true)
+var _hitboxes := SettingsButton.new("Hitboxes")
+var _info := SettingsButton.new("Training info")
+var _debug := SettingsButton.new("AI debug")
+var _header: HBoxContainer
+var _header_parent: Container
+var _list_panel: PanelContainer
+var _list_contents: VBoxContainer
+var _list_columns: BoxContainer
 var _device := OptionButton.new()
 var _table := GridContainer.new()
 var _tips := GridContainer.new()
@@ -34,10 +43,22 @@ var _touch_controls: TouchControls
 
 func _build() -> void:
 	_touch_controls = _match.touch_controls()
+	_header = _back.get_parent()
+	_header_parent = _header.get_parent()
 	for view: Control in [_build_list(), _build_controls(), _build_touch()]:
 		_body.add_child(view)
 		_views[_body.get_child_count() - 1] = view
 	_show_view(_View.LIST)
+
+
+func _fit_header(portrait: bool) -> void:
+	var listing := _view == _View.LIST
+	_back.custom_minimum_size = Vector2(114 if listing else 56, 60 if listing else (72 if portrait else 54))
+	_heading.add_theme_font_size_override(&"font_size", 56 if listing else 38)
+
+
+func _shade_over_menu() -> float:
+	return 0.76
 
 
 func _first() -> Control:
@@ -67,7 +88,15 @@ func _exit_tree() -> void:
 
 
 func _adjust(focused: Control, direction: Vector2i) -> bool:
-	var row := focused as OptionRow
+	var row := focused as SettingsButton
+	if row and direction.y:
+		var rows: Array[Control] = []
+		for option in [_shake, _tap_jump, _fullscreen, _touch, _controls, _hitboxes, _info, _debug]:
+			if option.visible:
+				rows.append(option)
+		var next := rows.find(row) + direction.y
+		(_back if next < 0 else rows[next % rows.size()]).grab_focus()
+		return true
 	if direction.x == 0 or not row or row == _touch or row == _controls:
 		return false
 	row.stepped.emit(direction.x)
@@ -76,6 +105,11 @@ func _adjust(focused: Control, direction: Vector2i) -> bool:
 
 func _show_view(view: _View) -> void:
 	_view = view
+	var header_parent: Container = _list_contents if view == _View.LIST else _header_parent
+	if _header.get_parent() != header_parent:
+		_header.reparent(header_parent, false)
+		header_parent.move_child(_header, 0)
+	_fit_header(get_viewport().get_visible_rect().size.aspect() < 1.0)
 	for i in _views.size():
 		_views[i].visible = i == view
 	_heading.text = ["Options", "Controls", "Touch buttons"][view]
@@ -91,7 +125,25 @@ func _refresh() -> void:
 	_fullscreen.show_value("On" if full else "Off", full)
 	_touch.show_value("Arrange")
 	_controls.show_value("Show")
+	var keys := GameInput.device == GameInput.Device.KEYBOARD_MOUSE
+	_hitboxes.set_title("Hitboxes (F1)" if keys else "Hitboxes")
+	_info.set_title("Training info (F2)" if keys else "Training info")
+	_debug.set_title("AI debug (F3)" if keys else "AI debug")
+	_hitboxes.show_value("On" if DebugSettings.show_hitboxes else "Off", DebugSettings.show_hitboxes)
+	_info.show_value("On" if DebugSettings.show_training_info else "Off", DebugSettings.show_training_info)
+	_debug.show_value("On" if DebugSettings.show_ai_debug else "Off", DebugSettings.show_ai_debug)
 	_size.show_value("%d%%" % roundi(GameOptions.touch_scale * 100.0))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _leaving and DebugSettings.handle_shortcut(event):
+		get_viewport().set_input_as_handled()
+		_refresh()
+
+
+func _toggle(_by: int, action: StringName) -> void:
+	DebugSettings.toggle(action)
+	_refresh()
 
 
 func _notification(what: int) -> void:
@@ -103,19 +155,38 @@ func _notification(what: int) -> void:
 #region Building
 
 func _build_list() -> Control:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The animal of the main menu keeps its place on the left.
-	row.add_child(_list_gap)
-	var column := VBoxContainer.new()
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override(&"separation", 12)
-	row.add_child(column)
-	for option: OptionRow in [_shake, _tap_jump, _fullscreen, _touch, _controls]:
-		column.add_child(option)
-	# A phone's app always fills the screen.
+	var area := Control.new()
+	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list_panel = PanelContainer.new()
+	_list_panel.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+	var background := Look.box(Color(0.125, 0.094, 0.073, 0.96), 24, 26)
+	background.border_color = Color(0.40, 0.28, 0.15)
+	background.set_border_width_all(2)
+	_list_panel.add_theme_stylebox_override(&"panel", background)
+	area.add_child(_list_panel)
+
+	_list_contents = VBoxContainer.new()
+	_list_contents.add_theme_constant_override(&"separation", 19)
+	_list_panel.add_child(_list_contents)
+	var divider := ColorRect.new()
+	divider.color = Look.AMBER.darkened(0.28)
+	divider.custom_minimum_size.y = 2
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list_contents.add_child(divider)
+	_list_columns = BoxContainer.new()
+	_list_columns.add_theme_constant_override(&"separation", 24)
+	_list_contents.add_child(_list_columns)
+	for group in [[_shake, _tap_jump, _fullscreen, _touch], [_controls, _hitboxes, _info, _debug]]:
+		var column := VBoxContainer.new()
+		column.custom_minimum_size.x = 516
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override(&"separation", 10)
+		_list_columns.add_child(column)
+		for option in group:
+			column.add_child(option)
+
+	area.resized.connect(_fit_list.bind(area))
+	_list_panel.minimum_size_changed.connect(_fit_list.bind(area))
 	_fullscreen.visible = not OS.has_feature("mobile")
 	_touch.visible = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or GameInput.device == GameInput.Device.TOUCH
 	_shake.stepped.connect(func(_by: int) -> void:
@@ -129,7 +200,23 @@ func _build_list() -> Control:
 		_refresh())
 	_touch.pressed.connect(_show_view.bind(_View.TOUCH))
 	_controls.pressed.connect(_show_view.bind(_View.CONTROLS))
-	return row
+	_hitboxes.stepped.connect(_toggle.bind(InputActions.TOGGLE_HITBOXES))
+	_info.stepped.connect(_toggle.bind(InputActions.TOGGLE_TRAINING_INFO))
+	_debug.stepped.connect(_toggle.bind(InputActions.TOGGLE_AI_DEBUG))
+	return area
+
+
+func _fit_list(area: Control) -> void:
+	if area.size.x <= 0 or area.size.y <= 0:
+		return
+	_list_columns.vertical = get_viewport().get_visible_rect().size.aspect() < 1.0
+	var extent := _list_panel.get_combined_minimum_size()
+	if extent.x <= 0 or extent.y <= 0:
+		return
+	var zoom := minf(area.size.x * 0.95 / extent.x, area.size.y * 0.94 / extent.y)
+	_list_panel.size = extent
+	_list_panel.scale = Vector2.ONE * zoom
+	_list_panel.position = (area.size - extent * zoom) * 0.5
 
 
 func _build_controls() -> Control:
@@ -187,9 +274,8 @@ func _build_controls() -> Control:
 
 
 func _layout_page(portrait: bool) -> void:
-	_list_gap.visible = not portrait
-	for row: OptionRow in [_shake, _tap_jump, _fullscreen, _touch, _controls]:
-		row.custom_minimum_size.y = 108.0 if portrait else 82.0
+	_fit_header(portrait)
+	_fit_list(_views[_View.LIST])
 	_device.visible = portrait
 	_tips.columns = 1 if portrait else 2
 	_show_device(_device.selected)
