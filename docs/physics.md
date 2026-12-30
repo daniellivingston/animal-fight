@@ -236,8 +236,8 @@ They all share `TimedHazard`: 14-24 s of quiet (varied by a fixed formula, so ev
 
 | Hazard | Warning | Strike (frames) | Where (units) | Hit |
 |---|---|---|---|---|
-| Tree boa (Amazon) | Falling leaves | 9 | x 62-78, up to 46 high, past the right platform | 9%, angle 68 inward, base 48, growth 66 |
-| Stampede (Serengeti) | Dust at the edge they come over | 158 | Six animals along the whole deck, up to 17 high; the other way next time | 9%, angle 58 along the run, base 50, growth 70, once per visit |
+| Tree boa (Amazon) | Falling leaves; the right raft moves outward | 9 | x 62-78, up to 46 high; the outer tip of the raft enters the bite lane, then the raft swings left | 9%, angle 68 inward, base 48, growth 66 |
+| Stampede (Serengeti) | Dust at the entry edge; each pack raises its own dust trail | 187 | Two packs of three run along the deck, separated by a gap; the other way next time | 9%, angle 58 along the run, base 50, growth 70, once per visit |
 | Breaking ice (Arctic, even visits) | Cracks | 330 | The middle 30 of the deck sinks by 10 | Water: 8%, angle 82, base 74, growth 38, again after 50 frames; can't be shielded |
 | Gust (Arctic, odd visits) | Snow streaks | 230 | Everywhere: wind of 0.42, right and left in turn | None |
 | Crumbling ledge (Himalaya) | Frosted tips offer a claim, then shaking and falling snow show the chosen side | 420 | One cornice disappears and a fragment becomes a low pass-through step until refreeze | None |
