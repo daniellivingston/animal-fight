@@ -46,6 +46,7 @@ const _WAIT := "_charge"
 ## How much of a faded fighter is left to see, and how fast it goes, per frame.
 const FADED := 0.18
 const FADE_RATE := 0.08
+const _OUTLINE := preload("res://fighters/fighter_outline.tres")
 
 ## The baked paint. Set here because the .glb carries only the mesh and its clips.
 @export var material: Material
@@ -69,6 +70,7 @@ var _visuals: Array[MoveVisual] = []
 var _waits: Dictionary[StringName, StringName] = {}
 var _skeleton: Skeleton3D
 var _presence := 1.0
+var _outlined_material: Material
 var _ghost: StandardMaterial3D
 var _face: FighterEyes
 var _head := -1
@@ -85,8 +87,13 @@ func _ready() -> void:
 		if child is MoveVisual:
 			_visuals.append(child as MoveVisual)
 	_skeleton = _pivot.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+	_outlined_material = material
+	var paint := material as StandardMaterial3D
+	if paint and paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not paint.next_pass:
+		_outlined_material = paint.duplicate() as Material
+		_outlined_material.next_pass = _OUTLINE
 	for mesh in _meshes:
-		mesh.material_override = material
+		mesh.material_override = _outlined_material
 		# Clips reach far beyond the pose the mesh's bounds were measured in.
 		mesh.extra_cull_margin = 4.0
 	_player = _pivot.find_children("*", "AnimationPlayer", true, false).front() as AnimationPlayer
@@ -286,7 +293,7 @@ func _fade(fighter: Fighter) -> void:
 	var gone := (1.0 - _presence) / (1.0 - FADED)
 	_ghost.albedo_color = Color(1.0 - 0.7 * gone, 1.0 - 0.65 * gone, 1.0 - 0.4 * gone, _presence)
 	for mesh in _meshes:
-		mesh.material_override = material if _presence == 1.0 else _ghost
+		mesh.material_override = _outlined_material if _presence == 1.0 else _ghost
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _presence > 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
