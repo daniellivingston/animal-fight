@@ -57,6 +57,9 @@ func _test_title() -> void:
 	_check(_match._title.is_playing(), "the click that comes with a touch doesn't count twice")
 	await _until(func() -> bool: return not _match._title.is_playing(), 6.0)
 	_check(not _match._title.is_playing() and _match._title._prompt.visible, "the intro ends by itself")
+	var notice := _match._title._notice
+	_check(notice.visible and get_viewport().get_visible_rect().encloses(notice.get_global_rect()), "with the small print at the bottom")
+	_check(notice.get_global_rect().position.y > _match._title._prompt.get_global_rect().position.y + 26.0, "below the prompt")
 	# A round begins while this player is still here.
 	_match.online.characters.assign([4, 11])
 	_match.online._begin_round(1)
