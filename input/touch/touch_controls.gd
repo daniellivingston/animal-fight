@@ -77,6 +77,8 @@ func arrange() -> void:
 		return
 	var screen := get_viewport().get_visible_rect().size
 	_portrait = screen.y > screen.x
+	_pause.offset_left = -96.0 if _portrait else -84.0
+	_pause.offset_bottom = 90.0 if _portrait else 78.0
 	var scale := _button_scale()
 	# The resting stick follows the buttons up from the bottom, even
 	# when the browser toolbar appears or disappears.

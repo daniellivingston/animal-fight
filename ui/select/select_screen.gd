@@ -718,6 +718,8 @@ func _lay_out() -> void:
 	_back.custom_minimum_size.y = 64.0 if portrait else 54.0
 	_heading.add_theme_font_size_override(&"font_size", 32 if portrait else 38)
 	_rules.vertical = portrait
+	for control: Control in [_hazard, _stocks, _minutes]:
+		control.custom_minimum_size.y = 68.0 if portrait else 54.0
 	_rules.add_theme_constant_override(&"separation", 10 if portrait else 20)
 	_stage_name.add_theme_font_size_override(&"font_size", 52 if portrait else _STAGE_NAME_SIZE)
 	_stage_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT

@@ -146,7 +146,9 @@ func _build_controls() -> Control:
 	rows.add_theme_constant_override(&"separation", 14)
 	panel.add_child(rows)
 	_device.custom_minimum_size.y = 72.0
-	_device.item_selected.connect(_show_device)
+	_device.item_selected.connect(func(index: int) -> void:
+		_show_device(index)
+		_controls_scroll.scroll_vertical = 0)
 	rows.add_child(_device)
 	var table := _table
 	table.add_theme_constant_override(&"h_separation", 30)
@@ -203,7 +205,6 @@ func _show_device(index: int) -> void:
 		if i >= 5 and i % 5 != 0:
 			cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
-	_controls_scroll.scroll_vertical = 0
 
 
 func _add_control(table: GridContainer, what: String, one: Array[StringName], two: Array[StringName], touch: String) -> void:

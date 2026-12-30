@@ -159,6 +159,8 @@ func _lay_out() -> void:
 	var screen := get_viewport_rect().size
 	_portrait = screen.y > screen.x
 	_words.lean = 0.0 if _portrait else Look.LEAN
+	for control: Control in [_tag, _kind, _level]:
+		control.custom_minimum_size.y = 70.0 if _portrait else 52.0
 	for label: Label in [_name, _animal]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _portrait else (HORIZONTAL_ALIGNMENT_LEFT if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
 	if _shown:

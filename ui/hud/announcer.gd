@@ -80,7 +80,7 @@ func _draw() -> void:
 	var height := _height
 	if size.y > size.x:
 		# Leave room for the outline and keep "Game!" below the meters.
-		scale *= minf(1.0, (size.x - 40.0) / (width + _size * 0.4))
+		scale = minf(scale, (size.x - 40.0) / (width + _size * 0.4))
 		if height == _ABOVE:
 			height = maxf(0.30, 310.0 / size.y)
 	draw_set_transform(Vector2(size.x * 0.5, size.y * height), deg_to_rad(-3.0), Vector2.ONE * scale)

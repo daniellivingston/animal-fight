@@ -15,14 +15,14 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 - **CLI:** `/Applications/Godot.app/Contents/MacOS/Godot --path .`
 - **Touch controls on desktop:** `Godot --path . -- --touch` (the mouse acts as one finger).
 - **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about half a minute; exits with 1 on failure). Append `-- --shard=1/4` to `4/4` to split it over four processes, or `-- --only=ledge,stage` to run the tests with one of these words in their names.
-- **Menu tests:** `Godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn` plays through the title, the main menu and its pages, the select screen, a fight, the results and the online menus with input events (about 25 seconds, or 7 with `-- --shard=1/4` to `4/4` in four processes).
+- **Menu tests:** `Godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn` plays through the title, the main menu and its pages, the select screen, a fight, the results and the online menus with input events, including a portrait playthrough and mid-match rotation (about 25 seconds, or 7 with `-- --shard=1/4` to `4/4` in four processes).
 - **Straight into a fight:** `Godot --path . -- --fight` (or `-- --train`) skips the title and the menus and uses the last choices.
 - **CPU ladder and benchmark** (slow, by hand): `Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20` plays CPU levels against each other; `-- --balance` plays the whole roster on every stage; `-- --bench` times the CPUs (see [docs/ai.md](docs/ai.md)).
 - **Smoke check:** `Godot --headless --path . --quit-after 120` should print only the version banner.
 
 ## Playing
 
-The game opens on its title screen; any button goes on to the main menu, six slices of the game's places with an animal and a few lines of a poem in each. Left and right (or a finger that slides) look around, attack or a tap goes in, special goes back.
+The game opens on its title screen; any button goes on to the main menu, six slices of the game's places with an animal and a few lines of a poem in each. Swipe up and down on a phone in portrait, or left and right in landscape, to look around. Tap a slice or press attack to go in. Special goes back.
 
 - **Fight** and **Training** lead to the select screen: pick both animals, then the stage, its hazard and the rules. The bars compare the animals with each other: power, speed, weight, reach and air, worked out from their stats and moves. **Back**, Escape or B leads to the previous screen. Everything chosen is remembered.
 - **Online** opens a room, or joins one (see [Online play](#online-play)).
@@ -65,7 +65,7 @@ Tap jump (jumping by flicking up) is off on keyboards by default and on for game
 
 **Touch layout.** A floating analog stick on the left appears under your thumb and follows it, so a quick swipe is a flick (dash, smash attack, tap jump).
 Five buttons sit on the right: Attack, Special, Jump, Shield, Grab. Options → **Touch buttons** changes their size, and drags them to where your thumb is. Pause is top-right. Multi-touch works, so you can move and press buttons at the same time.
-Phones in portrait get a "turn your device" hint.
+In portrait the meters sit above the fight and the controls stay near the bottom. The roster and stages use four columns. Turn the phone at any point to switch layouts without restarting. The game remembers button positions separately for each orientation. Size and Reset apply to both.
 
 ## Online play
 
@@ -201,7 +201,7 @@ npx netlify-cli deploy --prod    # publish
 The first time, run `npx netlify-cli login`, then `npx netlify-cli link` (or let `deploy` create a site). The site link is stored in `.netlify/`, which is git-ignored.
 
 The Web preset uses the **single-threaded** build (`variant/thread_support=false`), so it needs no cross-origin isolation headers and runs on any static host (itch.io, GitHub Pages, Netlify), including iOS Safari.
-The preset also adds CSS that stops the browser from scrolling, zooming or selecting text on touch, and enables a fullscreen, landscape PWA for "Add to Home Screen".
+The preset also adds CSS that stops the browser from scrolling, zooming or selecting text on touch, and enables a fullscreen PWA that follows the device orientation for "Add to Home Screen".
 
 Test locally with `python3 -m http.server -d build/web`. The PWA service worker caches aggressively: after re-exporting, hard-reload or clear the site data. Another Godot project served earlier on the same port can also leave a stale worker that breaks loading.
 

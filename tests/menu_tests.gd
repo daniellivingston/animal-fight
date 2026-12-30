@@ -579,6 +579,23 @@ func _test_portrait() -> void:
 	await _test_touch()
 	var touch := _match._touch_controls
 	var round_playing := _match.simulation
+	await _until(func() -> bool: return not _match._versus.visible, 1.0)
+	# Touch events reach the real stick and buttons through the viewport.
+	var origin := touch._stick.global_position + touch._stick.size * touch._stick.rest_ratio
+	var attack := (touch._root.get_node(^"Attack") as VirtualButton).get_global_rect().get_center()
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = origin + Vector2.RIGHT * touch._stick.radius
+	drag.relative = drag.position - origin
+	_finger(0, origin, true)
+	get_viewport().push_input(drag, true)
+	_finger(1, attack, true)
+	await _frames(3)
+	_check(Input.is_action_pressed(&"p1_right") and Input.is_action_pressed(&"p1_attack"), "move and attack together")
+	_finger(1, attack, false)
+	_finger(0, drag.position, false)
+	await _frames(3)
+	_check(not Input.is_action_pressed(&"p1_right") and not Input.is_action_pressed(&"p1_attack"), "both fingers released")
 	for scale: float in [GameOptions.MIN_TOUCH_SCALE, 1.0, GameOptions.MAX_TOUCH_SCALE]:
 		GameOptions.touch_scale = scale
 		touch.arrange()
@@ -781,6 +798,14 @@ func _drag(from: Vector2, to: Vector2, from_touch: bool) -> void:
 ## Title screens that are there, also those fading out.
 func _title_count() -> int:
 	return _match.find_children("*", "TitleScreen", false, false).size()
+
+
+func _finger(index: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = at
+	event.pressed = down
+	get_viewport().push_input(event, true)
 
 
 ## A tap in the middle of [param control].
