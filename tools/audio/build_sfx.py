@@ -1,27 +1,23 @@
-"""Makes audio/sfx/ and audio/SOURCES.md from the CC0 sounds in the npm package game-sound-effects.
-Run: python3 tools/audio/build_sfx.py (needs ffmpeg with libvorbis; downloads 40 MB). Change sounds here, not in audio/sfx/."""
+"""Makes audio/sfx/ and audio/SOURCES.md from the CC0 sounds in two npm packages, game-sound-effects and sfx-brain-kit.
+Run: python3 tools/audio/build_sfx.py (needs numpy, and ffmpeg with libvorbis; downloads 65 MB). Change sounds here, not in audio/sfx/."""
 import hashlib, io, pathlib, subprocess, tarfile, tempfile, urllib.request
+import numpy as np
 
-VERSION = "0.2.6"
-URL = f"https://registry.npmjs.org/game-sound-effects/-/game-sound-effects-{VERSION}.tgz"
+PACKAGES = {"game-sound-effects": "0.2.6", "sfx-brain-kit": "1.0.1"}
+RATE = 44100
 OUT = pathlib.Path(__file__).resolve().parents[2] / "audio"
 P, S, O, F, R, I, J = "impact-sounds/", "sci-fi-sounds/", "opengameart/", "freesound/", "rpg-audio/", "interface-sounds/", "music-jingles/"
 
 # name: (what it is, stands in for something else?, [(source, pitch, start, length), ...]). Start and length are in
 # seconds of the source; pitch also changes the speed. Several sources are mixed.
 SOUNDS = {
-    "swing": ("Swing whoosh", "", [(O+"whoosh-4", 1.3, 0, .45)]),
     "hit_light": ("Light hit", "", [(P+"impactPunch_medium_001", 1.15, 0, 1)]),
     "hit_heavy": ("Heavy hit", "", [(P+"impactPunch_heavy_000", .9, 0, 1), (O+"slap-1", .8, 0, 1)]),
     "slam": ("Ground slam", "", [(O+"ground_slam-1", .85, 0, 1), (P+"impactSoft_heavy_000", .8, 0, 1)]),
     "shield_hit": ("Shield hit", "", [(S+"forceField_002", 1.5, .05, .6), (P+"impactPlate_light_000", 1, 0, 1)]),
     "shield_break": ("Shield break", "", [(P+"impactGlass_heavy_001", .8, 0, 1), (P+"impactGlass_medium_000", 1, 0, 1), (S+"forceField_001", .8, 0, 1)]),
-    "knockout": ("Knockout blast", "", [(S+"explosionCrunch_000", .9, 0, 2), (S+"lowFrequency_explosion_000", 1, 0, 2)]),
-    "special": ("Projectile / special whoosh", "", [(O+"whoosh-4", .8, 0, 1), (O+"magic-2", 1.2, 0, .8)]),
-    "jump": ("Jump", "", [(O+"whoosh-5", 1, 0, 1), (R+"cloth1", 1.3, 0, .4)]),
     "land": ("Landing thud", "", [(P+"impactSoft_medium_001", 1, 0, 1), (P+"footstep_grass_000", .9, 0, 1)]),
     "dodge": ("Dodge", "", [(R+"cloth3", 1.2, 0, .5)]),
-    "voice_gorilla": ("Gorilla", "a monkey, pitched down", [(F+"monkey-1", .55, 1.2, .9)]),
     "voice_tiger": ("Tiger", "", [(O+"roar-1", 1, 0, 2)]),
     "voice_puma": ("Puma", "a cat, pitched down", [(O+"cat-3", .65, .5, 1.1)]),
     "voice_rhino": ("Rhino", "a pig, pitched down", [(F+"pig-2", .6, 0, .85)]),
@@ -41,9 +37,52 @@ SOUNDS = {
     "hazard_strike": ("Hazard strike", "", [(S+"explosionCrunch_001", .9, 0, 1.3), (O+"ground_slam-1", .8, 0, 1)]),
     "menu_move": ("Menu: move", "", [(I+"select_002", 1, 0, 1)]),
     "menu_confirm": ("Menu: confirm (lower the pitch for back)", "", [(I+"confirmation_001", 1.2, 0, 1)]),
-    "countdown": ("Countdown", "", [(P+"impactBell_heavy_000", 1, 0, .6)]),
     "go": ("Go! / Game!", "", [(J+"jingles_HIT11", 1, 0, 1)]),
 }
+
+
+# Mixed in numpy, with levels and delays: name: (what it is, [(source, pitch, gain, delay), ...]). A name without a folder
+# is a sound of sfx-brain-kit.
+MIXES = {
+    "swing": ("Swing whoosh", [("swish-medium", .9, 1, 0)]),
+    "knockout": ("Knockout blast", [("boom-hit-strong", 1, 1, 0), ("impact-heavy-hard", 1.3, .8, 0), (O+"ground_slam-5", .9, .5, 0)]),
+    "special": ("Projectile / special whoosh", [("zip-out-hard", .8, 1, 0)]),
+    "jump": ("Jump", [("swish-soft", 1.35, 1, 0)]),
+    "countdown": ("Countdown", [(O+"drum-2", 1, 1, 0)]),
+    "voice_gorilla": ("Gorilla: beats its chest", "chest_beat"),
+}
+
+
+def fade(x, start=.003, end=.04):
+    x = x.copy(); i, j = int(start*RATE), min(int(end*RATE), len(x)//2)
+    x[:i] *= np.linspace(0, 1, i); x[-j:] *= np.linspace(1, 0, j)
+    return x
+
+
+def clip(folder, source, pitch, gain):
+    path = folder / f"game-sound-effects/package/public/sounds/{source}.mp3" if "/" in source else next(folder.glob(f"sfx-brain-kit/package/audio/*/{source}.wav"))
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"], check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, "f4").astype(float)[:9*RATE]
+    x = np.interp(np.arange(0, len(x)-1, pitch), np.arange(len(x)), x)
+    return fade(x/abs(x).max()*gain)
+
+
+def chest_beat():
+    """Ten hollow poks of a cupped hand, swelling and dying away."""
+    rng = np.random.default_rng(7)
+    def beat(gain, f):
+        t = np.arange(int(.13*RATE))/RATE
+        return gain*(np.sin(2*np.pi*(f*t+1.2*np.exp(-t*60)))*np.exp(-t*34)+.5*np.sin(2*np.pi*f*2.7*t)*np.exp(-t*60)+.25*rng.normal(size=len(t))*np.exp(-t*220))
+    return [(beat(.55+.45*np.sin(np.pi*(i+1)/11), 150+(i % 2)*22), .085*i) for i in range(10)]
+
+
+def make_mix(folder, name, parts):
+    parts = chest_beat() if parts == "chest_beat" else [(clip(folder, source, pitch, gain), delay) for source, pitch, gain, delay in parts]
+    out = np.zeros(max(int(delay*RATE)+len(x) for x, delay in parts))
+    for x, delay in parts: out[int(delay*RATE):][:len(x)] += x
+    out = fade(out); out *= 10**(-3/20)/abs(out).max()
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+                    "-c:a", "libvorbis", "-q:a", "4", str(OUT / "sfx" / f"{name}.ogg")], input=out.astype("f4").tobytes(), check=True)
 
 
 def ffmpeg(*args):
@@ -67,21 +106,28 @@ def make(sounds, name, parts):
 
 def main():
     (OUT / "sfx").mkdir(parents=True, exist_ok=True)
-    data = urllib.request.urlopen(URL).read()
-    with tempfile.TemporaryDirectory() as folder:
-        tarfile.open(fileobj=io.BytesIO(data)).extractall(folder, filter="data")
-        for name, (_, _, parts) in SOUNDS.items():
-            make(pathlib.Path(folder) / "package/public/sounds", name, parts)
-    author = lambda s: "Kenney" if not s.startswith((O, F)) else "OpenGameArt" if s.startswith(O) else "Freesound (FSD50K)"
-    rows = [f"| `{n}` | {what} | {', '.join(f'`{s}` ({author(s)})' for s, *_ in parts)} | {stand} |" for n, (what, stand, parts) in SOUNDS.items()]
+    hashes = {}
+    with tempfile.TemporaryDirectory() as temp:
+        folder = pathlib.Path(temp)
+        for package, version in PACKAGES.items():
+            data = urllib.request.urlopen(f"https://registry.npmjs.org/{package}/-/{package}-{version}.tgz").read()
+            hashes[package] = hashlib.sha256(data).hexdigest()
+            tarfile.open(fileobj=io.BytesIO(data)).extractall(folder / package, filter="data")
+        for name, (_, _, parts) in SOUNDS.items(): make(folder / "game-sound-effects/package/public/sounds", name, parts)
+        for name, (_, parts) in MIXES.items(): make_mix(folder, name, parts)
+    author = lambda s: "SFX Kit by Wyzowl" if "/" not in s else "OpenGameArt" if s.startswith(O) else "Freesound (FSD50K)" if s.startswith(F) else "Kenney"
+    made_from = lambda parts: "made by the script" if isinstance(parts, str) else ", ".join(f"`{p[0]}` ({author(p[0])})" for p in parts)
+    everything = {**SOUNDS, **{name: (what, "", parts) for name, (what, parts) in MIXES.items()}}
+    rows = [f"| `{name}` | {what} | {made_from(parts)} | {stand} |" for name, (what, stand, parts) in sorted(everything.items())]
+    packages = "\n".join(f"- [{p} {v}](https://www.npmjs.com/package/{p}/v/{v}), SHA-256 of the package: `{hashes[p]}`" for p, v in PACKAGES.items())
     (OUT / "SOURCES.md").write_text(f"""# Where the sounds come from
 
 Generated by `tools/audio/build_sfx.py`: change it there.
 
-Everything in `sfx/` is made from [game-sound-effects {VERSION}](https://www.npmjs.com/package/game-sound-effects/v/{VERSION})
-(SHA-256 of the package: `{hashlib.sha256(data).hexdigest()}`).
-Its README says that all its sounds are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): free to use, also commercially,
-without credit. They are by [Kenney](https://kenney.nl) and by authors on OpenGameArt and Freesound.
+{packages}
+
+Both say that all their sounds are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): free to use, also commercially, without credit.
+They are by [Kenney](https://kenney.nl), by authors on OpenGameArt and Freesound, and from the SFX Kit by Wyzowl.
 
 | File | Sound | Made from | Stands in: really |
 |---|---|---|---|
