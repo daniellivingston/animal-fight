@@ -93,9 +93,9 @@ def whisker_fan(s, r=.0032, size=1.0, root=(.186,-.070,.080)):
     """Four whiskers a side. Each side lies in one plane, with roots and angles in the same order, so they never cross from any view."""
     for z in (1,-1):
         out = U((-.30,0,z)); up = np.array([0,1.,0]); c = np.array(root)*(1,1,z)
-        for i, (a, l) in enumerate(((17,.27),(4,.33),(-9,.32),(-22,.26))):
-            a = np.radians(a); s.wire([c+up*(.030-.020*i)+size*l*t*(np.cos(a)*out+np.sin(a)*up)-up*.035*size*t*t for t in np.linspace(0, 1, 6)], r, WHISK, taper=True, sides=4)
-def cat_face(s, eye=1.0, iris='#c9c840', lid=None, look=.40, ear=1.0, inner='inner', white='white', pupil=.50):
+        for i, (a, l) in enumerate(((22,.28),(9,.35),(-4,.34),(-17,.27))):
+            a = np.radians(a); s.wire([c+up*(.030-.020*i)+size*l*t*(np.cos(a)*out+np.sin(a)*up)-up*.070*size*t*t for t in np.linspace(0, 1, 9)], r, WHISK, taper=True, sides=4)
+def cat_face(s, eye=1.0, iris='#c9c840', lid=None, look=.40, ear=1.0, inner='inner', white='white', pupil=.50, brows=True):
     """A house cat's head: round, wide between the ears, small nose."""
     s.tag = 'head'; s.ell((0,.04,0),(.215,.180,.225), k=.06); s.both(lambda z: s.ell((.045,-.065,z*.085),(.150,.115,.125), k=.07, col='cheek'))
     r = .066*eye
@@ -109,7 +109,7 @@ def cat_face(s, eye=1.0, iris='#c9c840', lid=None, look=.40, ear=1.0, inner='inn
         with s.frame((-.035,.150,z*.138),(z*20, z*24, 6)): s.cone((-.01,-.03,0),(-.01,.205*ear,0),.092,.016, k=.03, flat=((1,0,0),.42), col='earc'); s.wire([(-.012,.195*ear,0),(-.018,.235*ear,.004),(-.030,.285*ear,.010)],.011,'#1c1a20',taper=True) if ear > 1.1 else None; s.ell((.030,.070*ear,0),(.022,.100*ear,.050), k=.012, col=inner, op='cut')
     whisker_fan(s)
     for z in (1,-1):
-        for i in range(2): s.wire([np.array((.150+.040*(1.17*u-.17*u*u),.115+.175*(1.17*u-.17*u*u),z*(.080+.03*i+(.04+.02*i)*u+(.04+.02*i)*u*u))) for u in np.linspace(0,1,6)],.0028,WHISK,taper=True,sides=4)
+        for i in range(2 if brows else 0): s.wire([np.array((.150+.040*(1.17*u-.17*u*u),.115+.175*(1.17*u-.17*u*u),z*(.080+.03*i+(.04+.02*i)*u+(.04+.02*i)*u*u))) for u in np.linspace(0,1,6)],.0028,WHISK,taper=True,sides=4)
 WHISK = '#f2eee6'
 def slab(s):
     """The toast, with butter giving up on it."""
@@ -124,7 +124,7 @@ def toast(h=.0085, shoot=False):
         s.tag = 'body'; s.ell((-.06,.250,0),(.46,.270,.330), k=.08); s.ell((-.30,.230,0),(.27,.250,.335), k=.08); s.ell((.26,.255,0),(.20,.235,.240), k=.08); s.both(lambda z: s.ell((.36,.050,z*.095),(.120,.062,.080), k=.03))
         s.tag = 'tail'; s.chain([(-.52,.10,.10,.075),(-.42,.07,.32,.070),(-.12,.06,.42,.066),(.10,.06,.41,.052)], k=.03)
         s.tag = 'head'
-        with s.frame((.37,.620,.05),(0,-30,-3),1.24): s.mark('head'); cat_face(s, eye=1.10, iris='#cfd45a', lid=.24, pupil=.46)
+        with s.frame((.37,.620,.05),(0,-30,-3),1.24): s.mark('head'); cat_face(s, eye=1.10, iris='#cfd45a', lid=.24, pupil=.46, brows=False)
     def pat(s, V, N, C):
         w = weights(s); n = noise3(V, 5, 4)
         b = w['butter']; C = mixc(C, hexc('#fff3b0'), smooth(.75,.98,N[:,1]+.25*n)*b*.55); f = w['body']+w['head']+w['tail']; return mixc(C, hexc('#4a4a5e'), smooth(.55,1.0,N[:,1]+.25*n)*f*.42)

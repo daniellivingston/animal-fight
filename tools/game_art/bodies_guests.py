@@ -17,8 +17,8 @@ class Pal(Body, Guest):
     def save(s, path):
         """Only the painted mesh: merge() has added the solids, and bake.py adds the wires. Saved here too, they'd be in the model twice."""
         Body.save(s, path)
-    def whiskers(s, k=2.0):
-        """Thick enough to survive at the size a fighter has on screen."""
+    def whiskers(s, k=1.15):
+        """A touch thicker than in the pictures, to survive at the size a fighter has on screen."""
         s.wires = [(p, r*k if t else r, c, cl, t, 4 if t else m) for p, r, c, cl, t, m in s.wires]
 def split(s, n, frame, bone, test):
     """Hands the shapes added since op n to a bone where test(position in the frame, op) says so."""
@@ -66,7 +66,7 @@ def toast():
         s.tag = 'body'; s.ell((-.06,.250,0),(.46,.270,.330), k=.08); s.ell((-.30,.230,0),(.27,.250,.335), k=.08); s.ell((.26,.255,0),(.20,.235,.240), k=.08); s.both(lambda z: s.ell((.37,.050,z*.095),(.110,.062,.080), k=.03))
         s.tag = 'tail'; T = [(-.46,.12,.16,.075),(-.30,.08,.38,.070),(-.02,.07,.42,.064),(.20,.07,.36,.048)]; [s.at(f'tail{i+1}').cone(a[:3], b[:3], a[3], b[3], k=.03) for i, (a, b) in enumerate(zip(T, T[1:]))]
         s.tag = 'head'; s.at('head')
-        with s.frame((.36,.610,0),(0,0,-3),1.24): s.mark('head'); cat_face(s, eye=1.10, iris='#cfd45a', lid=.24, pupil=.46)
+        with s.frame((.36,.610,0),(0,0,-3),1.24): s.mark('head'); cat_face(s, eye=1.10, iris='#cfd45a', lid=.24, pupil=.46, brows=False)
     for z in (1,-1):                                                                       # two paws folded away inside the loaf, for the rare occasion
         p = Pal(dict(fur='#23222b', pad='#4a3b40')); a, b, c = ([J[n+Q(z)] for n in ('arm','fore','hand')]); p.chain([(*a,.060),(*b,.056),(*c,.052)], k=.03); d = U(np.array(c)-b); p.ell(np.array(c)+d*.055,(.075,.052,.062),(0,0,-10), k=.02); [p.ell(np.array(c)+d*.115+[0,0,(i-1)*.034],(.030,.030,.022), k=.008) for i in range(3)]
         p.build(.0085).paint(dab=.05, dab_n=.3, clump=.05, clump_h=.006, chisel=.2); p.fw = None; s.paws = getattr(s, 'paws', [])+[(p, 'R' if z > 0 else 'L')]
@@ -150,7 +150,7 @@ def huss():
     for z in (1,-1):
         with s.frame((-.06,1.235,z*.235),(z*38,z*34,8)): s.cone((0,-.03,0),(0,.075,0),.085,.105, k=.03, col='ear', flat=((1,0,0),.36)); s.ell((.052,.070,0),(.034,.080,.078), k=.012, col='pink', op='cut')
         for i in range(4): a = -.3+.2*i; s.wire([(.385,.935-.012*i,z*.10),(.40,.94+a*.05,z*.24),(.37,.92+a*.18,z*.36)],.0032,'#ffffff',taper=True,sides=4)
-    s.whiskers()
+    s.whiskers(2.0)
     for z in (1,-1):
         q = Q(z); a, b, c = (.16,.80,z*.25),(.24,.64,z*.42),(.40,.78,z*.44); J['arm'+q], J['fore'+q], J['hand'+q] = a, b, c; h, k, f = (.02,.30,z*.19),(.13,.18,z*.205),(.07,.06,z*.20); J['thigh'+q], J['shin'+q], J['foot'+q] = h, k, f
         s.tag = 'arm'; s.at('arm'+q).cone(a, b, .115,.088, k=.06); s.at('fore'+q).cone(b, c, .088,.062, k=.05); s.at('hand'+q); s.ell((.430,.795,z*.44),(.070,.045,.066), k=.02, col='pink'); [s.cone((.445,.80,z*.44+(i-1.5)*.036),(.490,.845,z*.44+(i-1.5)*.046),.021,.017, k=.008, col='pink') for i in range(4)]
