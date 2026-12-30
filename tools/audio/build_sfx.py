@@ -7,6 +7,9 @@ PACKAGES = {"game-sound-effects": "0.2.6", "sfx-brain-kit": "1.0.1"}
 # Single files: name: (address, page with the licence, author).
 FILES = {
     "file:some animal noise": ("https://opengameart.org/sites/default/files/some%20animal%20noise.wav", "https://opengameart.org/content/some-animal-noise", "OpenGameArt"),
+    # Freesound's previews: the originals need an account.
+    "file:monkey scream": ("https://cdn.freesound.org/previews/219/219816_4092545-hq.mp3", "https://freesound.org/s/219816/", "Freesound"),
+    "file:Ratites - Cassowary; Grunts": ("https://cdn.freesound.org/previews/867/867853_15895934-hq.mp3", "https://freesound.org/s/867853/", "Freesound"),
 }
 RATE = 44100
 OUT = pathlib.Path(__file__).resolve().parents[2] / "audio"
@@ -28,8 +31,6 @@ SOUNDS = {
     "voice_croc": ("Crocodile", "a zombie growl, pitched down", [(O+"zombie-2", .75, 0, 1.3)]),
     "voice_wolverine": ("Wolverine", "a roar, pitched up", [(O+"roar-4", 1.35, 0, 1)]),
     "voice_grizzly": ("Grizzly", "a roar, pitched down", [(O+"roar-3", .85, 0, 1.6)]),
-    "voice_chimp": ("Chimp", "", [(F+"monkey-1", 1, 1.2, 1.4)]),
-    "voice_cassowary": ("Cassowary", "an owl's hoot, pitched far down", [(F+"owl-2", .35, .2, .65)]),
     "voice_eagle": ("Golden eagle", "a seagull, pitched up", [(O+"seagull-4", 1.15, 0, 1)]),
     "voice_cobra": ("King cobra", "", [(O+"hiss-1", .7, 0, 1)]),
     "voice_sammy": ("Sammy", "", [(O+"dog-1", 1, 0, 1)]),
@@ -52,6 +53,8 @@ MIXES = {
     "jump": ("Jump", [("swish-soft", 1.35, 1, 0)]),
     "countdown": ("Countdown", [(O+"drum-2", 1, 1, 0)]),
     "go": ("Go! / Game!: a tiger's roar and a drum", [(O+"roar-1", 1.05, 1, 0, 0, 1.5), ("cinematic-drum-big", 1.3, .8, 0, 0, 1.6)]),
+    "voice_chimp": ("Chimp (the source says monkey)", [("file:monkey scream", 1.15, 1, 0, 1.15, 2.3)]),
+    "voice_cassowary": ("Cassowary", [("file:Ratites - Cassowary; Grunts", 1, 1, 0, .08, .62)]),
     "voice_kangaroo": ("Kangaroo (the source doesn't say which animal it is)", [("file:some animal noise", 1, 1, 0, 0, 1.5)]),
     "voice_gorilla": ("Gorilla: beats its chest", "chest_beat"),
 }
