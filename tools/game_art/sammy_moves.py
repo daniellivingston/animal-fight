@@ -2,7 +2,7 @@
 from kin import *
 import tiger_moves as T
 from tiger_moves import R, L, H, FR, FL, F2, AIR, LIMBS, REAR
-BASE = dict(jaw=9., head=(0,0,0), tail1=(0,0,0), tail2=(0,0,0))
+BASE = dict(jaw=4., head=(0,0,0), tail1=(0,0,0), tail2=(0,0,0))
 EARS = [('earR',(-.01,-.30,.03),.30), ('earL',(-.01,-.30,-.03),.30)]
 def raw():
     push = dict(set_knockback=0., reflects=True)
@@ -32,9 +32,9 @@ def raw():
 def animate():
     global _r
     if _r: return _r
-    M = raw(); r = Kin('sammy', LIMBS, BASE, (-.06,.60,0), tail=['tail1','tail2'], front=.52, hind=.47, body=.52, jaw=(9.,1.1), flex=.7, mid=7.); r.flops = EARS; r.borrow(T, M); A = lambda n, *a, **k: r.anim(n, *((M[n]['total_frames'],) if n in M else ()), *a, **k); F = lambda *p, **k: {**r.fit(D(*p)), **r.norm(k)}
+    M = raw(); r = Kin('sammy', LIMBS, BASE, (-.06,.60,0), tail=['tail1','tail2'], front=.52, hind=.47, body=.52, jaw=(4.,1.1), flex=.7, mid=7.); r.flops = EARS; r.borrow(T, M); A = lambda n, *a, **k: r.anim(n, *((M[n]['total_frames'],) if n in M else ()), *a, **k); F = lambda *p, **k: {**r.fit(D(*p)), **r.norm(k)}
     wag = lambda t, a=1., f=4: {'tail1.1': a*20*S(f*t), 'tail2.1': a*26*S(f*t-.10), 'tail1.0': -6., 'hips.1': -a*2.6*S(f*t)}
-    A('idle', 96, lambda t: F(H(.50,.23,.30,g=1), root=(0,-.008+.010*C(2*t),0), chest=1.4*S(2*t), neck=(1.5*S(2*t-.05),0,0), head=(2*S(2*t-.1), -7+5*S(t), 9*np.clip(1.6*S(t+.10),-1,1)), jaw=7+4*S(4*t), **wag(t)), loop=True)
+    A('idle', 96, lambda t: F(H(.50,.23,.30,g=1), root=(0,-.008+.010*C(2*t),0), chest=1.4*S(2*t), neck=(1.5*S(2*t-.05),0,0), head=(2*S(2*t-.1), -7+5*S(t), 9*np.clip(1.6*S(t+.10),-1,1)), jaw=2+4*S(4*t), **wag(t)), loop=True)
     gait = r.lent['walk'][1]; A('walk', 24, lambda t: {**r.fit(gait(t)), **r.norm(dict(root=(0,-.02+.030*C(2*t),0), head=(4+3*S(2*t), -3*C(t), 0), jaw=5., **{k: v for k, v in wag(t, .9, 2).items() if k[0] == 't'}))}, loop=True)
     gal = r.lent['run'][1]; A('run', 17, lambda t: {**r.fit(gal(t)), **r.norm({'root.1': .10*S(t+.18)+.02, 'jaw': -4., 'tail1.0': 10+16*S(t+.4), 'tail2.0': 8+12*S(t+.3)})}, loop=True, tail=.7)
     over = lambda a, y=-.05: F(H(.60,.52,.24), F2(-.62,.40,.24), hips=2, spine=-8, chest=-6, neck=2, jaw=0, all=(0,y,0), roll=a)
