@@ -306,6 +306,9 @@ func _run() -> void:
 		_test_cpu_leaves_hazard,
 		_test_cpu_recovers_everywhere,
 		_test_cpu_shots,
+		_test_serengeti_fork,
+		_test_serengeti_herd_pocket,
+		_test_serengeti_herd_replay,
 	]
 	var only := _only()
 	if not only.is_empty():
@@ -2517,7 +2520,8 @@ func _test_stage_hazards() -> void:
 	# Stage, visit, where the fighter stands (m), hazard on, whether it's hit.
 	var cases: Array[Array] = [
 		["serengeti", 0, Vector2(0, 0), true, true], ["serengeti", 1, Vector2(6, 0), true, true],
-		["serengeti", 0, Vector2(-6.2, 2.6), true, false], ["serengeti", 0, Vector2(4.7, 5.35), true, false], ["serengeti", 0, Vector2(0, 0), false, false],
+		["serengeti", 0, Vector2(-6.2, 2.6), true, false], ["serengeti", 0, Vector2(3.25, 2.85), true, false],
+		["serengeti", 0, Vector2(6.25, 5.15), true, false], ["serengeti", 0, Vector2(0, 0), false, false],
 		["arctic", 0, Vector2(0, 0), true, true], ["arctic", 0, Vector2(4, 0), true, false], ["arctic", 0, Vector2(0, 0), false, false],
 		["outback", 0, Vector2(0, 2.5), true, false], ["outback", 0, Vector2(-3.2, 0), true, false], ["outback", 0, Vector2(4, 0), true, false],
 		["yellowstone", 0, Vector2(0, 0), true, true], ["yellowstone", 0, Vector2(0, 4.9), true, true], ["yellowstone", 0, Vector2(-4.6, 2.4), true, false],
@@ -5096,3 +5100,109 @@ func _test_cpu_shots() -> void:
 	var show_off := MoveBook.of(gadget.moveset).get_profile(Moveset.SIDE_SPECIAL)
 	_check(target.facing == -1 or not cpu.allowed_move(show_off), "it doesn't show off to someone's back")
 	world.free()
+
+
+## The center-facing bough is a first jump, and a fighter can drop from the perch onto it.
+func _test_serengeti_fork() -> void:
+	var world := _world(_stage_scene("serengeti"))
+	world.stage.hazard.enabled = false
+	var model := world.ai_world.stage_model
+	_near(model.ground_below(Vector2(32.5, 60.0)), 28.5, 0.01, "the broad crown is gone over the center-facing bough")
+	_near(model.ground_below(Vector2(62.5, 60.0)), 51.5, 0.01, "the high perch is outboard")
+	_near(model.ground_below(Vector2(76.0, 60.0)), 0.0, 0.01, "the high perch leaves open deck on the outside")
+	var challenger := _add_fighter(world, CAT, Vector3(3.25, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := InputFrame.new()
+		input.jump = f >= 6 and f <= 15
+		return input)
+	var dropper := _add_fighter(world, CAT, Vector3(5.4, 5.15, 0.0), func(f: int) -> InputFrame:
+		var input := InputFrame.new()
+		input.stick.y = -1.0 if f == 10 else 0.0
+		return input)
+	await _frames(8)
+	_check(dropper.grounded, "the outside perch is landable")
+	await _frames(52)
+	_near(challenger.global_position.y, 2.85, 0.02, "one full hop gets from the deck to the lower bough")
+	_near(dropper.global_position.y, 2.85, 0.02, "dropping from the perch's inner edge lands on the bough")
+	world.free()
+
+
+## The gap gives time for a dash on the deck, then a jump through the next pack.
+func _test_serengeti_herd_pocket() -> void:
+	for visit in [0, 1]:
+		var world := _world(_stage_scene("serengeti"))
+		var hazard := world.stage.hazard as StampedeHazard
+		var way := 1 if visit == 0 else -1
+		var runner := _add_fighter(world, CAT, Vector3.ZERO, func(f: int) -> InputFrame:
+			var input := InputFrame.new()
+			if f > 5 and f < 38:
+				input.stick.x = -way
+				input.jump = f >= 11
+			return input)
+		await _frames(5)
+		hazard.load_state([0, visit, TimedHazard.wait_before(visit) + TimedHazard.WARNING + 82, 0])
+		var contacts: Array[String] = []
+		runner.hit_taken.connect(func(_info: HitInfo) -> void:
+			contacts.append("frame %d at %s" % [hazard.strike_frame(), runner.global_position]))
+		await _frames(5)
+		_check(runner.grounded and runner.percent == 0.0 and runner.global_position.x * way < -0.5,
+				"visit %d: fighter can dash on the deck after the first pack" % visit)
+		await _frames(45)
+		_check(runner.percent == 0.0 and runner.falls == 0, "visit %d: fighter can jump over the second pack (%s)" % [visit, contacts])
+		world.free()
+		var lingered := await _meet_hazard("serengeti", visit, -85, Vector2.ZERO, 45)
+		_check(lingered.hits == 1, "visit %d: staying in the pocket lets the second pack hit" % visit)
+
+
+## The packs, their dust and what the CPU sees agree in both directions and after a rewind.
+func _test_serengeti_herd_replay() -> void:
+	for visit in [0, 1]:
+		var world := _world(_stage_scene("serengeti"))
+		var cpu := _add_cpu(world, CAT, Vector3.ZERO, CpuController.DEBUG_LEVEL, CpuController.Mode.STAND)
+		await _frames(4)
+		world.set_physics_process(false)
+		var hazard := world.stage.hazard as StampedeHazard
+		var way := 1 if visit == 0 else -1
+		var strike_start := TimedHazard.wait_before(visit) + TimedHazard.WARNING
+		hazard.load_state([0, visit, strike_start - 60, 0])
+		hazard.sync_visuals()
+		_check(hazard.dust_left.visible == (way > 0) and hazard.dust_right.visible == (way < 0), "dust warns at the entry edge")
+		hazard.load_state([0, visit, strike_start + 87, 0])
+		hazard.sync_visuals()
+		var saved := hazard.save_state()
+		var zones := hazard.danger_zones()
+		var lead_dust := hazard.dust_packs[0].position.x
+		var trail_dust := hazard.dust_packs[1].position.x
+		_check(zones.size() == 2 and lead_dust * way > 0 and trail_dust * way < 0, "each pack has its own zone and dust plume")
+		_check(hazard.dust_packs[0].visible and hazard.dust_packs[1].visible, "both plumes mark the gap in the center")
+		var ai := HazardSituation.new()
+		cpu.fighter = world.fighters[0]
+		cpu.me = world.ai_world.view(0, 0)
+		cpu.hazard_in = 0
+		_check(not ai.applies(cpu) and cpu.hazard_noticed, "the CPU can stand in the gap without shielding")
+		var ahead := HazardSituation.room_before(cpu, way)
+		var behind := HazardSituation.room_before(cpu, -way)
+		_check(ahead > 0.0 and ahead < 30.0 and behind > 0.0 and behind < 30.0,
+				"the CPU has some room to move at either end of the gap")
+		if zones.size() == 2:
+			_check(HazardSituation.zone_ahead(cpu, way) == zones[0] and HazardSituation.zone_ahead(cpu, -way) == zones[1],
+					"the CPU sees the correct pack ahead in each direction")
+			cpu.me.position.x = zones[1].get_center().x
+			_check(ai.applies(cpu), "the CPU avoids the second pack as well as the first")
+		var animal := hazard.animals[0]
+		var animal_pose := animal.transform
+		var material := animal.material_override as ShaderMaterial
+		var stride: float = material.get_shader_parameter(&"stride")
+		for i in 18:
+			hazard.step([], 1.0)
+		hazard.sync_visuals()
+		hazard.load_state(saved)
+		hazard.sync_visuals()
+		_check(hazard.danger_zones() == zones and animal.transform == animal_pose and material.get_shader_parameter(&"stride") == stride,
+				"rewinding restores the pack zones and the animals' stride")
+		_check(hazard.dust_packs[0].position.x == lead_dust and hazard.dust_packs[1].position.x == trail_dust,
+				"rewinding restores both dust plumes")
+		hazard.enabled = false
+		hazard.sync_visuals()
+		_check(hazard.danger_zones().is_empty() and not animal.visible and not hazard.dust_left.visible and not hazard.dust_right.visible
+				and not hazard.dust_packs[0].visible and not hazard.dust_packs[1].visible, "hazards off hides the stampede and its warning")
+		world.free()

@@ -25,13 +25,13 @@ func applies(cpu: CpuController) -> bool:
 	if not _warned:
 		_warned = true
 		cpu.hazard_noticed = cpu.rng.randf() < lerpf(0.25, 1.0, cpu.skill)
-	return cpu.hazard_noticed and cpu.can_act() and not cpu.fighter.state is LedgeHangState and _in_zone(cpu)
+	return cpu.hazard_noticed and cpu.can_act() and not cpu.fighter.state is LedgeHangState and _overlapping_zone(cpu).has_area()
 
 
 func update(cpu: CpuController) -> void:
 	if not cpu.can_replan():
 		return
-	var zone := cpu.world.hazard.danger_zone()
+	var zone := _overlapping_zone(cpu)
 	cpu.plan.clear()
 	cpu.tactic = &"leave hazard"
 	cpu.plan.label = "leave hazard"
@@ -57,18 +57,33 @@ static func _way_out(cpu: CpuController, middle: float) -> int:
 ## Units it can walk toward [param direction] before it's in the way of a hazard
 ## it has noticed (INF without one on its way).
 static func room_before(cpu: CpuController, direction: int) -> float:
+	var zone := zone_ahead(cpu, direction)
+	if not zone.has_area():
+		return INF
+	var x := cpu.me.position.x
+	var room := zone.position.x - x if direction > 0 else x - zone.end.x
+	return maxf(room - cpu.me.hurt_half_width(), 0.0)
+
+
+## The first noticed hazard zone ahead at the CPU's height, or an empty rect.
+static func zone_ahead(cpu: CpuController, direction: int) -> Rect2:
 	if cpu.hazard_in < 0 or not cpu.hazard_noticed:
-		return INF
-	var zone := cpu.world.hazard.danger_zone()
+		return Rect2()
 	var feet := cpu.me.position
-	if feet.y >= zone.end.y or zone.size.x <= 0.0:
-		return INF
-	var room := zone.position.x - feet.x if direction > 0 else feet.x - zone.end.x
-	return maxf(room - cpu.me.hurt_half_width(), 0.0) if room > 0.0 else INF
+	var nearest := Rect2()
+	var best := INF
+	for zone in cpu.world.hazard.danger_zones():
+		var room := zone.position.x - feet.x if direction > 0 else feet.x - zone.end.x
+		if feet.y < zone.end.y and room > 0.0 and room < best:
+			nearest = zone
+			best = room
+	return nearest
 
 
-static func _in_zone(cpu: CpuController) -> bool:
-	var zone := cpu.world.hazard.danger_zone().grow_individual(MARGIN, 0.0, MARGIN, 0.0)
-	var half := cpu.me.hurt_half_width()
+static func _overlapping_zone(cpu: CpuController) -> Rect2:
+	var reach := cpu.me.hurt_half_width() + MARGIN
 	var feet := cpu.me.position
-	return feet.x + half > zone.position.x and feet.x - half < zone.end.x and feet.y < zone.end.y
+	for zone in cpu.world.hazard.danger_zones():
+		if feet.x + reach > zone.position.x and feet.x - reach < zone.end.x and feet.y < zone.end.y:
+			return zone
+	return Rect2()

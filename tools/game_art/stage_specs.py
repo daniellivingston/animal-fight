@@ -14,22 +14,50 @@ def slab(half, top=0., depth=2.0, under=(.78, 2.0)): return [(-half, half, top-d
 pair = lambda x, y=0: [(-x, y, -1), (x, y, 1)]
 SPECS = {}
 #region Serengeti
+SE_ACACIA = (('Branch','soft',3.25,2.85,4.5,.3,None), ('Perch','soft',6.25,5.15,2.0,.3,None))
+
 def herd(light):
     V, N, F, C = lowres('g_se_gnu', 420); g = np.random.default_rng(4); parts, uv = [], []; H = dict(col=hexc('#c8603a').tolist(), f=.42, low=.62, y0=-4, y1=1)
     for i in range(15): x, z, k = -28+i*4+g.uniform(-1,1), -24-g.uniform(0,9), 2.5; P, NN = place(V, N, (x,-3.9,z), k, 0); parts.append((P-[0,-3.9,0], NN, rgba(light(P, NN, C, H)), F)); uv.append(np.tile([x, g.uniform()], (len(P), 1)))
     m = merge('herd', parts); m['U'] = np.vstack(uv); return m
 def runner(light): V, N, F, C = lowres('g_se_gnu', 900); P = V*1.5; return dict(name='runner', P=P, N=N, U=np.zeros((len(P), 2)), C=rgba(light(P, N, C)), F=F)
+def se_acacia(sc):
+    # Reuse the textured trunk and canopy; the shader places the two halves of the
+    # foreground leaf mesh just under the collision surfaces.
+    sc.node('acacia', None, 'Set', scale=vec(1,.62,1))
+    bark = sc.make('StandardMaterial3D', 'BranchBark', albedo_color=col('#7a4b32'), roughness=1.)
+    for name, _, _, _, width, height, _ in SE_ACACIA:
+        lower = name == 'Branch'
+        bough = sc.make('CylinderMesh', name+'Bough', height=width, top_radius=.1, bottom_radius=.27 if lower else .19, radial_segments=8, rings=0)
+        sc.node('Bough', 'MeshInstance3D', name, position=vec(0,height/2-.18,-.38), rotation=vec(0,0,np.pi/2 if lower else -np.pi/2), scale=vec(1,1,2.8), mesh=bough, material_override=bark)
+
+    # Tapered wood joins each playable bough to the trunk behind the fighting plane.
+    for name, root, tip, radius in (
+        ('BranchJoin', (4.7,1.9,-2.16), (4.1,2.63,-.42), .23),
+        ('PerchJoin', (5.1,2.1,-2.17), (6.22,4.97,-.4), .25),
+    ):
+        axis = unit(np.subtract(tip, root)); right = unit(np.cross(axis, [0,0,1])); back = np.cross(right, axis)
+        basis = np.column_stack((right, axis, back))
+        transform = ', '.join(num(v) for v in [*basis.flat, *((np.array(root)+tip)/2)])
+        mesh = sc.make('CylinderMesh', name+'Mesh', height=num(np.linalg.norm(np.subtract(tip, root))), top_radius=.11, bottom_radius=radius, radial_segments=8, rings=0)
+        sc.node(name, 'MeshInstance3D', transform=f'Transform3D({transform})', mesh=mesh, material_override=bark)
+
 def se_hazard(sc):
+    se_acacia(sc)
     sc.node('herd', None, 'Set', position=vec(0,-3.9,0), custom_aabb='AABB(-40, -2, -40, 80, 8, 40)')
     gnu = [sc.make('ShaderMaterial', f'Gnu_{i}', shader=sc.res('stages/serengeti/gnu.gdshader', 'Shader'), shader_parameter__speed=0., shader_parameter__hip=.95, shader_parameter__swing=.7) for i in range(6)]
-    hazard(sc, 'stages/serengeti/stampede_hazard.gd', dict(model='../Set/runner', animals=[f'Gnu{i+1}' for i in range(6)], dust_left='DustLeft', dust_right='DustRight', dust_trail='DustTrail'))
+    hazard(sc, 'stages/serengeti/stampede_hazard.gd', dict(model='../Set/runner', animals=[f'Gnu{i+1}' for i in range(6)], dust_left='DustLeft', dust_right='DustRight', dust_packs=['DustLeadingPack', 'DustTrailingPack']))
     for i in range(6): sc.node(f'Gnu{i+1}', 'MeshInstance3D', 'Hazard', material_override=gnu[i], cast_shadow=0, custom_aabb='AABB(-3, -3, -2, 6, 8, 4)')
     dust = dict(life=1.3, throw=vec(0,1.6,0), spread=vec(1.6,1.2,.6), gravity=-.3, size=1.0, growth=2.4, color_a=rgbv('#f0b070'), color_b=rgbv('#c07a48'), opacity=.7)
-    spray(sc, 'DustLeft', (-8.6,-.4,.2), 60, box=vec(1.6,.3,1.2), **dust); spray(sc, 'DustRight', (8.6,-.4,.2), 60, box=vec(1.6,.3,1.2), **dust); spray(sc, 'DustTrail', (0,.1,.3), 110, box=vec(8.2,.1,1.2), **{**dust, 'size': .7, 'opacity': .55})
+    spray(sc, 'DustLeft', (-8.6,-.4,.2), 60, box=vec(1.6,.3,1.2), **dust); spray(sc, 'DustRight', (8.6,-.4,.2), 60, box=vec(1.6,.3,1.2), **dust)
+    for name in ('DustLeadingPack', 'DustTrailingPack'):
+        spray(sc, name, (0,.1,.28), 48, box=vec(2.5,.08,.85), **{**dust, 'life': .55, 'throw': vec(0,1.35,0), 'spread': vec(.4,.6,.5), 'size': .85, 'growth': 1.6, 'color_a': rgbv('#ffd6a0'), 'opacity': .85})
+
 SPECS['serengeti'] = dict(title='Serengeti kopje', danger='Stampede', glimpse=0.73, swap=dict(se_deck='g_se_deck'), skip=('se_gnu','se_plain'), hero=dict(g_se_deck=(5000,2048), se_ledge=(1300,1024), se_acacia=(1600,1024)),
     far=dict(se_can=('leaves',(.24,1.9),.8), se_grass=('grass',None,1.), se_acacia=('back',420,0), se_dust=('clouds',260,.5)), ambient=('#a07090', .95), sun=1.3, rim=.9, more=(herd, runner, lambda l: specks('motes', 90, (-14,-1,-7), (14,9,3), .03,.085)),
-    looks=dict(herd=dict(shader='stages/serengeti/gnu.gdshader', speed=5.5, stretch=60., hip=1.6, swing=1.2), motes=dict(shader='motes', tint=rgbv('#ffd080'))),
-    play=dict(blast=(25,-15,22), camera=(17,-8,13), solid=slab(8.52, 0, 2.4), ledges=pair(8.52), spawns=[(-4.5,0),(4.0,0)], pieces=[('Rock','soft',-6.2,2.6,3.24,.3,None), ('Crown','soft',4.7,5.35,6.0,.3,None)], respawn=8), hazard=se_hazard)
+    looks=dict(leaves=dict(shader='stages/serengeti/forked_leaves.gdshader', **{name.lower(): vec(x,y,w) for name,_,x,y,w,_,_ in SE_ACACIA}),
+        herd=dict(shader='stages/serengeti/gnu.gdshader', speed=5.5, stretch=60., hip=1.6, swing=1.2), motes=dict(shader='motes', tint=rgbv('#ffd080'))),
+    play=dict(blast=(25,-15,22), camera=(17,-8,13), solid=slab(8.52, 0, 2.4), ledges=pair(8.52), spawns=[(-4.5,0),(4.0,0)], pieces=[('Rock','soft',-6.2,2.6,3.24,.3,None), *SE_ACACIA], respawn=8), hazard=se_hazard)
 #endregion
 #region Arctic
 def ar_hazard(sc):

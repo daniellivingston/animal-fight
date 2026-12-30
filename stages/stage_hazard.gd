@@ -56,6 +56,12 @@ func danger_zone() -> Rect2:
 	return Rect2()
 
 
+## Separate threatened areas, in units. Most hazards have just one.
+func danger_zones() -> Array[Rect2]:
+	var zone := danger_zone()
+	return [zone] if zone.has_area() else []
+
+
 ## Frames since the warning started, or -1 while there's nothing to see.
 func warned_for() -> int:
 	return -1
