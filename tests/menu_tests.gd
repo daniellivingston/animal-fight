@@ -16,7 +16,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Match.settings_path = _settings
 	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
-			_test_touch, _test_online_choices, _test_settings]
+			_test_touch, _test_online_choices, _test_settings, _test_portrait]
 	var shard := _shard()
 	for i in tests.size():
 		if i % shard.y != shard.x - 1:
@@ -27,7 +27,7 @@ func _ready() -> void:
 		add_child(_match)
 		await _frames(3)
 		print("%s" % test.get_method())
-		if test != _test_title:
+		if test != _test_title and test != _test_portrait:
 			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits"])
 		await test.call()
 		_match.queue_free()
@@ -536,6 +536,94 @@ func _test_touch() -> void:
 	_check(_match._touch_controls._root.visible, "but in the fight")
 
 
+## A phone browser can resize its canvas at any time, even during a match.
+func _test_portrait() -> void:
+	var window := get_window()
+	var original := window.size
+	var wide_fov := _match._camera.fov
+	window.size = Vector2i(390, 844)
+	await _frames(4)
+	_check(window.content_scale_size == Vector2i(640, 1024), "portrait uses the phone canvas")
+	_check(get_viewport().get_visible_rect().encloses(_match._title._notice.get_global_rect()), "the notice fits")
+	await _start_game(false)
+	var menu := _match._menu
+	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
+	GameInput.device = GameInput.Device.TOUCH
+	for i in menu._slices.size():
+		var tile := menu._slices[i]
+		_check(menu.entry_at(tile.position + tile.size * 0.5) == i, "portrait slice %d responds where drawn" % i)
+	await _drag(Vector2(320, 200), Vector2(320, 850), true)
+	_check(menu.is_active() and menu.entry == MainMenu.Entry.GUIDE, "a vertical swipe browses")
+	await _frames(40)
+	await _tap(menu._slices[MainMenu.Entry.GUIDE])
+	await _until(func() -> bool: return _match._page != null, 2.0)
+	await _frames(5)
+	var guide := _match._page as GuideScreen
+	_check(guide != null and guide._heads.columns == 8 and guide._stage.size.y > 0, "the guide fits above its tabs")
+	if guide:
+		await _tap(guide._back)
+	await _until(menu.is_active, 1.0)
+	menu.open(MainMenu.Entry.FIGHT)
+	await _frames(4)
+	await _enter()
+	var select := _match._select
+	for pixels: Vector2i in [Vector2i(320, 568), Vector2i(360, 540), Vector2i(430, 932)]:
+		window.size = pixels
+		await _frames(6)
+		var screen := get_viewport().get_visible_rect().grow(1.0)
+		_check(select._fighter_grid.columns == 4, "four fighters in each row")
+		for control: Control in [select._fighter_grid, select._next, select._random, select._bar]:
+			_check(screen.encloses(control.get_global_rect()), "%s fits at %s" % [control, pixels])
+		_check(select._fighter_grid.get_global_rect().end.y <= select._next.position.y, "the actions clear the roster")
+	# Reuse the complete touch flow, including the CPU level, stage and Back.
+	await _test_touch()
+	var touch := _match._touch_controls
+	var round_playing := _match.simulation
+	await _until(func() -> bool: return not _match._versus.visible, 1.0)
+	# Touch events reach the real stick and buttons through the viewport.
+	var origin := touch._stick.global_position + touch._stick.size * touch._stick.rest_ratio
+	var attack := (touch._root.get_node(^"Attack") as VirtualButton).get_global_rect().get_center()
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = origin + Vector2.RIGHT * touch._stick.radius
+	drag.relative = drag.position - origin
+	_finger(0, origin, true)
+	get_viewport().push_input(drag, true)
+	_finger(1, attack, true)
+	await _frames(3)
+	_check(Input.is_action_pressed(&"p1_right") and Input.is_action_pressed(&"p1_attack"), "move and attack together")
+	_finger(1, attack, false)
+	_finger(0, drag.position, false)
+	await _frames(3)
+	_check(not Input.is_action_pressed(&"p1_right") and not Input.is_action_pressed(&"p1_attack"), "both fingers released")
+	for scale: float in [GameOptions.MIN_TOUCH_SCALE, 1.0, GameOptions.MAX_TOUCH_SCALE]:
+		GameOptions.touch_scale = scale
+		touch.arrange()
+		for button in touch._homes:
+			var rect := button.get_global_rect()
+			_check(touch._root.get_global_rect().grow(0.5).encloses(rect), "%s stays on screen" % button.name)
+			for other in touch._homes:
+				if other != button:
+					var gap := rect.get_center().distance_to(other.get_global_rect().get_center())
+					_check(gap >= (button.size.x + other.size.x) * 0.5, "%s clears %s" % [button.name, other.name])
+	GameOptions.reset_touch()
+	touch.arrange()
+	_check(_match._hud._meters.position.y < 100.0, "meters leave both thumbs free")
+	_check(_match._camera.view_at(0.0).size.x >= 9.59, "portrait keeps a playable view")
+	window.size = Vector2i(844, 390)
+	await _frames(5)
+	_check(not touch._portrait and is_equal_approx(_match._camera.fov, wide_fov), "landscape restores its controls and lens")
+	window.size = Vector2i(390, 664)
+	await _frames(5)
+	_check(touch._portrait and _match.simulation == round_playing, "the same match survives rotation")
+	_match._pause_menu.open()
+	await _frames(4)
+	_check(get_viewport().get_visible_rect().encloses(_match._pause_menu._resume_button.get_global_rect()), "Resume stays reachable")
+	_match._pause_menu.close()
+	window.size = original
+	await _frames(3)
+
+
 func _test_online_choices() -> void:
 	var select := _match._select
 	_match.open_online_menu()
@@ -710,6 +798,14 @@ func _drag(from: Vector2, to: Vector2, from_touch: bool) -> void:
 ## Title screens that are there, also those fading out.
 func _title_count() -> int:
 	return _match.find_children("*", "TitleScreen", false, false).size()
+
+
+func _finger(index: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = at
+	event.pressed = down
+	get_viewport().push_input(event, true)
 
 
 ## A tap in the middle of [param control].

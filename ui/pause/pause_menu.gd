@@ -29,6 +29,8 @@ var _di_row: Array[Control] = []
 var _hitboxes_toggle := Look.toggle()
 var _info_toggle := Look.toggle()
 var _ai_debug_toggle := Look.toggle()
+var _columns := BoxContainer.new()
+var _buttons := GridContainer.new()
 var _stats_grid := GridContainer.new()
 var _resume_button: Button
 
@@ -77,27 +79,26 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build() -> void:
 	var panel := MenuPanel.add_to(self)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override(&"separation", 32)
-	panel.add_child(columns)
+	_columns.add_theme_constant_override(&"separation", 32)
+	panel.add_child(_columns)
 
 	var settings := VBoxContainer.new()
 	settings.add_theme_constant_override(&"separation", 10)
-	columns.add_child(settings)
+	_columns.add_child(settings)
 	settings.add_child(Look.title("Paused", 44))
 
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override(&"separation", 10)
-	settings.add_child(buttons)
+	_buttons.add_theme_constant_override(&"h_separation", 10)
+	_buttons.add_theme_constant_override(&"v_separation", 10)
+	settings.add_child(_buttons)
 	_resume_button = Look.button("Resume", close, true)
-	buttons.add_child(_resume_button)
-	buttons.add_child(Look.button("Restart", func() -> void:
+	_buttons.add_child(_resume_button)
+	_buttons.add_child(Look.button("Restart", func() -> void:
 		_match.reset()
 		close()))
-	buttons.add_child(Look.button("Options", func() -> void: _match.open_page(OptionsScreen.new())))
-	buttons.add_child(Look.button("Quit", func() -> void: _match.open_select()))
+	_buttons.add_child(Look.button("Options", func() -> void: _match.open_page(OptionsScreen.new())))
+	_buttons.add_child(Look.button("Quit", func() -> void: _match.open_select()))
 	if OS.has_feature("web") or OS.has_feature("mobile"):
-		buttons.add_child(Look.button("Fullscreen", Match.toggle_fullscreen))
+		_buttons.add_child(Look.button("Fullscreen", Match.toggle_fullscreen))
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -132,11 +133,26 @@ func _build() -> void:
 			_info_toggle.button_pressed = true)
 
 	var stats_column := VBoxContainer.new()
-	columns.add_child(stats_column)
+	_columns.add_child(stats_column)
 	stats_column.add_child(Look.title("Stats (Ultimate units)", 24, Look.AMBER))
 	_stats_grid.columns = 3
 	_stats_grid.add_theme_constant_override(&"h_separation", 20)
 	stats_column.add_child(_stats_grid)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func _layout() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var portrait := screen.y > screen.x
+	_columns.vertical = portrait
+	_buttons.columns = 2 if portrait else _buttons.get_child_count()
+	for child in _buttons.get_children():
+		var button := child as Button
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = 72.0 if portrait else (60.0 if button == _resume_button else 54.0)
+	for control: Control in [_level, _control_select, _di_select, _tap_jump_select, _hitboxes_toggle, _info_toggle, _ai_debug_toggle]:
+		control.custom_minimum_size.y = 62.0 if portrait else 48.0
 
 
 ## Returns the row's label and control.
@@ -206,6 +222,10 @@ func _add_stat_row(stat: String, left: String, right: String, header: bool = fal
 		label.add_theme_font_size_override(&"font_size", 20 if header else 17)
 		if text != stat:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			if header:
+				label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				label.custom_minimum_size.x = 136.0
+				label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_stats_grid.add_child(label)
 
 

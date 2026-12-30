@@ -10,6 +10,9 @@ signal leave_pressed
 
 var _match: Match
 var _backdrop := PaintBackdrop.new()
+var _area := SafeArea.new()
+var _words := VBoxContainer.new()
+var _side := VBoxContainer.new()
 var _hero := TextureRect.new()
 var _name: Label
 var _quip: Label
@@ -45,8 +48,6 @@ func open(simulation: FightSimulation, tags: Array[String], place: String) -> vo
 	_backdrop.paint(winner.data.color, loser.data.color.darkened(0.45), 0.6, 0.0)
 	_hero.texture = winner.data.hero
 	_name.text = "%s wins" % winner.data.display_name
-	# Long names have to fit beside the table.
-	_name.add_theme_font_size_override(&"font_size", 78 if _name.text.length() <= 15 else 60)
 	_quip.text = winner.data.win_line
 	var seconds := simulation.clock / Units.FRAMES_PER_SECOND
 	_fight.text = "%s, %d:%02d%s" % [place, seconds / 60, seconds % 60, ", sudden death" if simulation.sudden_death else ""]
@@ -56,11 +57,12 @@ func open(simulation: FightSimulation, tags: Array[String], place: String) -> vo
 	_stage.visible = not online or _match.online.is_host
 	_fighters.text = "New fighter" if online else "New fighters"
 	_refresh_status()
+	_configure()
 	_awake = false
 	_hero.modulate.a = 0.0
 	var tween := create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tween.tween_property(_hero, ^"modulate:a", 1.0, 0.2)
-	tween.tween_property(_hero, ^"position:x", _hero.position.x, 0.35).from(_hero.position.x - 160.0)
+	tween.tween_method(func(x: float) -> void: _hero.position.x = _hero_left() - x, 160.0, 0.0, 0.35)
 
 
 func close() -> void:
@@ -115,6 +117,7 @@ func _refresh_status() -> void:
 		_status.text = "The other player wants another round"
 	else:
 		_status.text = ""
+	_status.visible = not _area.is_portrait() or not _status.text.is_empty()
 
 
 func _fill_table(simulation: FightSimulation, tags: Array[String]) -> void:
@@ -165,6 +168,7 @@ func _add_cell(text: String, color: Color = Look.CREAM, align: HorizontalAlignme
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.custom_minimum_size = Vector2(150.0, 34.0)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_table.add_child(label)
 
 
@@ -173,59 +177,87 @@ func _build() -> void:
 	_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_hero.anchor_left = 0.02
-	_hero.anchor_right = 0.56
-	_hero.anchor_top = 0.03
-	_hero.anchor_bottom = 0.7
-	add_child(_hero)
-
-	var area := SafeArea.new()
-	add_child(area)
-	var words := VBoxContainer.new()
-	words.anchor_right = 0.6
-	words.anchor_top = 1.0
-	words.anchor_bottom = 1.0
-	words.offset_left = 28.0
-	words.offset_bottom = -18.0
-	words.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	words.add_theme_constant_override(&"separation", 0)
-	area.add_child(words)
+	add_child(_area)
+	_area.add_child(_hero)
+	_words.add_theme_constant_override(&"separation", 0)
+	_area.add_child(_words)
 	_name = Look.title("", 78, Look.CREAM, 18)
 	_quip = Look.title("", 32, Look.AMBER, 12)
 	_fight = Look.title("", 20, Look.SAND, 8)
 	for label: Label in [_name, _quip, _fight]:
-		words.add_child(label)
+		_words.add_child(label)
 
-	var side := VBoxContainer.new()
-	side.anchor_left = 1.0
-	side.anchor_right = 1.0
-	side.anchor_bottom = 1.0
-	side.offset_left = -520.0
-	side.offset_right = -24.0
-	side.offset_top = 20.0
-	side.offset_bottom = -18.0
-	side.alignment = BoxContainer.ALIGNMENT_END
-	side.add_theme_constant_override(&"separation", 14)
-	area.add_child(side)
+	_side.alignment = BoxContainer.ALIGNMENT_END
+	_side.add_theme_constant_override(&"separation", 14)
+	_area.add_child(_side)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(&"panel", Look.box(Color(Look.INK, 0.86), 18, 20.0))
-	side.add_child(Look.gap())
-	side.add_child(panel)
-	side.add_child(Look.gap())
+	_side.add_child(Look.gap())
+	_side.add_child(panel)
+	_side.add_child(Look.gap())
 	_table.columns = 3
 	_table.add_theme_constant_override(&"v_separation", 6)
 	panel.add_child(_table)
 	_status = Look.title("", 23, Look.AMBER, 10)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	side.add_child(_status)
+	_side.add_child(_status)
 	_rematch = Look.button("Rematch", func() -> void: rematch_pressed.emit(), true, 34)
 	_rematch.custom_minimum_size.y = 72.0
-	side.add_child(_rematch)
+	_side.add_child(_rematch)
 	_buttons.add_theme_constant_override(&"separation", 10)
-	side.add_child(_buttons)
+	_side.add_child(_buttons)
 	_fighters = Look.button("New fighters", func() -> void: fighters_pressed.emit())
 	_stage = Look.button("New stage", func() -> void: stage_pressed.emit())
 	_leave = Look.button("Leave", func() -> void: leave_pressed.emit())
 	for button: Button in [_fighters, _stage, _leave]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_buttons.add_child(button)
+	_area.resized.connect(_configure)
+	_words.minimum_size_changed.connect(_lay_out)
+	_side.minimum_size_changed.connect(_lay_out)
+	_configure()
+
+
+func _configure() -> void:
+	var screen := _area.size
+	if screen.x < 80.0:
+		return
+	var portrait := _area.is_portrait()
+	for label: Label in [_name, _quip, _fight]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
+	var font_size := 78 if _name.text.length() <= 15 else 60
+	if portrait:
+		var wide := Look.FONT.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		font_size = mini(64, floori(font_size * (screen.x - 60.0) / maxf(wide, 1.0)))
+	_name.add_theme_font_size_override(&"font_size", font_size)
+	_quip.add_theme_font_size_override(&"font_size", 28 if portrait else 32)
+	_status.visible = not portrait or not _status.text.is_empty()
+	for button: Button in [_fighters, _stage, _leave]:
+		button.custom_minimum_size.y = 70.0 if portrait else 54.0
+	_rematch.custom_minimum_size.y = 86.0 if portrait else 72.0
+	_lay_out()
+
+
+func _hero_left() -> float:
+	return _area.size.x * 0.02
+
+
+## Let the table and any wrapped text set their height, then give the winner the rest.
+func _lay_out() -> void:
+	var screen := _area.size
+	if _area.is_portrait():
+		var width := screen.x - 40.0
+		_side.size = Vector2(width, _side.get_combined_minimum_size().y)
+		_side.position = Vector2(20.0, screen.y - 18.0 - _side.size.y)
+		_words.size = Vector2(width, _words.get_combined_minimum_size().y)
+		_words.position = Vector2(20.0, _side.position.y - _words.size.y - 14.0)
+		_hero.position = Vector2(_hero_left(), 10.0)
+		_hero.size = Vector2(screen.x * 0.96, maxf(_words.position.y - 10.0, 0.0))
+	else:
+		_side.size = Vector2(496.0, screen.y - 38.0)
+		_side.position = Vector2(screen.x - 520.0, 20.0)
+		_words.size = Vector2(screen.x * 0.6 - 28.0, _words.get_combined_minimum_size().y)
+		_words.position = Vector2(28.0, screen.y - 18.0 - _words.size.y)
+		_hero.position = Vector2(_hero_left(), screen.y * 0.03)
+		_hero.size = Vector2(screen.x * 0.54, screen.y * 0.67)

@@ -6,6 +6,7 @@ shader_type canvas_item;
 uniform vec2 size = vec2(400.0, 720.0);
 // How much further right the top of an edge is than its foot.
 uniform float slant = 153.0;
+uniform bool portrait = false;
 uniform vec4 scenery_at = vec4(0.0, 0.0, 1280.0, 720.0);
 uniform sampler2D scenery : filter_linear_mipmap, repeat_disable;
 // Position and size of the animals. A negative width mirrors one.
@@ -47,8 +48,12 @@ float shadow(vec4 at, vec2 p) {
 void fragment() {
 	float fade = COLOR.a;
 	vec2 p = UV * size;
-	float left = p.x - slant * (1.0 - UV.y);
-	float right = size.x - slant * UV.y - p.x;
+	// Only the mask changes direction. The paintings stay upright.
+	float along = portrait ? p.y : p.x;
+	float across = portrait ? UV.x : UV.y;
+	float span = portrait ? size.y : size.x;
+	float left = along - slant * (1.0 - across);
+	float right = span - slant * across - along;
 	vec3 color = texture(scenery, (p - scenery_at.xy) / scenery_at.zw).rgb;
 	if (has_back > 0.5) {
 		color *= 1.0 - shadow(back_at, p) * animals;
@@ -64,9 +69,9 @@ void fragment() {
 	vec3 dim = mix(vec3(grey), color, 0.76) * 0.52;
 	dim = mix(dim, dim * (0.55 + tint * 1.1) + tint * 0.045, 0.75);
 	color = mix(dim, color, lit);
-	float down = smoothstep(0.5, 1.0, UV.y);
+	float down = portrait ? 1.0 - smoothstep(0.0, 0.7, UV.x) : smoothstep(0.5, 1.0, UV.y);
 	color = mix(color, vec3(0.04, 0.025, 0.02), down * mix(0.86, 0.9, lit) * foot);
-	color += vec3(1.0, 0.93, 0.8) * flash * (0.35 + 0.65 * exp(-pow((left - size.x * 0.5 * (1.3 - flash)) / 90.0, 2.0)));
+	color += vec3(1.0, 0.93, 0.8) * flash * (0.35 + 0.65 * exp(-pow((left - span * 0.5 * (1.3 - flash)) / 90.0, 2.0)));
 
 	float near = min(left, right);
 	color = mix(color, edge_color, lit * (1.0 - smoothstep(edge - 0.75, edge + 0.75, near)));

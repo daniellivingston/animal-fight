@@ -20,6 +20,7 @@ enum Mode { FIGHT, TRAINING, ONLINE_FIGHTER, ONLINE_STAGE }
 enum Page { FIGHTERS, STAGE }
 
 const _COLUMNS := 8
+const _PHONE_COLUMNS := 4
 const _MARGIN := 24.0
 const _TOP := 14.0
 const _BAR := 58.0
@@ -63,6 +64,8 @@ var _stage_name: Label
 ## Who is going to fight there, beside the stage's name.
 var _pair := LeanGrid.new(2)
 var _pair_tiles: Array[ChoiceTile] = []
+var _rules := BoxContainer.new()
+var _limits := HBoxContainer.new()
 var _hazard: Button
 var _stocks := Stepper.new(136.0, 50.0)
 var _minutes := Stepper.new(136.0, 50.0)
@@ -183,10 +186,11 @@ func _has_two_cursors() -> bool:
 
 
 func _move_second(direction: Vector2i) -> void:
-	var rows := ceili(float(_fighter_tiles.size()) / _COLUMNS)
-	var column := posmod(_second_cursor % _COLUMNS + direction.x, _COLUMNS)
-	var row := posmod(_second_cursor / _COLUMNS + direction.y, rows)
-	_second_cursor = mini(row * _COLUMNS + column, _fighter_tiles.size() - 1)
+	var columns := _fighter_grid.columns
+	var rows := ceili(float(_fighter_tiles.size()) / columns)
+	var column := posmod(_second_cursor % columns + direction.x, columns)
+	var row := posmod(_second_cursor / columns + direction.y, rows)
+	_second_cursor = mini(row * columns + column, _fighter_tiles.size() - 1)
 	_look_at(1, _second_cursor)
 
 
@@ -388,10 +392,8 @@ func _show_page(which: Page) -> void:
 	_foot_shade.modulate.a = 0.7 if fighters else 1.0
 	_pair.visible = not fighters and _sides() == 2
 	var grid := _fighter_grid if fighters else _stage_grid
-	_link(_random, SIDE_RIGHT, grid.get_child(0) as Control)
-	_link(_next, SIDE_LEFT, grid.get_child(mini(_COLUMNS, grid.get_child_count()) - 1) as Control)
-	_lay_out()
 	_refresh()
+	_lay_out()
 	_wake()
 	grid.enter()
 	if not fighters:
@@ -455,6 +457,7 @@ func _refresh() -> void:
 		_stage_tiles[i].refresh()
 	_hazard.visible = not stage.hazard_name.is_empty()
 	_hazard.text = "%s: %s" % [stage.hazard_name, "on" if _match.hazards else "off"]
+	_limits.visible = not training
 	_stocks.visible = not training
 	_minutes.visible = not training
 	var rules := _match.rules
@@ -523,6 +526,11 @@ func _show_scenery(picture: Texture2D) -> void:
 func _place_scenery() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	for picture: TextureRect in [_scenery, _scenery_before]:
+		if screen.y > screen.x:
+			# Keep the stage in view above the rules instead of cropping it to a sliver.
+			picture.size = Vector2(screen.x * 1.02, _area.position.y + _stage_words.position.y + 104.0)
+			picture.position = Vector2(screen.x * 0.01 * (sin(_time * 0.21) - 1.0), 0.0)
+			continue
 		picture.size = screen * 1.02
 		picture.position = Vector2(screen.x * 0.01 * (sin(_time * 0.21) - 1.0), -screen.y * _RAISED)
 
@@ -619,20 +627,23 @@ func _build_stages() -> void:
 	words.add_theme_constant_override(&"separation", 6)
 	_stage_name = Look.title("", _STAGE_NAME_SIZE, Look.CREAM, 20)
 	words.add_child(_stage_name)
-	var rules := HBoxContainer.new()
-	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rules.add_theme_constant_override(&"separation", 20)
+	_rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_limits.add_theme_constant_override(&"separation", 20)
+	_limits.alignment = BoxContainer.ALIGNMENT_CENTER
 	_hazard = Look.button("", func() -> void:
 		_match.hazards = not _match.hazards
 		_refresh(), false, 23)
 	_hazard.custom_minimum_size.x = 236.0
 	_stocks.stepped.connect(_step_stocks)
 	_minutes.stepped.connect(_step_minutes)
-	for control: Control in [_hazard, _stocks, _minutes]:
-		rules.add_child(control)
-	words.add_child(rules)
+	_limits.add_child(_stocks)
+	_limits.add_child(_minutes)
+	_rules.add_child(_hazard)
+	_rules.add_child(_limits)
+	words.add_child(_rules)
 	_stage_words = LeanBox.new(words)
 	_area.add_child(_stage_words)
+	words.minimum_size_changed.connect(_fit_stage_words)
 
 	for side in 2:
 		var tile := ChoiceTile.new(null, Color.WHITE, Look.LEAN)
@@ -652,17 +663,26 @@ func _build_strip() -> void:
 	_next = SlantButton.new(SlantButton.Sign.FORWARD, _go_on, true, 36)
 	_area.add_child(_random)
 	_area.add_child(_next)
+
+
+## Reconnect the focus paths on rotation, including the now exposed row edges.
+func _link_tiles(columns: int) -> void:
+	var grid := _fighter_grid if page == Page.FIGHTERS else _stage_grid
+	_link(_random, SIDE_RIGHT, grid.get_child(0) as Control)
+	_link(_next, SIDE_LEFT, grid.get_child(mini(columns, grid.get_child_count()) - 1) as Control)
 	for tiles: Array[ChoiceTile] in [_fighter_tiles, _stage_tiles]:
 		for i in tiles.size():
-			var column := i % _COLUMNS
+			var column := i % columns
+			tiles[i].focus_neighbor_top = NodePath()
+			tiles[i].focus_neighbor_bottom = NodePath()
 			_link(tiles[i], SIDE_LEFT, tiles[i - 1] if column > 0 else _random)
-			_link(tiles[i], SIDE_RIGHT, tiles[i + 1] if column < _COLUMNS - 1 and i + 1 < tiles.size() else _next)
-			if i >= _COLUMNS:
-				_link(tiles[i], SIDE_TOP, tiles[i - _COLUMNS])
+			_link(tiles[i], SIDE_RIGHT, tiles[i + 1] if column < columns - 1 and i + 1 < tiles.size() else _next)
+			if i >= columns:
+				_link(tiles[i], SIDE_TOP, tiles[i - columns])
 			elif tiles == _fighter_tiles:
-				_link(tiles[i], SIDE_TOP, _cards[0 if column < _COLUMNS / 2 else 1].first_button())
-			if i + _COLUMNS < tiles.size():
-				_link(tiles[i], SIDE_BOTTOM, tiles[i + _COLUMNS])
+				_link(tiles[i], SIDE_TOP, _cards[0 if column < columns / 2 else 1].first_button())
+			if i + columns < tiles.size():
+				_link(tiles[i], SIDE_BOTTOM, tiles[i + columns])
 
 
 func _connect_looks(tile: ChoiceTile, look: Callable, index: int) -> void:
@@ -687,8 +707,29 @@ func _step_out() -> void:
 
 func _lay_out() -> void:
 	var screen := _area.size
+	var portrait := _area.is_portrait()
+	var columns := _PHONE_COLUMNS if portrait else _COLUMNS
+	for grid: LeanGrid in [_fighter_grid, _stage_grid]:
+		grid.columns = columns
+		grid.queue_sort()
+	_link_tiles(columns)
+	_hint.visible = not portrait
+	_random.add_theme_font_size_override(&"font_size", 28 if portrait else 22)
+	_back.custom_minimum_size.y = 64.0 if portrait else 54.0
+	_heading.add_theme_font_size_override(&"font_size", 32 if portrait else 38)
+	_rules.vertical = portrait
+	for control: Control in [_hazard, _stocks, _minutes]:
+		control.custom_minimum_size.y = 68.0 if portrait else 54.0
+	_rules.add_theme_constant_override(&"separation", 10 if portrait else 20)
+	_stage_name.add_theme_font_size_override(&"font_size", 52 if portrait else _STAGE_NAME_SIZE)
+	_stage_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
+	(_backdrop.material as ShaderMaterial).set_shader_parameter(&"lean", 0.06 if portrait else Look.LEAN)
 	_bar.position = Vector2(_MARGIN, _TOP)
 	_bar.size = Vector2(screen.x - 2.0 * _MARGIN, _BAR)
+
+	if portrait:
+		_lay_out_phone(screen)
+		return
 
 	var tall := floorf(clampf(screen.y * _STRIP, 180.0, 300.0))
 	var top := screen.y - _TOP - 4.0 - tall
@@ -714,6 +755,51 @@ func _lay_out() -> void:
 	var pair_tall := 104.0
 	_pair.size = Vector2(2.0 * 104.0 + 8.0 + Look.LEAN * pair_tall, pair_tall)
 	_pair.position = Vector2(screen.x - _MARGIN - _pair.size.x, top - 20.0 - pair_tall)
+	_fit_stage_words()
+
+
+## The roster or the places fill the width, with both actions in reach below them.
+func _lay_out_phone(screen: Vector2) -> void:
+	var width := screen.x - 2.0 * _MARGIN
+	var action_height := 120.0
+	var action_top := screen.y - _TOP - action_height
+	var dice_width := width * 0.38
+	_random.position = Vector2(_MARGIN, action_top)
+	_random.size = Vector2(dice_width, action_height)
+	_next.position = Vector2(_MARGIN + dice_width, action_top)
+	_next.size = Vector2(width - dice_width, action_height)
+	var row := clampf(screen.y * 0.087, 78.0, 126.0)
+	for grid: LeanGrid in [_fighter_grid, _stage_grid]:
+		var height := row * ceili(float(grid.get_child_count()) / grid.columns)
+		if grid == _stage_grid:
+			height *= 1.25
+		grid.size = Vector2(width, height)
+		grid.position = Vector2(_MARGIN, action_top - _GAP - height)
+
+	var card_top := _TOP + _BAR + 12.0
+	var card_wide := width / _sides()
+	for side in _sides():
+		_cards[side].position = Vector2(_MARGIN + side * card_wide, card_top)
+		_cards[side].size = Vector2(card_wide, _fighter_grid.position.y - _GAP - card_top)
+	_pair.size = Vector2(212.0, 88.0)
+	_pair.position = Vector2(screen.x - _MARGIN - _pair.size.x, card_top)
+	_fit_stage_words()
+
+
+func _fit_stage_words() -> void:
+	if page != Page.STAGE:
+		return
+	var screen := _area.size
+	var top := _stage_grid.position.y
+	if screen.x <= 2.0 * _MARGIN:
+		return
+	if _area.is_portrait():
+		var width := screen.x - 2.0 * _MARGIN
+		var needed := _stage_words.needed() / _stage_words.zoom
+		_stage_words.zoom = minf(1.1, width / maxf(needed.x, 1.0))
+		_stage_words.size = Vector2(width, needed.y * _stage_words.zoom)
+		_stage_words.position = Vector2(_MARGIN, top - _GAP - _stage_words.size.y)
+		return
 	# Small, wide screens are phones, which need larger words.
 	_stage_words.zoom = 1.0
 	_stage_words.zoom = clampf((_pair.position.x - 2.0 * _MARGIN) / _stage_words.needed().x, 1.0, 1.25)

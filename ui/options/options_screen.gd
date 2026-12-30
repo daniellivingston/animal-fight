@@ -23,6 +23,11 @@ var _tap_jump := OptionRow.new("Tap jump", "Flicking the stick up jumps. Auto: n
 var _fullscreen := OptionRow.new("Fullscreen", "Nothing but animals")
 var _touch := OptionRow.new("Touch buttons", "How big they are, and where", true)
 var _controls := OptionRow.new("Controls", "Every button on every device", true)
+var _list_gap := Look.gap(0.62)
+var _device := OptionButton.new()
+var _table := GridContainer.new()
+var _tips := GridContainer.new()
+var _controls_scroll := ScrollContainer.new()
 var _size := Stepper.new(110.0)
 var _touch_controls: TouchControls
 
@@ -101,7 +106,7 @@ func _build_list() -> Control:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The animal of the main menu keeps its place on the left.
-	row.add_child(Look.gap(0.62))
+	row.add_child(_list_gap)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -128,20 +133,32 @@ func _build_list() -> Control:
 
 
 func _build_controls() -> Control:
+	_controls_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_controls_scroll.follow_focus = true
 	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_controls_scroll.add_child(center)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := _panel(20.0)
 	center.add_child(panel)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override(&"separation", 14)
 	panel.add_child(rows)
-	var table := GridContainer.new()
-	table.columns = 5
+	_device.custom_minimum_size.y = 72.0
+	_device.item_selected.connect(func(index: int) -> void:
+		_show_device(index)
+		_controls_scroll.scroll_vertical = 0)
+	rows.add_child(_device)
+	var table := _table
 	table.add_theme_constant_override(&"h_separation", 30)
 	table.add_theme_constant_override(&"v_separation", 5)
 	rows.add_child(table)
 	for heading: String in ["", "Keyboard, player 1", "Keyboard, player 2", "Gamepad", "Touch"]:
+		if not heading.is_empty():
+			_device.add_item(heading)
 		table.add_child(Look.title(heading, 21, Look.AMBER))
+	_device.select(3)
 	var one := PlayerActions.new(1)
 	var two := PlayerActions.new(2)
 	var move := func(by: PlayerActions) -> Array[StringName]: return [by.up, by.left, by.down, by.right]
@@ -155,8 +172,7 @@ func _build_controls() -> Control:
 	_add_control(table, "Smash attack", strong.call(one), strong.call(two), "Flick and attack")
 	_add_control(table, "Walk", [one.walk], [two.walk], "Tilt the stick a little")
 	_add_control(table, "Pause", [InputActions.PAUSE], [], "II, at the top")
-	var tips := GridContainer.new()
-	tips.columns = 2
+	var tips := _tips
 	tips.add_theme_constant_override(&"h_separation", 28)
 	tips.add_theme_constant_override(&"v_separation", 6)
 	rows.add_child(tips)
@@ -167,7 +183,28 @@ func _build_controls() -> Control:
 		words.add_child(Look.title(tip[0], 19, Look.AMBER))
 		words.add_child(Look.body(tip[1], 17, Look.SAND))
 		tips.add_child(words)
-	return center
+	return _controls_scroll
+
+
+func _layout_page(portrait: bool) -> void:
+	_list_gap.visible = not portrait
+	for row: OptionRow in [_shake, _tap_jump, _fullscreen, _touch, _controls]:
+		row.custom_minimum_size.y = 108.0 if portrait else 82.0
+	_device.visible = portrait
+	_tips.columns = 1 if portrait else 2
+	_show_device(_device.selected)
+
+
+## Keep every mapping available without requiring horizontal scrolling.
+func _show_device(index: int) -> void:
+	var portrait := _device.visible
+	_table.columns = 2 if portrait else 5
+	for i in _table.get_child_count():
+		var cell := _table.get_child(i) as Label
+		cell.visible = not portrait or (i >= 5 and i % 5 in [0, index + 1])
+		if i >= 5 and i % 5 != 0:
+			cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 
 
 func _add_control(table: GridContainer, what: String, one: Array[StringName], two: Array[StringName], touch: String) -> void:
@@ -199,6 +236,7 @@ func _build_touch() -> Control:
 		_touch_controls.arrange()
 		_refresh())
 	var note := Look.title("Drag the buttons to where your thumb likes them.\nThe stick comes to wherever the other one lands.", 21, Look.SAND, 8)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(note)
 	return column
 

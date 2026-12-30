@@ -1,6 +1,6 @@
 class_name OnlineBanner
 extends CanvasLayer
-## One line below the damage meters about the online match: the open room while
+## One line about the online match: the open room while
 ## training goes on, the ping, and why the fight stands still.
 
 ## Shorter pauses than this (ticks) aren't worth a message.
@@ -19,12 +19,19 @@ func _ready() -> void:
 	layer = 5
 	visible = false
 	_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_label.offset_top = 152.0
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	get_viewport().size_changed.connect(_place)
+	_place()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.add_theme_color_override(&"font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override(&"outline_size", 8)
 	add_child(_label)
+
+
+func _place() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	_label.offset_top = 228.0 if screen.y > screen.x else 152.0
 
 
 func setup(online: OnlineSession) -> void:

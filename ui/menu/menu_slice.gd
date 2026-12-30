@@ -70,10 +70,25 @@ func _init(p_entry: MainMenuEntry, scenery: Texture2D, front: Texture2D, back: T
 ## [param screen]. [param opened] (0 to 1) is how far it has taken over the screen,
 ## and [param chosen_width] how wide a chosen slice is before that.
 func place(from: float, to: float, screen: Vector2, slant: float, opened: float, chosen_width: float, time: float) -> void:
-	position = Vector2(from - slant * 0.5, 0.0)
-	size = Vector2(maxf(to - from, 0.0) + slant, screen.y)
-	visible = to - from > 0.5
+	var portrait := screen.y > screen.x
+	var span := maxf(to - from, 0.0)
+	var start := from - slant * 0.5
+	position = Vector2(0.0, start) if portrait else Vector2(start, 0.0)
+	size = Vector2(screen.x, span + slant) if portrait else Vector2(span + slant, screen.y)
+	visible = span > 0.5
 	if not visible:
+		return
+	_paint.set_shader_parameter(&"portrait", portrait)
+	_paint.set_shader_parameter(&"size", size)
+	_paint.set_shader_parameter(&"slant", slant)
+	_paint.set_shader_parameter(&"lit", lit)
+	_paint.set_shader_parameter(&"flash", flash)
+	_paint.set_shader_parameter(&"foot", 1.0 - opened * 0.6)
+	_paint.set_shader_parameter(&"edge", 7.0 * (1.0 - opened))
+	_paint.set_shader_parameter(&"animals", 1.0 if entry.opened_at >= 0.0 else 1.0 - opened)
+	var grown := lerpf(0.86, 1.0, lit) * (1.0 + 0.006 * sin(time * 1.2 + entry.focus * 20.0))
+	if portrait:
+		_place_row(slant, opened, grown, time)
 		return
 	var unit := screen.y / _HEIGHT
 	# What of it can be seen at half height.
@@ -84,20 +99,51 @@ func place(from: float, to: float, screen: Vector2, slant: float, opened: float,
 	var least := minf(to + slant * 0.5, screen.x) - wide
 	var most := maxf(from - slant * 0.5, 0.0)
 	var x := clampf(middle - entry.focus * wide + drift, least, most) if least < most else (least + most) * 0.5
-	_paint.set_shader_parameter(&"size", size)
-	_paint.set_shader_parameter(&"slant", slant)
 	_paint.set_shader_parameter(&"scenery_at", Vector4(x - position.x, (screen.y - _scenery.get_height() * cover) * 0.5, wide, _scenery.get_height() * cover))
-	_paint.set_shader_parameter(&"lit", lit)
-	_paint.set_shader_parameter(&"flash", flash)
-	_paint.set_shader_parameter(&"foot", 1.0 - opened * 0.6)
-	_paint.set_shader_parameter(&"edge", 7.0 * (1.0 - opened))
 	var stand := lerpf(middle, screen.x * entry.opened_at, opened) if entry.opened_at >= 0.0 else middle
-	_paint.set_shader_parameter(&"animals", 1.0 if entry.opened_at >= 0.0 else 1.0 - opened)
-	var grown := lerpf(0.86, 1.0, lit) * (1.0 + 0.006 * sin(time * 1.2 + entry.focus * 20.0))
 	_paint.set_shader_parameter(&"front_at", _stand(_front, entry.front, stand, grown, unit))
 	if _back:
 		_paint.set_shader_parameter(&"back_at", _stand(_back, entry.back, stand, grown, unit))
 	_place_words(slant, opened, chosen_width, unit)
+
+
+## In a horizontal slice the animal stands to the right of the words. The
+## sky and ground come into view as the slice grows, keeping the horizon centered.
+func _place_row(slant: float, opened: float, grown: float, time: float) -> void:
+	var cover := maxf(size.x / _scenery.get_width(), size.y / _scenery.get_height())
+	var scenery := _scenery.get_size() * cover
+	var drift := sin(time * 0.21 + entry.focus * 9.0) * 6.0 * (1.0 - opened)
+	var x := clampf(size.x * 0.5 - entry.focus * scenery.x + drift, size.x - scenery.x, 0.0)
+	_paint.set_shader_parameter(&"scenery_at", Vector4(x, (size.y - scenery.y) * 0.5, scenery.x, scenery.y))
+	var unit := minf(size.x / 680.0, (size.y - slant) / 356.0 + 0.22)
+	var middle := size.x * lerpf(0.76, 0.5, opened)
+	var front := _stand(_front, entry.front, middle, grown, unit)
+	front.y = size.y * 0.5 - front.w * 0.56
+	_paint.set_shader_parameter(&"front_at", front)
+	if _back:
+		var back := _stand(_back, entry.back, middle, grown, unit)
+		back.y = size.y * 0.5 - back.w * 0.75
+		_paint.set_shader_parameter(&"back_at", back)
+
+	var room := size.x * 0.54
+	_poem.custom_minimum_size.x = room
+	_poem.size = Vector2(room, 0.0)
+	var height := _poem.get_combined_minimum_size().y
+	var full := smoothstep(0.5, 1.0, lit) * smoothstep(height + 92.0, height + 150.0, size.y - slant)
+	var fit := minf(lerpf(0.44, 0.78, lit), room / maxf(_title_width, 1.0))
+	var title_height := 104.0 * fit
+	_words.position = Vector2(_TEXT_LEFT, (size.y - title_height - height * full) * 0.5 + slant * 0.25)
+	_words.scale = Vector2.ONE
+	_words.skew = 0.0
+	_words.modulate.a = clampf(1.0 - opened * 3.0, 0.0, 1.0) * smoothstep(36.0, 72.0, size.y - slant)
+	_name.modulate.a = 0.0
+	_title.visible = true
+	_title.modulate.a = 1.0
+	_title.scale = Vector2.ONE * fit
+	_title.position = Vector2.ZERO
+	_poem.visible = full > 0.0
+	_poem.modulate.a = full
+	_poem.position = Vector2(0.0, title_height)
 
 
 ## How large the name can be in a slice of [param width] on a screen of [param height], at most 1.

@@ -77,7 +77,13 @@ func _draw() -> void:
 	# Lands from large to normal in a few frames.
 	var scale := 1.0 + 0.9 * pow(1.0 - clampf(_age / 9.0, 0.0, 1.0), 2.0)
 	var width := Look.FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size).x
-	draw_set_transform(Vector2(size.x * 0.5, size.y * _height), deg_to_rad(-3.0), Vector2.ONE * scale)
+	var height := _height
+	if size.y > size.x:
+		# Leave room for the outline and keep "Game!" below the meters.
+		scale = minf(scale, (size.x - 40.0) / (width + _size * 0.4))
+		if height == _ABOVE:
+			height = maxf(0.30, 310.0 / size.y)
+	draw_set_transform(Vector2(size.x * 0.5, size.y * height), deg_to_rad(-3.0), Vector2.ONE * scale)
 	var at := Vector2(-width * 0.5, _size * 0.3)
 	draw_string_outline(Look.FONT, at, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, _size / 5, Look.INK)
 	draw_string(Look.FONT, at, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, _color)
