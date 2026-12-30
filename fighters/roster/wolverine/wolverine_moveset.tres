@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]
 [ext_resource type="Script" path="res://combat/move_data.gd" id="move"]
 [ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]
+[ext_resource type="Script" path="res://combat/projectile_data.gd" id="projectile"]
+[ext_resource type="PackedScene" path="res://fighters/roster/wolverine/musk.tscn" id="musk"]
 
 [sub_resource type="Resource" id="jab_0"]
 script = ExtResource("hitbox")
@@ -408,6 +410,144 @@ ends_in_helpless = true
 ledge_grab_frame = 10
 reverse_frame = 3
 
+[sub_resource type="Resource" id="neutral_special_shot_0_hit"]
+script = ExtResource("hitbox")
+radius = 8.0
+damage = 2.0
+angle = 70
+base_knockback = 0.0
+knockback_growth = 100.0
+set_knockback = 26.0
+
+[sub_resource type="Resource" id="neutral_special_shot_0"]
+script = ExtResource("projectile")
+spawn_frame = 17
+offset = Vector2(12, 6.5)
+velocity = Vector2(1.3, 0.1)
+drag = 0.1
+lifetime = 150
+max_alive = 1
+rehit = 34
+solid = false
+hit = SubResource("neutral_special_shot_0_hit")
+scene = ExtResource("musk")
+
+[sub_resource type="Resource" id="neutral_special"]
+script = ExtResource("move")
+display_name = "Raise a Stink"
+total_frames = 46
+hitboxes = Array[ExtResource("hitbox")]([])
+projectiles = Array[ExtResource("projectile")]([SubResource("neutral_special_shot_0")])
+continues_on_landing = true
+
+[sub_resource type="Resource" id="side_special_0"]
+script = ExtResource("hitbox")
+start_frame = 9
+end_frame = 10
+offset = Vector2(9, 7)
+radius = 5.2
+damage = 1.3
+angle = 14
+base_knockback = 0.0
+knockback_growth = 100.0
+set_knockback = 36.0
+
+[sub_resource type="Resource" id="side_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 9
+end_frame = 10
+offset = Vector2(4.5, 6)
+radius = 5.2
+damage = 1.3
+angle = 14
+base_knockback = 0.0
+knockback_growth = 100.0
+set_knockback = 36.0
+
+[sub_resource type="Resource" id="side_special_2"]
+script = ExtResource("hitbox")
+id = 2
+start_frame = 13
+end_frame = 14
+offset = Vector2(9, 7)
+radius = 5.2
+damage = 1.3
+angle = 14
+base_knockback = 0.0
+knockback_growth = 100.0
+set_knockback = 36.0
+group = 1
+
+[sub_resource type="Resource" id="side_special_3"]
+script = ExtResource("hitbox")
+id = 3
+start_frame = 13
+end_frame = 14
+offset = Vector2(4.5, 6)
+radius = 5.2
+damage = 1.3
+angle = 14
+base_knockback = 0.0
+knockback_growth = 100.0
+set_knockback = 36.0
+group = 1
+
+[sub_resource type="Resource" id="side_special_4"]
+script = ExtResource("hitbox")
+id = 4
+start_frame = 20
+end_frame = 22
+offset = Vector2(9.5, 6)
+radius = 6.4
+damage = 4.9
+angle = 42
+base_knockback = 52.0
+knockback_growth = 96.0
+group = 2
+
+[sub_resource type="Resource" id="side_special_5"]
+script = ExtResource("hitbox")
+id = 5
+start_frame = 20
+end_frame = 22
+offset = Vector2(3, 5)
+radius = 5.4
+damage = 4.9
+angle = 42
+base_knockback = 52.0
+knockback_growth = 96.0
+group = 2
+
+[sub_resource type="Resource" id="side_special"]
+script = ExtResource("move")
+display_name = "Throw a Fit"
+total_frames = 48
+hitboxes = Array[ExtResource("hitbox")]([SubResource("side_special_0"), SubResource("side_special_1"), SubResource("side_special_2"), SubResource("side_special_3"), SubResource("side_special_4"), SubResource("side_special_5")])
+continues_on_landing = true
+loop_from = 8
+loop_to = 15
+loop_rehits = true
+charge_max = 80
+motion_start = 6
+motion_end = 15
+motion_velocity = Vector2(1, 0)
+gravity_during_motion = true
+motion_end_speed = 0.6
+one_motion_in_air = true
+
+[sub_resource type="Resource" id="down_special"]
+script = ExtResource("move")
+display_name = "See Red"
+total_frames = 50
+hitboxes = Array[ExtResource("hitbox")]([])
+continues_on_landing = true
+condition_frame = 24
+self_damage = 8.0
+rage = 360
+rage_speed = 1.2
+rage_power = 1.25
+
 [sub_resource type="Resource" id="grab_0"]
 script = ExtResource("hitbox")
 start_frame = 6
@@ -554,6 +694,9 @@ forward_air = SubResource("forward_air")
 back_air = SubResource("back_air")
 up_air = SubResource("up_air")
 down_air = SubResource("down_air")
+neutral_special = SubResource("neutral_special")
+side_special = SubResource("side_special")
+down_special = SubResource("down_special")
 up_special = SubResource("up_special")
 grab = SubResource("grab")
 dash_grab = SubResource("dash_grab")

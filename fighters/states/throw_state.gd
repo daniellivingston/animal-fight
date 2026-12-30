@@ -21,7 +21,10 @@ func state_name() -> StringName:
 
 func update() -> void:
 	var f := fighter
-	if f.grounded:
+	if move.is_in_motion(frame):
+		# Off with it.
+		f.velocity_self = move.launch_velocity(f.facing, Vector2.ZERO)
+	elif f.grounded:
 		f.apply_traction()
 	else:
 		f.velocity_self.x = move_toward(f.velocity_self.x, 0.0, f.stats.air_friction)
@@ -29,6 +32,12 @@ func update() -> void:
 	_pending_hit = _hit()
 	if frame > move.total_frames:
 		fighter.to_neutral()
+
+
+## Some throws take off with whoever they hold.
+func on_left_ground() -> void:
+	if not move.is_in_motion(frame):
+		super()
 
 
 func release_frame() -> int:
@@ -42,14 +51,15 @@ func pull_frames() -> int:
 
 ## Back throws swing the victim overhead, so it leaves from behind the thrower.
 func victim_offset() -> Vector2:
-	if not move.held_path.is_empty():
-		var at := move.held_at(frame)
-		return Vector2(at.x * fighter.facing, at.y)
 	var offset := super()
-	if not move.release().reverse:
+	if not move.release().reverse or not move.held_path.is_empty():
 		return offset
 	var angle := PI * clampf(float(frame) / release_frame(), 0.0, 1.0)
 	return Vector2(offset.x * cos(angle), fighter.stats.height * 0.8 * sin(angle))
+
+
+func held_pose() -> PackedFloat32Array:
+	return move.held_at(frame) if not move.held_path.is_empty() else super()
 
 
 func is_intangible() -> bool:

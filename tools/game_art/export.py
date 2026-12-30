@@ -1,27 +1,33 @@
 """Writes a fighter's folder in fighters/roster/ from its moves, stats and baked model.   python export.py gorilla tiger"""
-import sys, os, shutil, importlib
+import sys, os, shutil, importlib, numpy as np
 ROOT = os.environ.get('GAME', os.path.abspath('../..'))
 from cast import FIGHTERS
 import visuals
-SLOTS = dict(Ground='jab forward_tilt up_tilt down_tilt dash_attack', Smash='forward_smash up_smash down_smash', Aerial='neutral_air forward_air back_air up_air down_air', Special='neutral_special up_special', Grab='grab dash_grab pummel forward_throw back_throw up_throw down_throw', Supply='refill')
+SLOTS = dict(Ground='jab forward_tilt up_tilt down_tilt dash_attack', Smash='forward_smash up_smash down_smash', Aerial='neutral_air forward_air back_air up_air down_air', Special='neutral_special side_special down_special up_special special_throw', Grab='grab dash_grab pummel forward_throw back_throw up_throw down_throw', Supply='refill')
 fl = lambda x: f'{x:.4f}'.rstrip('0')+('0' if f'{x:.4f}'.rstrip('0').endswith('.') else '')
 def val(v):
     if isinstance(v, bool): return str(v).lower()
     if isinstance(v, tuple): return f'Vector2i({v[0]}, {v[1]})' if all(isinstance(q, int) for q in v) else f'Vector2({v[0]:g}, {v[1]:g})'
     if isinstance(v, float): return fl(v)
+    if isinstance(v, list): return f'PackedFloat32Array({", ".join(f"{q:g}" for q in v)})'
+    if isinstance(v, np.ndarray): return f'Vector3({", ".join(f"{q:g}" for q in v)})'
     return f'"{v}"' if isinstance(v, str) else str(v)
-FLOATS = set('damage base_knockback knockback_growth radius motion_steer set_knockback hitlag_multiplier jackpot grown gravity end_strength motion_aim_speed motion_end_speed'.split()); VEC = {'offset','motion_velocity','velocity'}
+FLOATS = set('damage base_knockback knockback_growth radius motion_steer set_knockback hitlag_multiplier jackpot grown gravity end_strength motion_aim_speed motion_end_speed low boost charge_power charge_speed carry_speed self_damage rage_speed rage_power weak counter_takes counter_power charge_reach drag bounce'.split()); VEC = {'offset','motion_velocity','velocity','motion_aim_default','wind'}
 def props(d): return ''.join(f'{k} = {val(float(v) if k in FLOATS else tuple(map(float, v)) if k in VEC else v)}\n' for k, v in d.items())
 def moveset(n, moves, power=1.):
     scenes = sorted({p['scene'] for m in moves.values() for p in m.get('projectiles', [])}); hurt = lambda h: {**h, **({'damage': round(h['damage']*power, 1)} if 'damage' in h and not h.get('exact_damage') else {})}
-    o = ['[gd_resource type="Resource" script_class="Moveset" format=3]\n\n[ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]\n[ext_resource type="Script" path="res://combat/move_data.gd" id="move"]\n[ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]\n'+('[ext_resource type="Script" path="res://combat/projectile_data.gd" id="projectile"]\n' if scenes else '')+''.join(f'[ext_resource type="PackedScene" path="res://fighters/roster/{n}/{s}.tscn" id="{s}"]\n' for s in scenes)]
+    o = ['[gd_resource type="Resource" script_class="Moveset" format=3]\n\n[ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]\n[ext_resource type="Script" path="res://combat/move_data.gd" id="move"]\n[ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]\n'+('[ext_resource type="Script" path="res://combat/move_part.gd" id="part"]\n' if any('parts' in m for m in moves.values()) else '')+('[ext_resource type="Script" path="res://combat/move_motion.gd" id="motion"]\n' if any('motions' in m for m in moves.values()) else '')+('[ext_resource type="Script" path="res://combat/projectile_data.gd" id="projectile"]\n' if scenes else '')+''.join(f'[ext_resource type="PackedScene" path="res://fighters/roster/{n}/{s}.tscn" id="{s}"]\n' for s in scenes)]
     for slot, m in moves.items():
         m = dict(m); ids = []
         for i, h in enumerate(m.pop('hitboxes')): ids.append(f'{slot}_{i}'); o.append(f'\n[sub_resource type="Resource" id="{ids[-1]}"]\nscript = ExtResource("hitbox")\n'+props({**({'id': i} if i else {}), **hurt(h)}))
         shots = []
         for i, p in enumerate(m.pop('projectiles', [])):
             p = dict(p); s = f'{slot}_shot_{i}'; shots.append(s); o.append(f'\n[sub_resource type="Resource" id="{s}_hit"]\nscript = ExtResource("hitbox")\n'+props(hurt(p.pop('hit')))); sc = p.pop('scene'); o.append(f'\n[sub_resource type="Resource" id="{s}"]\nscript = ExtResource("projectile")\n'+props(p)+f'hit = SubResource("{s}_hit")\nscene = ExtResource("{sc}")\n')
-        o.append(f'\n[sub_resource type="Resource" id="{slot}"]\nscript = ExtResource("move")\n'+props({k: m.pop(k) for k in ('display_name','total_frames')})+'hitboxes = Array[ExtResource("hitbox")](['+', '.join(f'SubResource("{i}")' for i in ids)+'])\n'+('projectiles = Array[ExtResource("projectile")](['+', '.join(f'SubResource("{s}")' for s in shots)+'])\n' if shots else '')+props(m))
+        parts = [f'{slot}_part_{i}' for i in range(len(m.get('parts', [])))]
+        for i, q in zip(parts, m.pop('parts', [])): o.append(f'\n[sub_resource type="Resource" id="{i}"]\nscript = ExtResource("part")\n'+props(q))
+        extra = [f'{slot}_motion_{i}' for i in range(len(m.get('motions', [])))]
+        for i, q in zip(extra, m.pop('motions', [])): o.append(f'\n[sub_resource type="Resource" id="{i}"]\nscript = ExtResource("motion")\n'+props(q))
+        o.append(f'\n[sub_resource type="Resource" id="{slot}"]\nscript = ExtResource("move")\n'+props({k: m.pop(k) for k in ('display_name','total_frames')})+'hitboxes = Array[ExtResource("hitbox")](['+', '.join(f'SubResource("{i}")' for i in ids)+'])\n'+('projectiles = Array[ExtResource("projectile")](['+', '.join(f'SubResource("{s}")' for s in shots)+'])\n' if shots else '')+('parts = Array[ExtResource("part")](['+', '.join(f'SubResource("{s}")' for s in parts)+'])\n' if parts else '')+('more_motions = Array[ExtResource("motion")](['+', '.join(f'SubResource("{s}")' for s in extra)+'])\n' if extra else '')+props(m))
     return ''.join(o)+'\n[resource]\nscript = ExtResource("moveset")\n'+''.join(f'{s} = SubResource("{s}")\n' for g in SLOTS.values() for s in g.split() if s in moves)
 IMPORT = '''[remap]
 
@@ -60,7 +66,8 @@ def model(n, f, w):
     def prop(g):
         shutil.copy(f'glb/props/{g}.glb', D); os.path.exists(f'{D}/{g}.glb.import') or w(f'{g}.glb.import', STATIC); return ('PackedScene', f'{P}{g}.glb')
     for s in shots:
-        s = dict(s); name = s.pop('name'); g = s.pop("glb"); more = ''.join(f'{k} = {f"Vector3{v}" if k == "tumble" else gd(v) if k == "drop_color" else val(v)}\n' for k, v in s.items())
+        s = dict(s); name = s.pop('name'); g = s.pop('glb', None); shade, quad, pars = s.pop('shader', None), s.pop('quad', None), s.pop('set', {}); more = ''.join(f'{k} = {f"Vector3{v}" if k == "tumble" else gd(v) if k == "drop_color" else val(v)}\n' for k, v in s.items())
+        if shade: w(f'{name}.tscn', scene(dict(script=('Script','res://combat/projectile_model.gd'), paint=('Shader',f'res://fighters/effects/{shade}.gdshader')), [f'\n[sub_resource type="ShaderMaterial" id="paint"]\nshader = ExtResource("paint")\n'+''.join(f'shader_parameter/{k} = {gd(q) if isinstance(q, tuple) else q}\n' for k, q in pars.items()), f'\n[sub_resource type="QuadMesh" id="quad"]\nsize = Vector2({quad[0]}, {quad[1]})\n'], [f'[node name="{name.title()}" type="Node3D"]\nscript = ExtResource("script")\n'+more, '[node name="Model" type="MeshInstance3D" parent="."]\nmesh = SubResource("quad")\nmaterial_override = SubResource("paint")\n'])); continue
         w(f'{name}.tscn', scene(dict(script=('Script','res://combat/projectile_model.gd'), model=prop(g), paint=('Material',PAINT)), [], [f'[node name="{name.title()}" type="Node3D"]\nscript = ExtResource("script")\nmaterial = ExtResource("paint")\n'+more, f'[node name="Model" parent="." instance=ExtResource("model")]\n']))
     ext = dict(script=('Script','res://fighters/keyframed_fighter_model.gd'), model=('PackedScene',f'{P}{n}.glb'), material=('Material',f'{P}{n}_material.tres')); sub = []; extra = ''.join(f'{k} = {v}\n' for k, v in f.get('model', {}).items())
     nodes = [f'[node name="{n.title()}Model" type="Node3D"]\nscript = ExtResource("script")\nmaterial = ExtResource("material")\n'+extra, '[node name="Pivot" type="Node3D" parent="."]\nunique_name_in_owner = true\n', f'[node name="{n}" parent="Pivot" instance=ExtResource("model")]\n']

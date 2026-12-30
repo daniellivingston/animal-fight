@@ -31,6 +31,7 @@ func enter() -> void:
 	f.grounded = false
 	f.jumps_used = 1
 	f.air_dodge_used = false
+	f.air_motion_used = false
 	f.facing = -grabber.facing
 
 

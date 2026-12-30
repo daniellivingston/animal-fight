@@ -3,6 +3,34 @@
 [ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
 [ext_resource type="PackedScene" path="res://fighters/roster/cassowary/cassowary.glb" id="model"]
 [ext_resource type="Material" path="res://fighters/roster/cassowary/cassowary_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="Shader" path="res://fighters/effects/ripple.gdshader" id="ripple"]
+
+[sub_resource type="ShaderMaterial" id="Boom1"]
+shader = ExtResource("ripple")
+shader_parameter/arcs = 2.0
+shader_parameter/thickness = 0.075
+
+[sub_resource type="QuadMesh" id="Boom1Quad"]
+size = Vector2(3.4, 1.0)
+
+[sub_resource type="ShaderMaterial" id="Boom2"]
+shader = ExtResource("ripple")
+shader_parameter/arcs = 3.0
+shader_parameter/thickness = 0.087
+
+[sub_resource type="QuadMesh" id="Boom2Quad"]
+size = Vector2(5.0, 1.5)
+
+[sub_resource type="ShaderMaterial" id="Boom3"]
+shader = ExtResource("ripple")
+shader_parameter/arcs = 4.0
+shader_parameter/thickness = 0.099
+shader_parameter/color = Color(1, 0.8, 0.62, 1)
+shader_parameter/color_two = Color(0.78, 0.16, 0.12, 1)
+
+[sub_resource type="QuadMesh" id="Boom3Quad"]
+size = Vector2(7.0, 2.3)
 
 [node name="CassowaryModel" type="Node3D"]
 script = ExtResource("script")
@@ -12,3 +40,42 @@ material = ExtResource("material")
 unique_name_in_owner = true
 
 [node name="cassowary" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Boom1" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 12
+last_frame = 32
+path = PackedFloat32Array(0, 4.7, 7, 0, 0, 0, 1)
+stays = true
+turns = false
+
+[node name="Quad" type="MeshInstance3D" parent="Boom1"]
+mesh = SubResource("Boom1Quad")
+material_override = SubResource("Boom1")
+
+[node name="Boom2" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 62
+last_frame = 86
+path = PackedFloat32Array(0, 7.2, 7, 0, 0, 0, 1)
+stays = true
+turns = false
+
+[node name="Quad" type="MeshInstance3D" parent="Boom2"]
+mesh = SubResource("Boom2Quad")
+material_override = SubResource("Boom2")
+
+[node name="Boom3" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 112
+last_frame = 140
+path = PackedFloat32Array(0, 11.2, 7, 0, 0, 0, 1)
+stays = true
+turns = false
+
+[node name="Quad" type="MeshInstance3D" parent="Boom3"]
+mesh = SubResource("Boom3Quad")
+material_override = SubResource("Boom3")

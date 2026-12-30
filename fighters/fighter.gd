@@ -65,6 +65,13 @@ var fast_falling := false
 ## Jumps spent since leaving the ground, including the ground jump.
 var jumps_used := 0
 var air_dodge_used := false
+## A special's lunge has been used since the ground (see [member MoveData.one_motion_in_air]).
+var air_motion_used := false
+## Frames left of being hard to see, and of fury (see [member MoveData.fade], [member MoveData.rage]).
+var fade_left := 0
+var rage_left := 0
+## Percent slept off in this life.
+var healed := 0
 var percent := 0.0
 var shield_hp := SmashFormulas.SHIELD_MAX
 var hitlag_frames := 0
@@ -104,6 +111,7 @@ var _sdi_multiplier := 1.0
 var _landing_speed := 0.0
 ## Frames until the next percent of poison.
 var _poison_timer := 0
+var _enraged_stats: FighterStats
 var _ledge_cooldown := 0
 var _ledge_grabs_in_air := 0
 var _floor_platform: SoftPlatform
@@ -127,6 +135,7 @@ func _ready() -> void:
 	assert(data and data.stats and data.moveset, "Fighter needs FighterData with stats and a moveset.")
 	stats = data.stats
 	moveset = data.moveset
+	_enraged_stats = _faster(data.stats, moveset.fury())
 	collision_layer = PhysicsLayers.FIGHTER
 	collision_mask = PhysicsLayers.WORLD | PhysicsLayers.PLATFORM
 	floor_snap_length = 0.3
@@ -170,6 +179,7 @@ func tick() -> void:
 	_fly_projectiles()
 	if hitlag_frames > 0:
 		_tick_hitlag()
+		state.listen()
 	else:
 		_tick_timers()
 		state.frame += 1
@@ -229,6 +239,14 @@ func _tick_timers() -> void:
 		grab_immune_frames -= 1
 	if _ledge_cooldown > 0:
 		_ledge_cooldown -= 1
+	if fade_left > 0:
+		fade_left -= 1
+		if fade_left == 0:
+			boost = 1.0
+	if rage_left > 0:
+		rage_left -= 1
+		if rage_left == 0:
+			stats = data.stats
 	if poison > 0:
 		_poison_timer -= 1
 		if _poison_timer <= 0:
@@ -282,8 +300,8 @@ func _move() -> void:
 	global_position.z = 0.0
 
 	var on_floor := is_on_floor() and total.y <= 0.0
-	# Nothing to stop at if the platform itself has gone.
-	var held := was_grounded and not on_floor and state.stops_at_edges() and not (_floor_platform and _floor_platform.gone)
+	# Going up is no edge, and there's nothing to stop at if the platform itself has gone.
+	var held := was_grounded and not on_floor and total.y <= 0.0 and state.stops_at_edges() and not (_floor_platform and _floor_platform.gone)
 	if held:
 		global_position = previous
 		velocity_self.x = 0.0
@@ -320,6 +338,7 @@ func _land(speed: float) -> void:
 	velocity_knockback.y = 0.0
 	jumps_used = 0
 	air_dodge_used = false
+	air_motion_used = false
 	_ledge_grabs_in_air = 0
 
 
@@ -664,6 +683,53 @@ func enter_hitlag(frames: int) -> void:
 	hitlag_frames = maxi(hitlag_frames, frames)
 
 
+## What its hits are worth right now, as a multiple of their damage.
+func power() -> float:
+	return moveset.fury().rage_power if rage_left > 0 else 1.0
+
+
+## What hits on it are worth, as a multiple of their damage.
+func frailty() -> float:
+	var attack := current_attack()
+	return attack.move.weak if attack and attack.move.is_weak(state.frame) else 1.0
+
+
+## Hardly to be seen for [param frames].
+func disappear(frames: int) -> void:
+	fade_left = frames
+
+
+## In plain sight again. The advantage is gone.
+func appear() -> void:
+	if fade_left > 0:
+		fade_left = 0
+		boost = 1.0
+
+
+## Beside itself for [param frames]: faster, and see [method power].
+func enrage(frames: int) -> void:
+	rage_left = frames
+	stats = _enraged_stats
+
+
+## Takes 1% off, within what one life allows.
+func heal() -> void:
+	if healed < SmashFormulas.HEAL_LIMIT and percent > 0.0:
+		healed += 1
+		percent = maxf(percent - 1.0, 0.0)
+
+
+## A copy of [param normal] with everything that is speed scaled up for [param fury], or the same without one.
+static func _faster(normal: FighterStats, fury: MoveData) -> FighterStats:
+	if not fury:
+		return normal
+	var fast := normal.duplicate() as FighterStats
+	for field: StringName in [&"walk_speed", &"initial_dash_speed", &"run_speed", &"walk_acceleration", &"run_acceleration",
+			&"air_speed", &"jump_max_x", &"air_acceleration_additional"]:
+		fast.set(field, normal.get(field) * fury.rage_speed)
+	return fast
+
+
 ## Called by [HitResolver] when a hit lands on this fighter.
 func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 	last_hit = info
@@ -674,7 +740,15 @@ func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 		# A new dose doesn't add up with the old one.
 		poison = hitbox.poison
 		_poison_timer = SmashFormulas.POISON_INTERVAL
+	appear()
 	var attack := current_attack()
+	if attack and attacker and attack.is_countering():
+		percent -= info.damage * (1.0 - attack.move.counter_takes)
+		attack.answer(info.damage, attacker)
+		info.armored = true
+		enter_hitlag(info.hitlag)
+		_announce_hit(info, true)
+		return
 	if attack and attack.is_armored():
 		attack.absorb_hit()
 		info.armored = true
@@ -683,6 +757,7 @@ func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 		return
 	release_ledge()
 	air_dodge_used = false
+	air_motion_used = false
 	fast_falling = false
 	input.clear_buffer()
 	_has_pending_launch = true
@@ -915,6 +990,7 @@ func grab_ledge(target: StageLedge) -> void:
 	fast_falling = false
 	jumps_used = 1
 	air_dodge_used = false
+	air_motion_used = false
 	# Only the first grab since touching the ground grants intangibility.
 	intangible_frames = LEDGE_INTANGIBILITY if _ledge_grabs_in_air == 0 else 0
 	_ledge_grabs_in_air += 1
@@ -1001,9 +1077,14 @@ func _reset_body() -> void:
 	supply_used = 0
 	boost = 1.0
 	poison = 0
+	fade_left = 0
+	rage_left = 0
+	healed = 0
+	stats = data.stats
 	shield_hp = SmashFormulas.SHIELD_MAX
 	jumps_used = 0
 	air_dodge_used = false
+	air_motion_used = false
 	fast_falling = false
 	_has_pending_launch = false
 	_drop_platform = null
@@ -1045,6 +1126,7 @@ func save_state() -> Array:
 		_ledge_cooldown, _ledge_grabs_in_air, stage.soft_platforms.find(_floor_platform),
 		stage.soft_platforms.find(_drop_platform), ignored, _tech_window_until, _tech_lockout_until,
 		input.save_state(), stale_queue.save_state(), flying, supply_used, boost, poison, _poison_timer,
+		air_motion_used, fade_left, rage_left, healed,
 	]
 
 
@@ -1098,6 +1180,11 @@ func load_state(data: Array, fighters: Array[Fighter]) -> void:
 	boost = data[42]
 	poison = data[43]
 	_poison_timer = data[44]
+	air_motion_used = data[45]
+	fade_left = data[46]
+	rage_left = data[47]
+	healed = data[48]
+	stats = _enraged_stats if rage_left > 0 else self.data.stats
 
 	var kind: FighterStateCodec.Kind = data[0]
 	state = FighterStateCodec.create(kind, self)

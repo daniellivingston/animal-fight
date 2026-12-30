@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]
 [ext_resource type="Script" path="res://combat/move_data.gd" id="move"]
 [ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]
+[ext_resource type="Script" path="res://combat/move_part.gd" id="part"]
+[ext_resource type="Script" path="res://combat/projectile_data.gd" id="projectile"]
+[ext_resource type="PackedScene" path="res://fighters/roster/rhino/dust.tscn" id="dust"]
 
 [sub_resource type="Resource" id="jab_0"]
 script = ExtResource("hitbox")
@@ -432,6 +435,124 @@ ends_in_helpless = true
 ledge_grab_frame = 14
 reverse_frame = 5
 
+[sub_resource type="Resource" id="neutral_special_shot_0_hit"]
+script = ExtResource("hitbox")
+radius = 5.2
+damage = 5.0
+angle = 74
+base_knockback = 46.0
+knockback_growth = 42.0
+
+[sub_resource type="Resource" id="neutral_special_shot_0"]
+script = ExtResource("projectile")
+spawn_frame = 20
+offset = Vector2(15, 5)
+velocity = Vector2(2, 0)
+drag = 0.012
+lifetime = 70
+max_alive = 2
+end_strength = 0.6
+rolls = true
+hit = SubResource("neutral_special_shot_0_hit")
+scene = ExtResource("dust")
+
+[sub_resource type="Resource" id="neutral_special"]
+script = ExtResource("move")
+display_name = "Dust-Up"
+total_frames = 50
+hitboxes = Array[ExtResource("hitbox")]([])
+projectiles = Array[ExtResource("projectile")]([SubResource("neutral_special_shot_0")])
+continues_on_landing = true
+
+[sub_resource type="Resource" id="side_special_0"]
+script = ExtResource("hitbox")
+start_frame = 12
+end_frame = 33
+offset = Vector2(19, 6)
+radius = 6.0
+damage = 7.5
+angle = 46
+base_knockback = 52.0
+knockback_growth = 76.0
+
+[sub_resource type="Resource" id="side_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 12
+end_frame = 33
+offset = Vector2(7, 8)
+radius = 7.0
+damage = 7.5
+angle = 46
+base_knockback = 52.0
+knockback_growth = 76.0
+
+[sub_resource type="Resource" id="side_special"]
+script = ExtResource("move")
+display_name = "Get to the Point"
+total_frames = 66
+hitboxes = Array[ExtResource("hitbox")]([SubResource("side_special_0"), SubResource("side_special_1")])
+continues_on_landing = true
+armor_from = 9
+armor_to = 29
+armor_hits = 2
+loop_from = 14
+loop_to = 29
+charge_max = 90
+charge_power = 2.0
+motion_start = 12
+motion_end = 29
+motion_velocity = Vector2(2.05, 0)
+gravity_during_motion = true
+motion_end_speed = 0.55
+one_motion_in_air = true
+
+[sub_resource type="Resource" id="down_special_0"]
+script = ExtResource("hitbox")
+start_frame = 53
+end_frame = 56
+offset = Vector2(23, 8)
+radius = 7.0
+damage = 8.3
+angle = 361
+base_knockback = 42.0
+knockback_growth = 86.0
+
+[sub_resource type="Resource" id="down_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 53
+end_frame = 56
+offset = Vector2(8, 8)
+radius = 7.4
+damage = 8.3
+angle = 361
+base_knockback = 42.0
+knockback_growth = 86.0
+
+[sub_resource type="Resource" id="down_special_part_0"]
+script = ExtResource("part")
+last_frame = 46
+
+[sub_resource type="Resource" id="down_special_part_1"]
+script = ExtResource("part")
+last_frame = 86
+
+[sub_resource type="Resource" id="down_special"]
+script = ExtResource("move")
+display_name = "Agree to Disagree"
+total_frames = 86
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_special_0"), SubResource("down_special_1")])
+parts = Array[ExtResource("part")]([SubResource("down_special_part_0"), SubResource("down_special_part_1")])
+continues_on_landing = true
+counter_from = 5
+counter_to = 34
+counter_frame = 47
+counter_takes = 1.0
+counter_power = 1.2
+intangible_from = 47
+intangible_to = 56
+
 [sub_resource type="Resource" id="grab_0"]
 script = ExtResource("hitbox")
 start_frame = 9
@@ -578,6 +699,9 @@ forward_air = SubResource("forward_air")
 back_air = SubResource("back_air")
 up_air = SubResource("up_air")
 down_air = SubResource("down_air")
+neutral_special = SubResource("neutral_special")
+side_special = SubResource("side_special")
+down_special = SubResource("down_special")
 up_special = SubResource("up_special")
 grab = SubResource("grab")
 dash_grab = SubResource("dash_grab")

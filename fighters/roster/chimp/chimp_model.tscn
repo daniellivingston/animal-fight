@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
 [ext_resource type="PackedScene" path="res://fighters/roster/chimp/chimp.glb" id="model"]
 [ext_resource type="Material" path="res://fighters/roster/chimp/chimp_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="PackedScene" path="res://fighters/roster/chimp/nut.glb" id="nut"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
 
 [node name="ChimpModel" type="Node3D"]
 script = ExtResource("script")
@@ -12,3 +15,14 @@ material = ExtResource("material")
 unique_name_in_owner = true
 
 [node name="chimp" parent="Pivot" instance=ExtResource("model")]
+
+[node name="InHand" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 2
+last_frame = 15
+path = PackedFloat32Array(4.1, 10.2, -0.387, 0, 0, 30.0, 0.908, 3.78, 12.4, -1.32, 0, 0, 30.0, 1.03, 3.64, 13.0, -1.65, 0, 0, 30.0, 0.95, 3.64, 13.0, -1.65, 0, 0, 30.0, 0.95, 3.64, 13.0, -1.65, 0, 0, 30.0, 0.95, 3.72, 13.0, -1.66, 0, 0, 30.0, 0.95, 3.8, 13.0, -1.66, 0, 0, 30.0, 0.95, 3.64, 13.0, -1.65, 0, 0, 30.0, 0.95, 3.48, 13.0, -1.64, 0, 0, 30.0, 0.95, -1.67, 12.7, 2.08, 0, 0, 30.0, 0.95, -4.28, 12.9, 4.82, 0, 0, 30.0, 0.95, -5.25, 12.9, 5.78, 0, 0, 30.0, 0.95, -4.67, 12.9, 5.47, 0, 0, 30.0, 0.95, -0.747, 12.8, 3.27, 0, 0, 30.0, 0.95)
+on_body = true
+material = ExtResource("paint")
+
+[node name="nut" parent="InHand" instance=ExtResource("nut")]

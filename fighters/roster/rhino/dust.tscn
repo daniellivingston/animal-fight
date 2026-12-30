@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/projectile_model.gd" id="script"]
+[ext_resource type="Shader" path="res://fighters/effects/cloud.gdshader" id="paint"]
+
+[sub_resource type="ShaderMaterial" id="paint"]
+shader = ExtResource("paint")
+shader_parameter/color = Color(0.93, 0.82, 0.6, 1)
+shader_parameter/color_two = Color(0.55, 0.38, 0.22, 1)
+shader_parameter/turns = -5.0
+shader_parameter/puffs = 8.0
+shader_parameter/squash = 0.9
+shader_parameter/closing = 0.35
+
+[sub_resource type="QuadMesh" id="quad"]
+size = Vector2(1.35, 1.15)
+
+[node name="Dust" type="Node3D"]
+script = ExtResource("script")
+lasts = 70
+drop_color = Color(0.86, 0.73, 0.5, 1)
+drop_size = 0.18
+
+[node name="Model" type="MeshInstance3D" parent="."]
+mesh = SubResource("quad")
+material_override = SubResource("paint")

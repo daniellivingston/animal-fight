@@ -1,6 +1,6 @@
 """Snap Judgment: frame data and performance. A long mouth at one end, a long tail at the other, and patience in between."""
 from kin import *
-import tiger_moves as T
+import numpy as np, tiger_moves as T
 from tiger_moves import R, L, H, FR, FL, F2, AIR
 LIMBS = dict(hR=dict(chain=['armR','foreR','handR'], pole=(-.4,.35,1.)), hL=dict(chain=['armL','foreL','handL'], pole=(-.4,.35,1.)), fR=dict(chain=['thighR','shinR','footR'], pole=(.6,.4,1.)), fL=dict(chain=['thighL','shinL','footL'], pole=(.6,.4,1.)))
 BASE = dict(jaw=11., head=(0,0,0))
@@ -22,6 +22,11 @@ def raw():
         up_air=dict(display_name='Jaw Dropper', total_frames=39, landing_lag=9, autocancel_before=4, autocancel_after=32, hitboxes=[hb(8,12,SNOUT,6.6,11.5,84,30.,95.)]),
         down_air=dict(display_name='Case Closed', total_frames=50, landing_lag=15, autocancel_before=4, autocancel_after=44, hitboxes=[hb(15,17,SNOUT,6.4,14.5,275,22.,82.)]),
         up_special=dict(display_name='Breach', total_frames=52, landing_lag=24, motion_start=6, motion_end=26, motion_velocity=(.4,2.15), motion_steer=.8, ends_in_helpless=True, ledge_grab_frame=12, reverse_frame=4, hitboxes=[hb(6,22,SNOUT,6.6,9.,72,56.,74.), hb(6,12,(8,8),6.8,9.,72,56.,74.)]),
+        # holds his mouth open for as long as it takes
+        neutral_special=dict(display_name='Open and Shut Case', total_frames=44, continues_on_landing=True, charge_frame=9, charge_max=120, charge_power=2., charge_trigger=np.array((14.,5.,5.)), hitboxes=[hb(11,13,SNOUT,6.2,10.,361,32.,88.), hb(11,13,(8,5),5.8,10.,361,32.,88.)]),
+        side_special=dict(display_name="You've Been Served", total_frames=54, continues_on_landing=True, low=.6, low_from=8, low_to=26, motion_start=10, motion_end=22, motion_velocity=(2.3,0.), motion_end_speed=.35, one_motion_in_air=True, hitboxes=[dict(grab(12,23,(12,5.5),5.), special_catch=True), dict(grab(12,23,(4,4),5.,near=0), special_catch=True)]),
+        special_throw=dict(display_name='Life Sentence', total_frames=74, held_path=[1,12.5,5.5,0,0,0, 7,12,6.5,0,0,0, 43,12,6.5,0,0,1080, 50,14,8,0,0,1080], hitboxes=[throw(f,2.,60,20.,10.) for f in (17,29,41)]+[throw(50,8.,48,58.,66.)]),
+        down_special=dict(display_name='Lying in Wait', total_frames=50, continues_on_landing=True, charge_frame=9, charge_max=100, charge_power=1.4, charge_speed=.95, low=.42, low_from=6, low_to=10, hitboxes=[hb(13,16,(10,8),7.4,13.,80,46.,80.), hb(13,16,(5,19),7.2,13.,82,46.,80.), hb(14,16,(1.5,27.5),6.4,13.,84,46.,80.)]),
         grab=dict(display_name='Contempt', total_frames=44, hitboxes=[grab(10,13,MID,5.4)]),
         dash_grab=dict(display_name='Hot Pursuit', total_frames=51, motion_start=1, motion_end=12, motion_velocity=(1.6,0.), hitboxes=[grab(12,15,MID,5.2), grab(12,15,(4,5),5.2,near=0)]),
         pummel=dict(display_name='Grind', total_frames=8, hitboxes=[pummel(2,1.8,2.1)]),
@@ -73,6 +78,22 @@ def animate():
     A('dash_grab', [(0,'l',{}), (7,'o',F(dict(root=(-.10,-.20,0)), **gape(-30,6,16))), (12,'x',clamp(-34,.46)), (15,'x',clamp(12,.46)), (28,'s',clamp(10,.16)), (51,'s',{})])
     hold = F(H(.70,.23,.34,g=1), jaw=3., neck=(4,0,0), head=(8,0,0), chest=(3,0,0)); A('hold', 60, lambda t: {**hold, 'neck.0': 4+2*S(t), 'root.1': .004*S(t)}, loop=True); A('pummel', [(0,'l',hold), (2,'x',{**hold, 'head.0': 0., 'head.2': 22., 'jaw': 11.}), (8,'s',hold)])
     A('down_throw', [(0,'l',hold), (8,'o',{**hold, 'root.1': -.10, 'neck.0': 0., 'roll': -30.}), (42,'l',{**hold, **F(H(.30,.40,.24), F2(-1.20,.34,.22)), 'root.1': .02, 'neck.0': 0., 'head.0': 2., 'jaw': 5., 'roll': 1080.}), (44,'x',{**hold, 'root.0': .16, 'jaw': -34., 'head.0': 10., 'roll': 1080.}), (50,'l',{**hold, 'root.0': .16, 'jaw': -24., 'head.0': 8., 'roll': 1080.}), (66,'s',{'roll': 1080.})], tail=.5)
+    # --- specials
+    agape = lambda j=-52, h=30, x=-.18, y=-.20: F(H(.72,.23,.44,g=1), F2(-.72,.10,.36,g=1), dict(root=(x,y,0)), bend(14,5), **gape(j,8,h,4,0,0,2))
+    snap = F(H(.98,.23,.40,g=.9), F2(-1.06,.10,.32,g=.7), dict(root=(.34,-.12,0)), bend(0,2), **gape(17,-4,-2,-2,0,0,-2))
+    A('neutral_special', [(0,'l',{}), (9,'o',agape()), (10,'l',agape(-54,32,-.20)), (11,'x',snap), (15,'l',{**snap, **r.norm(dict(head=(-6,0,0)))}), (24,'o',F(H(.90,.23,.40,g=1), dict(root=(.22,-.10,0)), **gape(12,0,2))), (44,'s',{})], tail=.4)
+    r.anim('neutral_special_charge', 90, lambda t: {**agape(-52+1.5*S(3*t), 30+.8*S(t)), **r.norm(bend(14+10*max(0,S(t))**3*S(6*t),5)), 'chest.0': 3+1.0*S(t)}, loop=True)                     # nothing moves but the breath and, now and then, the tail
+    serve = lambda j, h, x=.10: F(H(.50,.30,.50), F2(-1.36,.14,.40), dict(root=(x,-.44,0)), bend(0,5), **gape(j,6,h,2))
+    A('side_special', [(0,'l',{}), (7,'o',F(H(.66,.23,.42,g=1), F2(-.66,.10,.34,g=1), dict(root=(-.34,-.34,0)), bend(16,3), **gape(2,4,10))), (11,'x',serve(-46,26)), (22,'l',serve(-46,26,.14)), (25,'x',serve(17,0,.16)), (34,'o',F(dict(root=(.12,-.24,0)), **gape(12,0,2))), (54,'s',{})], tail=.5)
+    grip = {**hold, 'jaw': -2., 'neck.0': 2., 'head.0': 6.}; spun = {**grip, **F(H(.30,.40,.24), F2(-1.20,.34,.22)), 'root.1': .03, 'neck.0': 0., 'head.0': 2., 'jaw': -4.}; fling = lambda j, h: F(H(1.0,.50,.36), F2(-.90,.10,.32,g=.8), dict(root=(.20,.10,0), turn=0), bend(0,6), **gape(j,12,h,8,0,0,16))
+    A('special_throw', [(0,'l',grip), (7,'o',{**grip, 'root.1': -.10, 'roll': -20.}), (43,'l',{**spun, 'roll': 1080.}), (47,'o',{**F(dict(root=(-.10,-.24,0)), **gape(-2,-8,-6)), 'roll': 1080.}), (50,'x',{**fling(-46,26), 'roll': 1080.}), (57,'l',{**fling(-34,22), 'roll': 1080.}), (74,'s',{'roll': 1080.})], tail=.5)
+    LOW = dict(hR=(.03,0,.13), hL=(.03,0,-.13), fR=(-.08,0,.10), fL=(-.08,0,-.10), hRg=1, hLg=1, fRg=1, fLg=1, root=(0,-.165,0), neck=(2,0,0), head=(5,0,0), jaw=13.); flat = r.norm(LOW)                      # belly on the ground, eyes just above it
+    def prowl(t):
+        q = r.norm(crawl(.13,.035,13)(t)); o = {**q, **{k: v for k, v in flat.items() if k[0] not in 'hf' or k == 'head.0'}}
+        for n in ('hR','hL','fR','fL'): o[n+'.0'] = q[n+'.0']+flat[n+'.0']; o[n+'.2'] = q.get(n+'.2', 0)+flat[n+'.2']
+        o['root.1'] = -.165+.008*C(2*t); return o
+    A('down_special', [(0,'l',{}), (5,'o',flat), (9,'l',flat), (11,'o',{**flat, 'root.0': -.10, 'root.1': -.18, 'jaw': 6.}), (12,'l',stand(-44,2,20)), (14,'x',stand(17,4,2)), (18,'l',stand(17,4,2)), (24,'o',stand(14,0,-4)), (36,'s',F(dict(root=(.04,-.16,0)), **gape(8,0,0))), (50,'s',{})])
+    r.anim('down_special_charge', 40, prowl, loop=True)
     _r = r; return r
 _r = None
 moves = lambda: place(raw(), animate())

@@ -3,6 +3,77 @@
 [ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
 [ext_resource type="PackedScene" path="res://fighters/roster/gorilla/gorilla.glb" id="model"]
 [ext_resource type="Material" path="res://fighters/roster/gorilla/gorilla_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="Shader" path="res://fighters/effects/waves.gdshader" id="waves"]
+[ext_resource type="Shader" path="res://fighters/effects/quake.gdshader" id="quake"]
+
+[sub_resource type="ShaderMaterial" id="Drum0A"]
+shader = ExtResource("waves")
+shader_parameter/color = Color(1, 0.97, 0.88, 1)
+shader_parameter/edge_color = Color(0.4, 0.36, 0.42, 1)
+shader_parameter/half_angle = 0.72
+
+[sub_resource type="QuadMesh" id="Drum0AQuad"]
+size = Vector2(2.1, 2.1)
+center_offset = Vector3(1.05, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="Drum0B"]
+shader = ExtResource("waves")
+shader_parameter/color = Color(1, 0.97, 0.88, 1)
+shader_parameter/edge_color = Color(0.4, 0.36, 0.42, 1)
+shader_parameter/half_angle = 0.72
+
+[sub_resource type="QuadMesh" id="Drum0BQuad"]
+size = Vector2(2.1, 2.1)
+center_offset = Vector3(1.05, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="Drum1A"]
+shader = ExtResource("waves")
+shader_parameter/color = Color(1, 0.97, 0.88, 1)
+shader_parameter/edge_color = Color(0.4, 0.36, 0.42, 1)
+shader_parameter/half_angle = 0.72
+
+[sub_resource type="QuadMesh" id="Drum1AQuad"]
+size = Vector2(2.1, 2.1)
+center_offset = Vector3(1.05, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="Drum1B"]
+shader = ExtResource("waves")
+shader_parameter/color = Color(1, 0.97, 0.88, 1)
+shader_parameter/edge_color = Color(0.4, 0.36, 0.42, 1)
+shader_parameter/half_angle = 0.72
+
+[sub_resource type="QuadMesh" id="Drum1BQuad"]
+size = Vector2(2.1, 2.1)
+center_offset = Vector3(1.05, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="Drum2A"]
+shader = ExtResource("waves")
+shader_parameter/color = Color(1, 0.97, 0.88, 1)
+shader_parameter/edge_color = Color(0.4, 0.36, 0.42, 1)
+shader_parameter/half_angle = 0.72
+
+[sub_resource type="QuadMesh" id="Drum2AQuad"]
+size = Vector2(2.1, 2.1)
+center_offset = Vector3(1.05, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="Drum2B"]
+shader = ExtResource("waves")
+shader_parameter/color = Color(1, 0.97, 0.88, 1)
+shader_parameter/edge_color = Color(0.4, 0.36, 0.42, 1)
+shader_parameter/half_angle = 0.72
+
+[sub_resource type="QuadMesh" id="Drum2BQuad"]
+size = Vector2(2.1, 2.1)
+center_offset = Vector3(1.05, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="Quake"]
+shader = ExtResource("quake")
+shader_parameter/aspect = 2.46
+shader_parameter/crest = 0.2
+
+[sub_resource type="QuadMesh" id="QuakeQuad"]
+size = Vector2(6.4, 1.3)
 
 [node name="GorillaModel" type="Node3D"]
 script = ExtResource("script")
@@ -12,3 +83,82 @@ material = ExtResource("material")
 unique_name_in_owner = true
 
 [node name="gorilla" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Drum0A" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 11
+last_frame = 22
+path = PackedFloat32Array(1, 17.0, 5, 0, 0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Drum0A"]
+mesh = SubResource("Drum0AQuad")
+material_override = SubResource("Drum0A")
+
+[node name="Drum0B" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 11
+last_frame = 22
+path = PackedFloat32Array(-1, 17.0, 5, 0, 180.0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Drum0B"]
+mesh = SubResource("Drum0BQuad")
+material_override = SubResource("Drum0B")
+
+[node name="Drum1A" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 23
+last_frame = 34
+path = PackedFloat32Array(1, 17.0, 5, 0, 0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Drum1A"]
+mesh = SubResource("Drum1AQuad")
+material_override = SubResource("Drum1A")
+
+[node name="Drum1B" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 23
+last_frame = 34
+path = PackedFloat32Array(-1, 17.0, 5, 0, 180.0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Drum1B"]
+mesh = SubResource("Drum1BQuad")
+material_override = SubResource("Drum1B")
+
+[node name="Drum2A" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 35
+last_frame = 46
+path = PackedFloat32Array(1, 17.0, 5, 0, 0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Drum2A"]
+mesh = SubResource("Drum2AQuad")
+material_override = SubResource("Drum2A")
+
+[node name="Drum2B" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 35
+last_frame = 46
+path = PackedFloat32Array(-1, 17.0, 5, 0, 180.0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Drum2B"]
+mesh = SubResource("Drum2BQuad")
+material_override = SubResource("Drum2B")
+
+[node name="Quake" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"down_special"
+first_frame = 20
+last_frame = 44
+path = PackedFloat32Array(0, 5.9, 7, 0, 0, 0, 1)
+stays = true
+turns = false
+
+[node name="Quad" type="MeshInstance3D" parent="Quake"]
+mesh = SubResource("QuakeQuad")
+material_override = SubResource("Quake")

@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/projectile_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/cobra/skin.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+
+[node name="Skin" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("paint")
+drop_color = Color(0.9, 0.84, 0.66, 1)
+drop_size = 0.16
+
+[node name="Model" parent="." instance=ExtResource("model")]

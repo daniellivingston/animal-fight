@@ -36,6 +36,12 @@ func update() -> void:
 	pass
 
 
+## Called instead of [method update] while hitlag freezes the fighter: a button
+## pressed then would be missed otherwise.
+func listen() -> void:
+	pass
+
+
 ## The fighter touched the ground this frame.
 func on_landed() -> void:
 	fighter.land()

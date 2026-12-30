@@ -63,7 +63,17 @@ func take_hit() -> HitboxData:
 
 ## Where the victim's feet are held, relative to the holder's, in units.
 func victim_offset() -> Vector2:
+	var pose := held_pose()
+	if not pose.is_empty():
+		# By its middle, but not through the floor.
+		var feet := pose[1] - victim.stats.height * 0.5
+		return Vector2(pose[0] * fighter.facing, maxf(feet, 0.0) if fighter.grounded else feet)
 	return Vector2((fighter.stats.half_width() + victim.stats.half_width()) * fighter.facing, 0.0)
+
+
+## How a special hold has the victim: x, y, z, tilt and roll (see [method MoveData.held_at]), or empty.
+func held_pose() -> PackedFloat32Array:
+	return PackedFloat32Array()
 
 
 ## Carries the victim along. Called by the fighter after it moves.

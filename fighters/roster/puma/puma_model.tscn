@@ -3,6 +3,21 @@
 [ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
 [ext_resource type="PackedScene" path="res://fighters/roster/puma/puma.glb" id="model"]
 [ext_resource type="Material" path="res://fighters/roster/puma/puma_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="Shader" path="res://fighters/effects/dash.gdshader" id="dash"]
+[ext_resource type="Shader" path="res://fighters/effects/slash.gdshader" id="slash"]
+
+[sub_resource type="ShaderMaterial" id="Passing"]
+shader = ExtResource("dash")
+
+[sub_resource type="QuadMesh" id="PassingQuad"]
+size = Vector2(3.2, 1.0)
+
+[sub_resource type="ShaderMaterial" id="Cut"]
+shader = ExtResource("slash")
+
+[sub_resource type="QuadMesh" id="CutQuad"]
+size = Vector2(4.4, 2.0)
 
 [node name="PumaModel" type="Node3D"]
 script = ExtResource("script")
@@ -12,3 +27,26 @@ material = ExtResource("material")
 unique_name_in_owner = true
 
 [node name="puma" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Passing" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"side_special"
+first_frame = 9
+last_frame = 21
+path = PackedFloat32Array(-13.0, 6, 3, 0, 0, 0, 1)
+
+[node name="Quad" type="MeshInstance3D" parent="Passing"]
+mesh = SubResource("PassingQuad")
+material_override = SubResource("Passing")
+
+[node name="Cut" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"side_special"
+first_frame = 21
+last_frame = 31
+path = PackedFloat32Array(-17.0, 7.5, 7, 0, 0, 0, 1)
+stays = true
+
+[node name="Quad" type="MeshInstance3D" parent="Cut"]
+mesh = SubResource("CutQuad")
+material_override = SubResource("Cut")

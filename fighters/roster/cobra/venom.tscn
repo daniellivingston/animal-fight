@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/projectile_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/cobra/venom.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+
+[node name="Venom" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("paint")
+follows_path = true
+drop_color = Color(0.72, 0.86, 0.2, 1)
+drop_size = 0.1
+
+[node name="Model" parent="." instance=ExtResource("model")]

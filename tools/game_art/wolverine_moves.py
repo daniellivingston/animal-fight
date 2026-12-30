@@ -20,6 +20,9 @@ def raw():
         up_air=dict(display_name='Fly Into a Rage', total_frames=31, landing_lag=7, autocancel_before=4, autocancel_after=25, hitboxes=[hb(6,9,('jaw',2,1),6.2,8.5,84,28.,96.)]),
         down_air=dict(display_name='Drop the Bomb', total_frames=46, landing_lag=16, autocancel_before=4, motion_start=11, motion_end=26, motion_velocity=(.5,-2.5), hitboxes=[hb(11,26,(3,1),6.,11.5,70,38.,80.)]),
         up_special=dict(display_name='Fly Off the Handle', total_frames=40, landing_lag=20, motion_start=5, motion_end=21, motion_velocity=(.75,2.3), motion_steer=.7, ends_in_helpless=True, ledge_grab_frame=10, reverse_frame=3, hitboxes=[hb(5,20,(4,9),7.4,8.5,62,56.,76.)]),
+        neutral_special=dict(display_name='Raise a Stink', total_frames=46, continues_on_landing=True, projectiles=[dict(spawn_frame=17, offset=(12,6.5), velocity=(1.3,.10), drag=.10, lifetime=150, max_alive=1, rehit=34, solid=False, scene='musk', hit=dict(radius=8., damage=2., angle=70, base_knockback=0., knockback_growth=100., set_knockback=26.))], hitboxes=[]),
+        side_special=dict(display_name='Throw a Fit', total_frames=48, continues_on_landing=True, loop_from=8, loop_to=15, loop_rehits=True, charge_max=80, motion_start=6, motion_end=15, motion_velocity=(1.0,0.), gravity_during_motion=True, motion_end_speed=.6, one_motion_in_air=True, hitboxes=[hb(9,10,('handR',1.5,0),5.2,1.3,14,0.,100.,near=.5,set_knockback=36.), hb(13,14,('handL',1.5,0),5.2,1.3,14,0.,100.,near=.5,set_knockback=36.,group=1), hb(20,22,(9.5,6),6.4,5.,42,52.,96.,group=2), hb(20,22,(3,5),5.4,5.,42,52.,96.,group=2)]),
+        down_special=dict(display_name='See Red', total_frames=50, continues_on_landing=True, condition_frame=24, self_damage=8., rage=360, rage_speed=1.2, rage_power=1.25, hitboxes=[]),
         grab=dict(display_name='Hold a Grudge', total_frames=34, hitboxes=[grab(6,7,('jaw',2.5,0),4.8)]),
         dash_grab=dict(display_name='Pick a Fight', total_frames=41, motion_start=1, motion_end=9, motion_velocity=(1.8,0.), hitboxes=[grab(8,10,('jaw',2.5,0),4.6)]),
         pummel=dict(display_name='Gnash', total_frames=5, hitboxes=[pummel(1,1.2,1.7)]),
@@ -41,6 +44,16 @@ def animate():
     A('down_air', [(0,'l',F(AIR)), (8,'o',F(AIR, H(.44,.60,.30), F2(-.50,.44,.24), dict(root=(0,.26,0)), hips=(20,0,0), chest=(-10,0,0), jaw=4)), (11,'x',{**bore, 'roll': 0.}), (26,'l',{**bore, 'roll': 900.}), (34,'s',{**F(AIR), 'roll': 1080.}), (46,'l',{**F(AIR), 'roll': 1080.})], tail=.5)
     cork = F(AIR, H(1.30,.66,.12), F2(-1.36,.30,.14,k=-60), dict(root=(.10,.14,0)), hips=(52,0,0), neck=(-6,0,0), head=(-4,0,0), jaw=-22)
     A('up_special', [(0,'l',{}), (4,'o',F(F2(-.66,.10,.28,g=1), dict(root=(-.10,-.34,0)), jaw=6)), (6,'x',cork), (20,'l',{**cork, 'roll': 1080.}), (28,'s',{**F(AIR), 'roll': 1080.}), (40,'s',{**F(AIR), 'roll': 1080., 'hips.0': -8.})], tail=.6)
+    # --- specials
+    rump = lambda y, h, t: F(H(.80,.23,.30,g=1), F2(-.62,.10,.34,g=1), dict(root=(.06,y,0), tail1=(t,0,0), tail2=(-10,0,0)), turn=180., hips=(h,0,0), chest=(4,0,0), neck=(4,30,0), head=(4,34,0), jaw=6)                    # rear first, looking back over the shoulder
+    A('neutral_special', [(0,'l',{}), (8,'o',rump(-.06,-6,-20)), (13,'o',rump(-.12,-10,-50)), (17,'x',rump(.0,-20,-84)), (22,'l',rump(.0,-20,-80)), (24,'l',rump(-.04,-17,-80)), (26,'l',rump(.0,-20,-80)), (36,'s',{'turn': 340.}), (46,'s',{'turn': 360.})], tail=.5)
+    r1 = F(R(.40,.98,.50), L(1.10,.34,.20), F2(-.62,.10,.28,g=1), dict(root=(.02,.04,0)), hips=(36,0,0), chest=(0,-18,0), neck=(-16,0,0), head=(-10,8,0), jaw=-16); r2 = F(R(1.52,.62,.02), L(.50,.96,.44), F2(-.62,.10,.28,g=1), dict(root=(.14,.04,0)), hips=(30,0,0), chest=(0,20,0), neck=(-14,0,0), head=(-8,-8,0), jaw=-26)
+    l1 = F(L(.40,.98,.50), R(1.10,.34,.20), F2(-.66,.10,.28,g=1), dict(root=(.04,.06,0)), hips=(36,0,0), chest=(0,18,0), neck=(-16,0,0), head=(-10,-8,0), jaw=-16); l2 = F(L(1.52,.62,.02), R(.50,.96,.44), F2(-.66,.10,.28,g=1), dict(root=(.14,.04,0)), hips=(30,0,0), chest=(0,-20,0), neck=(-14,0,0), head=(-8,8,0), jaw=-26)
+    both = lambda x, y, h, j=-26: F(H(x,y,.10), F2(-.80,.10,.28,g=1), dict(root=(.34,-.04,0)), hips=(h,0,0), chest=(-6,0,0), jaw=j)
+    A('side_special', [(0,'l',{}), (5,'o',l2), (8,'l',r1), (9,'x',r2), (12,'l',l1), (13,'x',l2), (16,'l',r1), (18,'o',F(H(.10,1.16,.60), F2(-.62,.10,.28,g=1), dict(root=(-.10,.10,0)), hips=(48,0,0), neck=(-20,0,0), head=(-10,0,0), jaw=-16)), (20,'x',both(1.70,.60,6)), (24,'l',both(1.50,.24,-4,-20)), (32,'o',F(H(1.0,.23,.26,g=.7), dict(root=(.16,-.08,0)), jaw=4)), (48,'s',{})], tail=.5)
+    stamp = lambda s: F(({**R(.62,.62,.36), **L(.54,.23,.36,g=1)} if s else {**L(.62,.62,.36), **R(.54,.23,.36,g=1)}), F2(-.74,.10,.32,g=1), dict(root=(0,.0,0)), chest=(4,0,8 if s else -8), neck=(4,0,0), head=(0,0,-10 if s else 10), jaw=0)
+    blow = lambda z: F(H(.74,1.02,.86), F2(-.56,.10,.32,g=1), dict(root=(.02,.10,0), tail1=(-40,0,0)), hips=(52,0,0), chest=(8,0,0), neck=(2,0,0), head=(16,0,z), jaw=-30)
+    A('down_special', [(0,'l',{}), (4,'o',stamp(1)), (8,'x',stamp(0)), (12,'x',stamp(1)), (16,'x',stamp(0)), (20,'o',F(dict(root=(0,-.24,0)), chest=(-4,0,0), neck=(-8,0,0), head=(-10,0,0), jaw=10)), (24,'x',blow(0))]+[(24+2*i,'l',blow(9*(-1)**i*(1-i/9))) for i in range(1, 8)]+[(50,'s',{})], tail=.5)
     _r = r; return r
 _r = None
 moves = lambda: place(raw(), animate())

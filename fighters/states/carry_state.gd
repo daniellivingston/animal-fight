@@ -47,9 +47,8 @@ func on_landed() -> void:
 	pass
 
 
-func victim_offset() -> Vector2:
-	var at := move.held_at(1)
-	return Vector2(at.x * fighter.facing, at.y)
+func held_pose() -> PackedFloat32Array:
+	return move.held_at(0)
 
 
 func pull_frames() -> int:

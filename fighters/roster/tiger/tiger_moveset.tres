@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]
 [ext_resource type="Script" path="res://combat/move_data.gd" id="move"]
 [ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]
+[ext_resource type="Script" path="res://combat/move_motion.gd" id="motion"]
 
 [sub_resource type="Resource" id="jab_0"]
 script = ExtResource("hitbox")
@@ -357,6 +358,132 @@ ends_in_helpless = true
 ledge_grab_frame = 10
 reverse_frame = 3
 
+[sub_resource type="Resource" id="neutral_special_0"]
+script = ExtResource("hitbox")
+start_frame = 16
+end_frame = 19
+offset = Vector2(13, 9)
+radius = 8.0
+damage = 4.2
+angle = 361
+base_knockback = 0.0
+knockback_growth = 0.0
+stun = 44
+
+[sub_resource type="Resource" id="neutral_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 16
+end_frame = 19
+offset = Vector2(5, 9)
+radius = 7.0
+damage = 4.2
+angle = 361
+base_knockback = 0.0
+knockback_growth = 0.0
+stun = 44
+
+[sub_resource type="Resource" id="neutral_special"]
+script = ExtResource("move")
+display_name = "Distant Deeps"
+total_frames = 46
+hitboxes = Array[ExtResource("hitbox")]([SubResource("neutral_special_0"), SubResource("neutral_special_1")])
+continues_on_landing = true
+
+[sub_resource type="Resource" id="side_special_0"]
+script = ExtResource("hitbox")
+start_frame = 11
+end_frame = 27
+offset = Vector2(12, 7)
+radius = 5.8
+damage = 9.5
+angle = 72
+base_knockback = 52.0
+knockback_growth = 62.0
+
+[sub_resource type="Resource" id="side_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 11
+end_frame = 27
+offset = Vector2(4, 7)
+radius = 5.4
+damage = 9.5
+angle = 72
+base_knockback = 52.0
+knockback_growth = 62.0
+
+[sub_resource type="Resource" id="side_special"]
+script = ExtResource("move")
+display_name = "Seize the Fire"
+total_frames = 54
+hitboxes = Array[ExtResource("hitbox")]([SubResource("side_special_0"), SubResource("side_special_1")])
+landing_lag = 20
+act_on_hit = true
+motion_start = 10
+motion_end = 26
+motion_velocity = Vector2(2.15, 1)
+gravity_during_motion = true
+motion_end_speed = 0.7
+one_motion_in_air = true
+
+[sub_resource type="Resource" id="down_special_0"]
+script = ExtResource("hitbox")
+start_frame = 18
+end_frame = 36
+offset = Vector2(9, 1)
+radius = 6.2
+damage = 11.7
+angle = 58
+base_knockback = 46.0
+knockback_growth = 76.0
+
+[sub_resource type="Resource" id="down_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 18
+end_frame = 36
+offset = Vector2(2, 5)
+radius = 5.6
+damage = 11.7
+angle = 58
+base_knockback = 46.0
+knockback_growth = 76.0
+
+[sub_resource type="Resource" id="down_special_motion_0"]
+script = ExtResource("motion")
+start_frame = 6
+end_frame = 9
+velocity = Vector2(0.6, 2.1)
+gravity = 0.0
+
+[sub_resource type="Resource" id="down_special_motion_1"]
+script = ExtResource("motion")
+start_frame = 10
+end_frame = 13
+velocity = Vector2(0.6, 1.45)
+gravity = 0.0
+
+[sub_resource type="Resource" id="down_special_motion_2"]
+script = ExtResource("motion")
+start_frame = 14
+end_frame = 17
+velocity = Vector2(0.6, 0.7)
+gravity = 0.0
+
+[sub_resource type="Resource" id="down_special"]
+script = ExtResource("move")
+display_name = "Threw Down Their Spears"
+total_frames = 58
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_special_0"), SubResource("down_special_1")])
+more_motions = Array[ExtResource("motion")]([SubResource("down_special_motion_0"), SubResource("down_special_motion_1"), SubResource("down_special_motion_2")])
+landing_lag = 20
+air_from = 14
+motion_start = 18
+motion_end = 36
+motion_velocity = Vector2(1.7, -2.7)
+motion_end_speed = 0.5
+
 [sub_resource type="Resource" id="grab_0"]
 script = ExtResource("hitbox")
 start_frame = 6
@@ -503,6 +630,9 @@ forward_air = SubResource("forward_air")
 back_air = SubResource("back_air")
 up_air = SubResource("up_air")
 down_air = SubResource("down_air")
+neutral_special = SubResource("neutral_special")
+side_special = SubResource("side_special")
+down_special = SubResource("down_special")
 up_special = SubResource("up_special")
 grab = SubResource("grab")
 dash_grab = SubResource("dash_grab")

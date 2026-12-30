@@ -421,6 +421,187 @@ ends_in_helpless = true
 ledge_grab_frame = 12
 reverse_frame = 4
 
+[sub_resource type="Resource" id="neutral_special_0"]
+script = ExtResource("hitbox")
+start_frame = 11
+end_frame = 13
+offset = Vector2(16, 4.5)
+radius = 6.2
+damage = 10.1
+angle = 361
+base_knockback = 32.0
+knockback_growth = 88.0
+
+[sub_resource type="Resource" id="neutral_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 11
+end_frame = 13
+offset = Vector2(8, 5)
+radius = 5.8
+damage = 10.1
+angle = 361
+base_knockback = 32.0
+knockback_growth = 88.0
+
+[sub_resource type="Resource" id="neutral_special"]
+script = ExtResource("move")
+display_name = "Open and Shut Case"
+total_frames = 44
+hitboxes = Array[ExtResource("hitbox")]([SubResource("neutral_special_0"), SubResource("neutral_special_1")])
+continues_on_landing = true
+charge_frame = 9
+charge_max = 120
+charge_power = 2.0
+charge_trigger = Vector3(14, 5, 5)
+
+[sub_resource type="Resource" id="side_special_0"]
+script = ExtResource("hitbox")
+start_frame = 12
+end_frame = 23
+offset = Vector2(12, 5.5)
+radius = 5.0
+grab = true
+special_catch = true
+
+[sub_resource type="Resource" id="side_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 12
+end_frame = 23
+offset = Vector2(5.5, 5)
+radius = 5.0
+grab = true
+special_catch = true
+
+[sub_resource type="Resource" id="side_special_2"]
+script = ExtResource("hitbox")
+id = 2
+start_frame = 12
+end_frame = 23
+offset = Vector2(4, 4)
+radius = 5.0
+grab = true
+special_catch = true
+
+[sub_resource type="Resource" id="side_special"]
+script = ExtResource("move")
+display_name = "You've Been Served"
+total_frames = 54
+hitboxes = Array[ExtResource("hitbox")]([SubResource("side_special_0"), SubResource("side_special_1"), SubResource("side_special_2")])
+continues_on_landing = true
+low = 0.6
+low_from = 8
+low_to = 26
+motion_start = 10
+motion_end = 22
+motion_velocity = Vector2(2.3, 0)
+motion_end_speed = 0.35
+one_motion_in_air = true
+
+[sub_resource type="Resource" id="special_throw_0"]
+script = ExtResource("hitbox")
+start_frame = 17
+end_frame = 17
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 2.0
+angle = 60
+base_knockback = 20.0
+knockback_growth = 10.0
+
+[sub_resource type="Resource" id="special_throw_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 29
+end_frame = 29
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 2.0
+angle = 60
+base_knockback = 20.0
+knockback_growth = 10.0
+
+[sub_resource type="Resource" id="special_throw_2"]
+script = ExtResource("hitbox")
+id = 2
+start_frame = 41
+end_frame = 41
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 2.0
+angle = 60
+base_knockback = 20.0
+knockback_growth = 10.0
+
+[sub_resource type="Resource" id="special_throw_3"]
+script = ExtResource("hitbox")
+id = 3
+start_frame = 50
+end_frame = 50
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 8.1
+angle = 48
+base_knockback = 58.0
+knockback_growth = 66.0
+
+[sub_resource type="Resource" id="special_throw"]
+script = ExtResource("move")
+display_name = "Life Sentence"
+total_frames = 74
+hitboxes = Array[ExtResource("hitbox")]([SubResource("special_throw_0"), SubResource("special_throw_1"), SubResource("special_throw_2"), SubResource("special_throw_3")])
+held_path = PackedFloat32Array(1, 12.5, 5.5, 0, 0, 0, 7, 12, 6.5, 0, 0, 0, 43, 12, 6.5, 0, 0, 1080, 50, 14, 8, 0, 0, 1080)
+
+[sub_resource type="Resource" id="down_special_0"]
+script = ExtResource("hitbox")
+start_frame = 13
+end_frame = 16
+offset = Vector2(10, 8)
+radius = 7.4
+damage = 13.1
+angle = 80
+base_knockback = 46.0
+knockback_growth = 80.0
+
+[sub_resource type="Resource" id="down_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 13
+end_frame = 16
+offset = Vector2(5, 19)
+radius = 7.2
+damage = 13.1
+angle = 82
+base_knockback = 46.0
+knockback_growth = 80.0
+
+[sub_resource type="Resource" id="down_special_2"]
+script = ExtResource("hitbox")
+id = 2
+start_frame = 14
+end_frame = 16
+offset = Vector2(1.5, 27.5)
+radius = 6.4
+damage = 13.1
+angle = 84
+base_knockback = 46.0
+knockback_growth = 80.0
+
+[sub_resource type="Resource" id="down_special"]
+script = ExtResource("move")
+display_name = "Lying in Wait"
+total_frames = 50
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_special_0"), SubResource("down_special_1"), SubResource("down_special_2")])
+continues_on_landing = true
+charge_frame = 9
+charge_max = 100
+charge_power = 1.4
+charge_speed = 0.95
+low = 0.42
+low_from = 6
+low_to = 10
+
 [sub_resource type="Resource" id="grab_0"]
 script = ExtResource("hitbox")
 start_frame = 10
@@ -576,7 +757,11 @@ forward_air = SubResource("forward_air")
 back_air = SubResource("back_air")
 up_air = SubResource("up_air")
 down_air = SubResource("down_air")
+neutral_special = SubResource("neutral_special")
+side_special = SubResource("side_special")
+down_special = SubResource("down_special")
 up_special = SubResource("up_special")
+special_throw = SubResource("special_throw")
 grab = SubResource("grab")
 dash_grab = SubResource("dash_grab")
 pummel = SubResource("pummel")

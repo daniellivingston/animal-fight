@@ -116,6 +116,27 @@ def mog():
     s.J = J; s.parent = dict(hips=None, chest='hips', neck='chest', head='neck', armR='chest', armL='chest', foreR='armR', foreL='armL', tail1='hips', tail2='tail1'); s.height, s.top, s.head, s.sig = 19.5, 1.94, '-.10,1.44,1.7', .04
     return s.build(.0092).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.35, contrast=1.05, clump=.050, clump_h=.004, chisel=.55, tip_v=.08, dab_h=.02, furry=('fur','white','cheek','bridge','chin')).merge()
 
+def joey():
+    """Junior: what looks out of Jab Hopkins' pouch. Legs folded, since they stay in there."""
+    s = Pal(dict(fur='#c9733f', cream='#f4dcb8', dark='#2a1a16', pad='#4b2c22', nose='#1c1413', gum='#3d1417', pink='#e2a596', tongue='#c4605c')); b = s.both
+    J = dict(hips=(-.02,.26,0), chest=(.0,.52,0), neck=(.03,.76,0), head=(.06,.90,0))
+    s.tag = 'body'; s.at('hips').ell((-.02,.24,0),(.23,.25,.21), k=.10); s.at('chest').cone((-.02,.36,0),(.02,.64,0),.200,.170, k=.10); s.ell((.11,.50,0),(.10,.22,.12), k=.05, col='cream'); s.at('neck').cone((.02,.66,0),(.05,.86,0),.135,.115, k=.07)
+    for z in (1,-1):
+        q = Q(z); J['arm'+q], J['fore'+q] = (.05,.66,z*.17), (.20,.56,z*.25); s.tag = 'arm'; s.at('arm'+q).cone((.05,.66,z*.17),(.20,.56,z*.25),.075,.060, k=.05); s.at('fore'+q).cone((.20,.56,z*.25),(.42,.74,z*.23),.062,.056, k=.04); s.ell((.465,.785,z*.225),(.108,.102,.100), k=.025, col='pad')
+        [s.ell((.535,.825,z*.225+(i-1)*.060),(.046,.056,.034), k=.010, col='pad') for i in range(3)]
+    s.tag = 'head'; s.at('head')
+    with s.frame((.08,1.04,0),(0,0,-4),1.22):
+        s.mark('head'); s.ell((0,.03,0),(.170,.160,.150), k=.05); s.chain([(.08,.0,0,.110),(.20,-.035,0,.082),(.265,-.045,0,.066)], k=.05); s.chain([(.06,-.080,0,.060),(.17,-.108,0,.048),(.25,-.108,0,.034)], k=.02, col='cream'); s.ell((.255,-.060,0),(.070,.038,.062), k=.03, col='cream'); s.ell((.318,-.020,0),(.030,.034,.046), k=.014, col='nose')
+        b(lambda z: s.chain([(.330,-.080,0,.009),(.27,-.092,z*.050,.010),(.17,-.070,z*.086,.008)], k=.008, col='gum', op='cut'))
+        b(lambda z: s.ell((.110,.052,z*.108),(.046,.044,.038), k=.016, col='dark', op='cut')); b(lambda z: s.eye((.098,.050,z*.094),.052,(.8,-.02,z*.65),'#6b3a18', psize=.62)); b(lambda z: s.cone((.168,.098,z*.060),(.076,.112,z*.124),.022,.020, k=.010))
+        for z in (1,-1):
+            with s.frame((-.06,.13,z*.085),(z*30,z*35,10)): s.chain([(0,-.02,0,.046),(0,.16,0,.080),(0,.38,0,.016)], k=.02, flat=((1,0,0),.42)); s.chain([(.036,.06,0,.024),(.040,.17,0,.046),(.030,.31,0,.012)], k=.012, col='pink', op='cut')
+    def pat(s, V, N, C):
+        x, y, z = V.T; n = noise3(V, 3, 2); f = np.clip(s.reg['fur'], 0, 1)*(1-np.clip(s.reg['cream']+s.reg['pad']+s.reg['dark'], 0, 1)); C = mixc(C, hexc('#8d4526'), smooth(.3,.95,N[:,1]+.4*n)*smooth(.02,-.2,x)*.6*f)
+        return mixc(C, s.pal['cream'], smooth(.25,.7,N[:,0]+.2*n)*smooth(.13,.08,np.abs(z))*smooth(.86,.70,y)*f)
+    s.J = J; s.parent = dict(hips=None, chest='hips', neck='chest', head='neck', armR='chest', armL='chest', foreR='armR', foreL='armL'); s.height, s.top, s.head, s.sig = 9.0, 1.40, '.05,1.0,1.4', .04
+    return s.build(.0072).paint(pattern=pat, dab=.055, dab_v=.045, dab_n=.35, contrast=.85, clump=.050, clump_h=.008, chisel=.25, tip_v=.12, dab_h=.016, furry=('fur','cream')).merge()
+
 def huss():
     s = Pal(dict(fur='#f6efe6', pink='#eda3a0', ear='#f0a9a4', dark='#1c1416', nose='#e58a8a', mouth='#b5545c', digit='#ffffff', claw='#f3d6d0', shade='#e7d6c8'))
     J = dict(hips=(-.02,.34,0), spine=(-.01,.52,0), chest=(.01,.74,0), head=(.04,.95,0), six=(.46,.86,.46), seven=(.46,.86,-.46)); s.tag = 'body'

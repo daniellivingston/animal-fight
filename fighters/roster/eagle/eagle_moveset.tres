@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]
 [ext_resource type="Script" path="res://combat/move_data.gd" id="move"]
 [ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]
+[ext_resource type="Script" path="res://combat/move_motion.gd" id="motion"]
 
 [sub_resource type="Resource" id="jab_0"]
 script = ExtResource("hitbox")
@@ -444,6 +445,175 @@ ends_in_helpless = true
 ledge_grab_frame = 11
 reverse_frame = 4
 
+[sub_resource type="Resource" id="neutral_special_0"]
+script = ExtResource("hitbox")
+start_frame = 11
+end_frame = 20
+offset = Vector2(12, 8)
+radius = 9.0
+damage = 0.0
+wind = Vector2(0.55, 0)
+reflects = true
+group = 0
+
+[sub_resource type="Resource" id="neutral_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 11
+end_frame = 20
+offset = Vector2(26, 8)
+radius = 8.0
+damage = 0.0
+wind = Vector2(0.4, 0)
+reflects = true
+group = 0
+
+[sub_resource type="Resource" id="neutral_special_2"]
+script = ExtResource("hitbox")
+id = 2
+start_frame = 25
+end_frame = 34
+offset = Vector2(12, 8)
+radius = 9.0
+damage = 0.0
+wind = Vector2(0.55, 0)
+reflects = true
+group = 1
+
+[sub_resource type="Resource" id="neutral_special_3"]
+script = ExtResource("hitbox")
+id = 3
+start_frame = 25
+end_frame = 34
+offset = Vector2(26, 8)
+radius = 8.0
+damage = 0.0
+wind = Vector2(0.4, 0)
+reflects = true
+group = 1
+
+[sub_resource type="Resource" id="neutral_special"]
+script = ExtResource("move")
+display_name = "Blown Away"
+total_frames = 50
+hitboxes = Array[ExtResource("hitbox")]([SubResource("neutral_special_0"), SubResource("neutral_special_1"), SubResource("neutral_special_2"), SubResource("neutral_special_3")])
+continues_on_landing = true
+
+[sub_resource type="Resource" id="side_special_0"]
+script = ExtResource("hitbox")
+start_frame = 12
+end_frame = 23
+offset = Vector2(8, 6)
+radius = 5.4
+grab = true
+special_catch = true
+
+[sub_resource type="Resource" id="side_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 12
+end_frame = 23
+offset = Vector2(1, 7)
+radius = 5.0
+grab = true
+special_catch = true
+
+[sub_resource type="Resource" id="side_special"]
+script = ExtResource("move")
+display_name = "Steal the Show"
+total_frames = 54
+hitboxes = Array[ExtResource("hitbox")]([SubResource("side_special_0"), SubResource("side_special_1")])
+continues_on_landing = true
+motion_start = 10
+motion_end = 23
+motion_velocity = Vector2(2.5, 0)
+motion_end_speed = 0.35
+one_motion_in_air = true
+
+[sub_resource type="Resource" id="special_throw_0"]
+script = ExtResource("hitbox")
+start_frame = 36
+end_frame = 36
+offset = Vector2(6, 8)
+radius = 4.0
+damage = 12.0
+angle = 285
+base_knockback = 34.0
+knockback_growth = 52.0
+
+[sub_resource type="Resource" id="special_throw"]
+script = ExtResource("move")
+display_name = "Drop the Curtain"
+total_frames = 58
+hitboxes = Array[ExtResource("hitbox")]([SubResource("special_throw_0")])
+motion_start = 8
+motion_end = 33
+motion_velocity = Vector2(0.45, 1.75)
+motion_end_speed = 0.3
+held_path = PackedFloat32Array(1, 11, 6, 0, 0, 0, 7, 9, 4, 0, 0, 0, 13, 5, -3, 0, 0, 0, 19, 3, -7, 0, 0, 0, 36, 3, -8, 0, 0, 0)
+
+[sub_resource type="Resource" id="down_special_0"]
+script = ExtResource("hitbox")
+start_frame = 17
+end_frame = 34
+offset = Vector2(5, 4)
+radius = 6.4
+damage = 11.4
+angle = 52
+base_knockback = 46.0
+knockback_growth = 78.0
+
+[sub_resource type="Resource" id="down_special_1"]
+script = ExtResource("hitbox")
+id = 1
+start_frame = 17
+end_frame = 34
+offset = Vector2(-1, 8)
+radius = 5.6
+damage = 11.4
+angle = 52
+base_knockback = 46.0
+knockback_growth = 78.0
+
+[sub_resource type="Resource" id="down_special_motion_0"]
+script = ExtResource("motion")
+start_frame = 4
+end_frame = 9
+velocity = Vector2(0.3, 2.8)
+gravity = 0.0
+
+[sub_resource type="Resource" id="down_special_motion_1"]
+script = ExtResource("motion")
+start_frame = 10
+end_frame = 13
+velocity = Vector2(0.1, 1)
+gravity = 0.0
+
+[sub_resource type="Resource" id="down_special_motion_2"]
+script = ExtResource("motion")
+start_frame = 14
+end_frame = 16
+velocity = Vector2(0, 0)
+gravity = 0.0
+
+[sub_resource type="Resource" id="down_special"]
+script = ExtResource("move")
+display_name = "Cliffhanger"
+total_frames = 62
+hitboxes = Array[ExtResource("hitbox")]([SubResource("down_special_0"), SubResource("down_special_1")])
+more_motions = Array[ExtResource("motion")]([SubResource("down_special_motion_0"), SubResource("down_special_motion_1"), SubResource("down_special_motion_2")])
+landing_lag = 22
+air_from = 11
+charge_frame = 14
+charge_max = 50
+charge_power = 1.35
+charge_hover = true
+motion_start = 17
+motion_end = 34
+motion_aim_speed = 3.1
+motion_aim_default = Vector2(0.75, -1)
+motion_end_speed = 0.35
+
 [sub_resource type="Resource" id="grab_0"]
 script = ExtResource("hitbox")
 start_frame = 7
@@ -590,7 +760,11 @@ forward_air = SubResource("forward_air")
 back_air = SubResource("back_air")
 up_air = SubResource("up_air")
 down_air = SubResource("down_air")
+neutral_special = SubResource("neutral_special")
+side_special = SubResource("side_special")
+down_special = SubResource("down_special")
 up_special = SubResource("up_special")
+special_throw = SubResource("special_throw")
 grab = SubResource("grab")
 dash_grab = SubResource("dash_grab")
 pummel = SubResource("pummel")

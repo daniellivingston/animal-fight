@@ -37,6 +37,11 @@ def moves():
         up_air=dict(display_name='Headline', total_frames=42, landing_lag=9, autocancel_before=4, autocancel_after=34, hitboxes=[hb(8,12,2.5,20.5,7.,13.,80,30.,95.)]),
         down_air=dict(display_name='Put Your Foot Down', total_frames=52, landing_lag=16, autocancel_before=4, autocancel_after=45, hitboxes=[hb(14,17,-1,-1,6.6,16.,270,25.,80.)]),
         up_special=dict(display_name='Swing State', total_frames=55, landing_lag=25, motion_start=4, motion_end=40, motion_velocity=(0.,.92), motion_steer=1.3, ends_in_helpless=True, ledge_grab_frame=12, reverse_frame=2, hitboxes=[hb(6,40,0,12,9.4,7.,50,50.,80.)]),
+        # drums on his chest, and the next hit has it coming
+        neutral_special=dict(display_name='Pound for Pound', total_frames=60, continues_on_landing=True, boost=1.3, boost_frame=46, hitboxes=[hb(f,f+2,x,10,7.,3.,361,38.,30.,away=True,group=g) for g, f in enumerate((11,23,35)) for x in (8,-8)]),
+        side_special=dict(display_name='Carry-On', total_frames=50, continues_on_landing=True, motion_start=8, motion_end=16, motion_velocity=(1.5,0.), motion_end_speed=.4, one_motion_in_air=True, hitboxes=[dict(grab(13,16,14.5,8,5.6), special_catch=True), dict(grab(13,16,5,8,5.6), special_catch=True)]),
+        special_throw=dict(display_name='Lost Luggage', total_frames=42, carry_speed=1.0, held_path=[1,0,10,-7,-84,0, 9,-9,13,-5,-110,0, 17,15,13,0,-50,0], hitboxes=[hb(17,17,6,8,4,13.,40,62.,70.)]),
+        down_special=dict(display_name='Ground Rules', total_frames=60, continues_on_landing=True, hitboxes=[hb(20,22,9,4,6.4,14.,78,50.,78.)]+[hb(a,b,sg*x,1.5,4.6,d,80,k,60.,only_grounded=True,away=True) for a, b, x, d, k in ((20,21,11,12.,56.), (22,24,18,10.,52.), (25,27,25,8.,48.)) for sg in (1,-1)]),
         grab=dict(display_name='Come Here', total_frames=38, hitboxes=[grab(8,10,14.5,9,6.2), grab(8,10,5,9,6.2)]),
         dash_grab=dict(display_name='Open Arms', total_frames=47, motion_start=1, motion_end=10, motion_velocity=(1.3,0.), hitboxes=[grab(11,13,15.5,8,5.4), grab(11,13,3,8,5.4)]),
         pummel=dict(display_name='Meeting of Minds', total_frames=7, hitboxes=[dict(start_frame=2, end_frame=2, damage=1.6, hitlag_multiplier=2.05)]),
@@ -118,5 +123,25 @@ def animate(r=None):
     A('back_throw', 38, [(0,'l',HOLD), (5,'s',D(HOLD, H(1.30,1.35,.30), hips=26, root=(-.02,.06,0))), (10,'l',D(H(.34,2.95,.40), F2(-.60,.16,.48), hips=46, chest=8, root=(.0,.22,0), neck=-4, head=(-6,0,0), jaw=0)), (15,'l',D(H(-.62,2.70,.42,p=(.2,.6,1)), F2(-.60,.16,.50), hips=58, chest=22, root=(-.02,.16,0), neck=10, head=(10,0,0), jaw=-8)), (19,'l',D(H(-1.40,1.75,.44,p=(.2,.8,.9)), F2(-.56,.16,.52), hips=62, chest=26, root=(.06,.02,0), neck=2, head=(2,0,0), jaw=-14)), (25,'o',D(H(-1.32,1.55,.46,p=(.2,.8,.9)), F2(-.56,.16,.52), hips=60, chest=24, root=(.06,.0,0), neck=2, head=(2,0,0), jaw=-8)), (38,'s',{})])
     A('up_throw', 40, [(0,'l',HOLD), (8,'o',D(H(1.20,.55,.36), F2(-.56,.16,.48), chest=-20, root=(.04,-.20,0), head=(12,0,0))), (14,'I',D(H(.52,2.96,.42), hips=38, chest=6, root=(-.02,.26,0), neck=0, head=(4,0,0), jaw=-14)), (20,'l',D(H(.50,2.90,.55), hips=36, chest=6, root=(-.02,.24,0), neck=0, head=(4,0,0), jaw=-12)), (40,'s',{})])
     A('down_throw', 46, [(0,'l',HOLD), (10,'o',D(H(.52,2.92,.42), hips=40, chest=4, root=(-.08,.22,0), neck=-14, head=(-16,0,0), jaw=0)), (12,'l',D(H(.44,2.94,.42), hips=42, chest=4, root=(-.08,.23,0), neck=-14, head=(-16,0,0), jaw=-6)), (19,'I',D(H(1.42,.42,.26), F2(-.42,.16,.48), hips=-4, chest=-26, neck=10, head=(12,0,0), root=(.26,-.16,0), jaw=-14)), (26,'l',D(H(1.42,.36,.26), F2(-.42,.16,.48), hips=-4, chest=-28, neck=10, head=(12,0,0), root=(.26,-.18,0), jaw=-10)), (46,'s',{})])
+    # --- specials
+    beat = lambda right, d=0.: D(UP, R(*((.10,1.80,.18) if right else (.52,2.02,.66)), p=(-.1,-.5,1)), L(*((.52,2.02,.66) if right else (.10,1.80,.18)), p=(-.1,-.5,1)), F2(-.62,.16,.50), hips=(46,0,0), chest=(8,5 if right else -5,0), neck=-14+d, head=(-30-d,0,0), root=(-.10,.20+d*.002,0), jaw=-10-d)
+    proud = D(UP, H(.10,1.95,1.25,p=(-.4,-.4,1)), F2(-.62,.16,.54), hips=52, chest=14, neck=-20, head=(-34,0,0), root=(-.10,.24,0), jaw=-24)
+    A('neutral_special', 60, [(0,'l',{}), (6,'o',D(UP, H(.42,1.90,.50,p=(-.1,-.5,1)), hips=40, jaw=0))]+[(8+3*i,'x' if i % 2 else 'o',beat(i % 4 < 2, 4*(i % 4 in (1,3)))) for i in range(12)]+[(46,'x',proud), (51,'l',proud), (60,'s',{})])
+    scoop = D(R(1.55,.66,.34), L(1.40,.62,.40), FR(-.20,.16,.46), FL(-.92,.16,.42,-26), hips=2, chest=(-20,0,0), root=(.24,-.18,0), head=(14,0,0), jaw=-8)
+    A('side_special', 50, [(0,'l',{}), (8,'o',D(H(.40,.80,1.25), F2(-.62,.16,.46), hips=6, chest=(-10,0,0), root=(-.14,-.14,0), head=(4,0,0), jaw=2)), (13,'x',scoop), (17,'l',D(scoop, R(1.30,.80,.10), L(1.20,.74,.16))), (30,'s',D(H(1.0,.50,.5), root=(.10,-.10,0), chest=-8)), (50,'s',{})])
+    tucked = lambda b=0.: D(H(.14,1.02+b,.70,p=(-1.,.3,.9)), hips=(38,0,0), spine=4, chest=4, neck=-16, head=(-22,0,0), root=(-.10,.16+b,0), jaw=9)     # upright, like any gorilla with his hands full
+    A('carry', 80, lambda t: D(tucked(.008*S(t)), F2(-.56,.16,.44)), loop=True)
+    def stroll(t):
+        o = {}
+        for n, ph in (('fR',0.), ('fL',.5)):
+            u = (t+ph) % 1; st = .56
+            if u < st: x, y, rr = .30*(1-2*u/st), 0, 0
+            else: v = (u-st)/(1-st); x, y, rr = -.30*np.cos(np.pi*v), .13*np.sin(np.pi*v), -20*np.sin(np.pi*v)
+            o[n] = (x+.06, y, 0); o[n+'r'] = rr
+        p = tucked(.024*C(2*t+.1)); return D(p, o, hips=(38,-5*C(t),4*S(t)), chest=(4,7*C(t),-3*S(t)))
+    A('carry_walk', 32, stroll, loop=True)
+    A('special_throw', 42, [(0,'l',D(tucked(), F2(-.56,.16,.44))), (9,'o',D(R(-.80,1.30,.90,p=(-.2,.6,1)), L(.80,.90,.60), F2(-.60,.16,.46), hips=(30,-14,0), chest=(8,-38,0), root=(-.20,.08,0), head=(-10,30,0), jaw=2)), (17,'I',D(R(1.62,1.26,.10), L(.10,.70,.90), FR(-.70,.16,.44,-10), FL(-.30,.16,.44), hips=(10,14,0), chest=(-10,34,0), root=(.28,.0,0), head=(2,-28,0), jaw=-16)), (23,'l',D(R(1.52,1.12,-.10), L(.10,.70,.90), FR(-.70,.16,.44,-10), FL(-.30,.16,.44), hips=(8,14,0), chest=(-12,40,0), root=(.29,.0,0), head=(2,-32,0), jaw=-12)), (42,'s',{})])
+    lift = D(UP, H(.10,2.98,.72,p=(-.5,.2,1)), FR(-.40,.46,.50,10), FL(-.62,.16,.46), hips=(48,0,0), chest=10, neck=-14, head=(-16,0,0), root=(-.12,.26,0), jaw=-8); law = D(H(.98,.22,.78), F2(-.46,.16,.56), hips=-8, spine=-6, chest=-26, neck=14, head=(8,0,0), root=(.12,-.24,0), jaw=-20)
+    A('down_special', 60, [(0,'l',{}), (11,'o',lift), (15,'l',D(lift, root=(-.13,.30,0))), (20,'I',law), (25,'l',D(law, root=(.12,-.27,0))), (29,'o',D(law, root=(.12,-.22,0), jaw=-10)), (42,'s',D(H(.86,.27,.72,g=1), chest=-10, root=(.03,-.10,0))), (60,'s',{})])
     return r
 if __name__ == '__main__': animate().glb('glb/gorilla/gorilla.glb')

@@ -3,6 +3,38 @@
 [ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
 [ext_resource type="PackedScene" path="res://fighters/roster/eagle/eagle.glb" id="model"]
 [ext_resource type="Material" path="res://fighters/roster/eagle/eagle_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="Shader" path="res://fighters/effects/dash.gdshader" id="dash"]
+
+[sub_resource type="ShaderMaterial" id="Gust0"]
+shader = ExtResource("dash")
+
+[sub_resource type="QuadMesh" id="Gust0Quad"]
+size = Vector2(3.6, 1.7)
+
+[sub_resource type="ShaderMaterial" id="Gust1"]
+shader = ExtResource("dash")
+
+[sub_resource type="QuadMesh" id="Gust1Quad"]
+size = Vector2(3.6, 1.7)
+
+[sub_resource type="ShaderMaterial" id="Gust2"]
+shader = ExtResource("dash")
+
+[sub_resource type="QuadMesh" id="Gust2Quad"]
+size = Vector2(3.6, 1.7)
+
+[sub_resource type="ShaderMaterial" id="Gust3"]
+shader = ExtResource("dash")
+
+[sub_resource type="QuadMesh" id="Gust3Quad"]
+size = Vector2(3.6, 1.7)
+
+[sub_resource type="ShaderMaterial" id="Dive"]
+shader = ExtResource("dash")
+
+[sub_resource type="QuadMesh" id="DiveQuad"]
+size = Vector2(3.2, 1.3)
 
 [node name="EagleModel" type="Node3D"]
 script = ExtResource("script")
@@ -12,3 +44,63 @@ material = ExtResource("material")
 unique_name_in_owner = true
 
 [node name="eagle" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Gust0" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 11
+last_frame = 25
+path = PackedFloat32Array(8, 9.5, 5, 0, 0, 0, 0.8, 10.1, 9.5, 5, 0, 0, 0, 0.83, 12.2, 9.5, 5, 0, 0, 0, 0.86, 14.3, 9.5, 5, 0, 0, 0, 0.89, 16.4, 9.5, 5, 0, 0, 0, 0.92, 18.5, 9.5, 5, 0, 0, 0, 0.95, 20.6, 9.5, 5, 0, 0, 0, 0.98, 22.7, 9.5, 5, 0, 0, 0, 1.01, 24.8, 9.5, 5, 0, 0, 0, 1.04, 26.9, 9.5, 5, 0, 0, 0, 1.07, 29.0, 9.5, 5, 0, 0, 0, 1.1, 31.1, 9.5, 5, 0, 0, 0, 1.13, 33.2, 9.5, 5, 0, 0, 0, 1.16, 35.3, 9.5, 5, 0, 0, 0, 1.19, 37.4, 9.5, 5, 0, 0, 0, 1.22)
+stays = true
+
+[node name="Quad" type="MeshInstance3D" parent="Gust0"]
+mesh = SubResource("Gust0Quad")
+material_override = SubResource("Gust0")
+
+[node name="Gust1" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 15
+last_frame = 29
+path = PackedFloat32Array(8, 6, 5, 0, 0, 0, 0.8, 10.1, 6, 5, 0, 0, 0, 0.83, 12.2, 6, 5, 0, 0, 0, 0.86, 14.3, 6, 5, 0, 0, 0, 0.89, 16.4, 6, 5, 0, 0, 0, 0.92, 18.5, 6, 5, 0, 0, 0, 0.95, 20.6, 6, 5, 0, 0, 0, 0.98, 22.7, 6, 5, 0, 0, 0, 1.01, 24.8, 6, 5, 0, 0, 0, 1.04, 26.9, 6, 5, 0, 0, 0, 1.07, 29.0, 6, 5, 0, 0, 0, 1.1, 31.1, 6, 5, 0, 0, 0, 1.13, 33.2, 6, 5, 0, 0, 0, 1.16, 35.3, 6, 5, 0, 0, 0, 1.19, 37.4, 6, 5, 0, 0, 0, 1.22)
+stays = true
+
+[node name="Quad" type="MeshInstance3D" parent="Gust1"]
+mesh = SubResource("Gust1Quad")
+material_override = SubResource("Gust1")
+
+[node name="Gust2" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 25
+last_frame = 39
+path = PackedFloat32Array(8, 9, 5, 0, 0, 0, 0.8, 10.1, 9, 5, 0, 0, 0, 0.83, 12.2, 9, 5, 0, 0, 0, 0.86, 14.3, 9, 5, 0, 0, 0, 0.89, 16.4, 9, 5, 0, 0, 0, 0.92, 18.5, 9, 5, 0, 0, 0, 0.95, 20.6, 9, 5, 0, 0, 0, 0.98, 22.7, 9, 5, 0, 0, 0, 1.01, 24.8, 9, 5, 0, 0, 0, 1.04, 26.9, 9, 5, 0, 0, 0, 1.07, 29.0, 9, 5, 0, 0, 0, 1.1, 31.1, 9, 5, 0, 0, 0, 1.13, 33.2, 9, 5, 0, 0, 0, 1.16, 35.3, 9, 5, 0, 0, 0, 1.19, 37.4, 9, 5, 0, 0, 0, 1.22)
+stays = true
+
+[node name="Quad" type="MeshInstance3D" parent="Gust2"]
+mesh = SubResource("Gust2Quad")
+material_override = SubResource("Gust2")
+
+[node name="Gust3" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"neutral_special"
+first_frame = 29
+last_frame = 43
+path = PackedFloat32Array(8, 6.5, 5, 0, 0, 0, 0.8, 10.1, 6.5, 5, 0, 0, 0, 0.83, 12.2, 6.5, 5, 0, 0, 0, 0.86, 14.3, 6.5, 5, 0, 0, 0, 0.89, 16.4, 6.5, 5, 0, 0, 0, 0.92, 18.5, 6.5, 5, 0, 0, 0, 0.95, 20.6, 6.5, 5, 0, 0, 0, 0.98, 22.7, 6.5, 5, 0, 0, 0, 1.01, 24.8, 6.5, 5, 0, 0, 0, 1.04, 26.9, 6.5, 5, 0, 0, 0, 1.07, 29.0, 6.5, 5, 0, 0, 0, 1.1, 31.1, 6.5, 5, 0, 0, 0, 1.13, 33.2, 6.5, 5, 0, 0, 0, 1.16, 35.3, 6.5, 5, 0, 0, 0, 1.19, 37.4, 6.5, 5, 0, 0, 0, 1.22)
+stays = true
+
+[node name="Quad" type="MeshInstance3D" parent="Gust3"]
+mesh = SubResource("Gust3Quad")
+material_override = SubResource("Gust3")
+
+[node name="Dive" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"down_special"
+first_frame = 18
+last_frame = 34
+path = PackedFloat32Array(-13.0, 8, -3, 0, 0, 0, 1)
+aims = true
+
+[node name="Quad" type="MeshInstance3D" parent="Dive"]
+mesh = SubResource("DiveQuad")
+material_override = SubResource("Dive")

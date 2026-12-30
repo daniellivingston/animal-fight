@@ -68,6 +68,14 @@ const REFILL := &"refill"
 @export var down_throw: MoveData
 
 
+## The special that sends the fighter into a rage, or null.
+func fury() -> MoveData:
+	for special: MoveData in [neutral_special, side_special, down_special]:
+		if special and special.rage > 0:
+			return special
+	return null
+
+
 static func is_special(slot: StringName) -> bool:
 	return slot == NEUTRAL_SPECIAL or slot == SIDE_SPECIAL or slot == UP_SPECIAL or slot == DOWN_SPECIAL
 

@@ -29,6 +29,10 @@ def raw():
         up_air=dict(display_name='Charm Offensive', total_frames=35, landing_lag=8, autocancel_before=4, autocancel_after=28, hitboxes=[hb(8,11,('head',(.10,.10,0)),6.4,9.,84,30.,96.)]),
         down_air=dict(display_name='Dead Weight', total_frames=46, landing_lag=14, autocancel_before=4, autocancel_after=39, hitboxes=[hb(13,17,(-1,-2),6.2,13.,272,22.,80.)]),
         up_special=dict(display_name='Coiled Spring', total_frames=48, landing_lag=21, motion_start=6, motion_end=26, motion_velocity=(.25,2.2), motion_steer=.8, ends_in_helpless=True, ledge_grab_frame=12, reverse_frame=4, hitboxes=[hb(6,14,(3,15),7.2,9.,80,56.,75.), hb(6,9,(5,6),6.2,9.,80,56.,75.)]),
+        neutral_special=dict(display_name='Spit Take', total_frames=42, continues_on_landing=True, hitboxes=[], projectiles=[dict(scene='venom', spawn_frame=14, offset=(11.,14.), velocity=(2.3,.75), gravity=.055, lifetime=60, max_alive=2, hit=dict(radius=2.2, damage=2., angle=70, base_knockback=22., knockback_growth=16., poison=6))]),
+        side_special=dict(display_name='Slip of the Tongue', total_frames=50, continues_on_landing=True, low=.36, low_from=5, low_to=22, motion_start=6, motion_end=23, motion_velocity=(2.35,0.), motion_end_speed=.3, one_motion_in_air=True, hitboxes=[hb(23,25,('head',(.20,.0,0)),5.6,11.,361,34.,88.,near=.5)]),
+        # leaves the skin standing
+        down_special=dict(display_name='No Skin Off My Nose', total_frames=40, continues_on_landing=True, intangible_from=3, intangible_to=19, motion_start=5, motion_end=17, motion_velocity=(-2.3,0.), motion_end_speed=.25, one_motion_in_air=True, hitboxes=[], projectiles=[dict(scene='skin', spawn_frame=4, offset=(0.,7.), velocity=(.004,0.), lifetime=100, max_alive=1, decoy=True, hit=dict(radius=6., damage=0.))]),
         grab=dict(display_name='Wrap Party', total_frames=41, hitboxes=[grab(9,11,('head',(.10,.0,0)),5.2,near=.5)]),
         dash_grab=dict(display_name='Gift Wrap', total_frames=47, motion_start=1, motion_end=10, motion_velocity=(1.3,0.), hitboxes=[grab(11,13,('head',(.10,.0,0)),5.,near=.3)]),
         pummel=dict(display_name='Tight Squeeze', total_frames=6, hitboxes=[pummel(1,1.4,1.9)]),
@@ -83,6 +87,12 @@ def animate():
     A('back_throw', [(0,'l',hold), (8,'o',D(P(60,110,130,104,50,-10), wrap, root=(-.06,.02,0), turn=-30.)), (17,'i',D(P(44,50,50,30,6,-6), T(lambda i: 12*i), root=(.10,0,0), turn=170., jaw=-36.)), (22,'l',D(P(44,50,50,30,6,-6), T(lambda i: 16*i), root=(.10,0,0), turn=180., jaw=-20.)), (30,'s',D(LOW, turn=180.)), (39,'s',{'turn': 360.})])
     A('up_throw', [(0,'l',hold), (8,'o',D(P(20,50,156,136,30,-6), wrap, root=(.0,0,0))), (13,'I',up), (19,'l',D(up, jaw=-20.)), (28,'s',D(STAND, root=(.02,.08,0))), (37,'s',{})])
     A('down_throw', [(0,'l',hold), (10,'o',D(P(70,96,100,92,70,20), wrap, root=(-.04,.10,0), jaw=-10.)), (13,'l',D(P(70,96,102,94,70,20), wrap, root=(-.04,.10,0), jaw=-10.)), (20,'I',D(P(48,60,50,0,-50,-40), T(wave(0,50.)), root=(.06,0,0), jaw=-40.)), (26,'l',D(P(48,58,46,-4,-54,-44), T(wave(0,50.)), root=(.06,0,0), jaw=-10.)), (43,'s',{})])
+    # --- specials
+    A('neutral_special', [(0,'l',{}), (9,'o',D(P(66,126,150,118,58,18, yaw=(0,0,0,-6,-14,0)), root=(-.10,.02,0), jaw=0.)), (12,'l',D(P(66,128,152,120,60,20, yaw=(0,0,0,-6,-14,0)), root=(-.11,.02,0), jaw=-6.)), (14,'x',D(P(50,72,76,56,30,14, yaw=(0,0,0,-4,-10,0)), root=(.08,.02,0), jaw=-48.)), (19,'l',D(P(50,70,74,54,28,10, yaw=(0,0,0,-4,-10,0)), root=(.08,.02,0), jaw=-40.)), (27,'s',D(P(52,92,100,78,54,-4), root=(.02,0,0), jaw=0.)), (42,'s',{})])
+    flat = lambda ph, j=-4.: D(P(8,5,3,3,4,4, yaw=(30*S(ph),24*S(ph+.14),4*S(ph+.28),-14*S(ph+.38),-10*S(ph+.46),0)), T(wave(ph,72.)), root=(-.06,-.03,0), jaw=j)
+    A('side_special', [(0,'l',{}), (3,'o',D(P(20,46,158,138,20,0), root=(-.08,-.02,0)))]+[(5+3*i,'l' if i else 'x',flat(.17*i)) for i in range(6)]+[(21,'o',D(P(24,60,128,110,24,-4), T(wave(1.02,60.)), root=(-.04,0,0), jaw=-20.)), (23,'x',D(P(34,34,26,12,2,-4, yaw=(0,0,0,-4,-8,0)), T(wave(1.1,40.)), root=(.20,.02,0), jaw=-46.)), (26,'l',D(P(33,32,24,10,0,-6, yaw=(0,0,0,-4,-8,0)), T(wave(1.1,40.)), root=(.20,.02,0), jaw=0.)), (36,'s',LOW), (50,'s',{})])
+    back = lambda ph: D(P(34,60,96,96,60,-6, yaw=(20*S(ph),14*S(ph+.1),0,-10,-22,-6)), T(wave(-ph,58.)), root=(-.06,.0,0), jaw=-10.)
+    A('down_special', [(0,'l',{}), (3,'x',D(P(24,44,90,84,40,-10), root=(.04,-.02,0), jaw=-10.)), (5,'l',back(0)), (11,'l',back(.35)), (17,'l',back(.7)), (24,'o',D(P(60,104,120,92,56,-4), root=(-.06,.01,0), jaw=-14.)), (40,'s',{})])
     _r = r; return r
 _r = None
 moves = lambda: place(raw(), animate())

@@ -50,6 +50,7 @@ class Kin(Rig):
         """Takes every clip of another fighter's module; attacks are retimed from its frame data to moves."""
         s.now = True; module.animate(s); s.now = False; theirs = module.moves(); b = s.base
         for name, (length, src, loop, tail) in s.lent.items():
+            if name.startswith(('neutral_special', 'side_special', 'down_special', 'special_throw')): continue            # those are nobody else's
             if callable(src): super().anim(name, length, lambda t, f=src: s.fit(f(t)), loop, tail); continue
             w = lambda f: f; n = length
             if name in moves and name in theirs:

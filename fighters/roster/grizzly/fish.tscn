@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/projectile_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/grizzly/fish.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+
+[node name="Fish" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("paint")
+tumble = Vector3(0, 0, -14)
+drop_color = Color(0.86, 0.93, 0.96, 1)
+drop_size = 0.12
+
+[node name="Model" parent="." instance=ExtResource("model")]

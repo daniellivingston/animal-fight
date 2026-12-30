@@ -20,6 +20,9 @@ def raw():
         up_air=dict(display_name='High Point', total_frames=44, landing_lag=10, autocancel_before=4, autocancel_after=37, hitboxes=[hb(10,14,TIP,7.2,14.,80,30.,95.)]),
         down_air=dict(display_name='Full Stop', total_frames=62, landing_lag=24, autocancel_before=4, motion_start=16, motion_end=34, motion_velocity=(0.,-3.1), hitboxes=[hb(16,34,(4,2),7.4,16.,75,40.,80.), hb(16,34,(-5,2),7.4,16.,75,40.,80.)]),
         up_special=dict(display_name='Rising Point', total_frames=60, landing_lag=28, motion_start=9, motion_end=33, motion_velocity=(.55,1.9), motion_steer=.75, ends_in_helpless=True, ledge_grab_frame=14, reverse_frame=5, hitboxes=[hb(9,30,TIP,7.4,11.,60,58.,76.), hb(9,14,(9,8),7.,11.,60,58.,76.)]),
+        neutral_special=dict(display_name='Dust-Up', total_frames=50, continues_on_landing=True, projectiles=[dict(spawn_frame=20, offset=(15,5), velocity=(2.0,0.), drag=.012, lifetime=70, max_alive=2, end_strength=.6, rolls=True, scene='dust', hit=dict(radius=5.2, damage=6., angle=74, base_knockback=46., knockback_growth=42.))], hitboxes=[]),
+        side_special=dict(display_name='Get to the Point', total_frames=66, continues_on_landing=True, armor_from=9, armor_to=29, armor_hits=2, loop_from=14, loop_to=29, charge_max=90, charge_power=2., motion_start=12, motion_end=29, motion_velocity=(2.05,0.), gravity_during_motion=True, motion_end_speed=.55, one_motion_in_air=True, hitboxes=[hb(12,33,HORN,6.,9.,46,52.,76.), hb(12,33,(7,8),7.,9.,46,52.,76.)]),
+        down_special=dict(display_name='Agree to Disagree', total_frames=86, continues_on_landing=True, counter_from=5, counter_to=34, counter_frame=47, counter_takes=1., counter_power=1.2, intangible_from=47, intangible_to=56, parts=[dict(last_frame=46), dict(last_frame=86)], hitboxes=[hb(53,56,HORN,7.,10.,361,42.,86.), hb(53,56,(8,8),7.4,10.,361,42.,86.)]),
         grab=dict(display_name='Case in Point', total_frames=41, hitboxes=[grab(9,10,('head',(.62,-.05,0)),5.6)]),
         dash_grab=dict(display_name='Press the Point', total_frames=49, motion_start=1, motion_end=11, motion_velocity=(1.5,0.), hitboxes=[grab(11,13,('head',(.62,-.05,0)),5.4)]),
         pummel=dict(display_name='Belabour', total_frames=8, hitboxes=[pummel(2,1.7,2.1)]),
@@ -51,6 +54,13 @@ def animate():
     A('down_air', [(0,'l',F(AIR)), (10,'o',F(AIR, H(.58,.56,.30), F2(-.60,.40,.24), dict(root=(0,.24,0)), **aim(-14,-12,0,0,0,8))), (15,'l',F(AIR, H(.58,.58,.30), F2(-.60,.42,.24), dict(root=(0,.28,0)), **aim(-16,-14,0,0,0,8))), (17,'x',flop), (36,'l',flop), (62,'s',F(AIR))])
     rise = F(AIR, H(.80,.72,.28), F2(-1.10,-.04,.22,k=-60), dict(root=(.10,.12,0), tail1=(-20,0,0)), **aim(18,14,0,6,0,38), jaw=-10)
     A('up_special', [(0,'l',{}), (7,'o',F(F2(-.66,.10,.28,g=1), dict(root=(-.08,-.30,0)), **aim(-22,-20))), (10,'x',rise), (32,'l',D(rise, r.norm(aim(28,30,0,8,0,42)))), (42,'s',F(AIR)), (60,'s',F(AIR, hips=-6.))])
+    # --- specials
+    paw = lambda x, y, n=0, rx=0.: F(R(x,y,.28), L(.56,.23,.30,g=1), F2(-.80,.10,.28,g=1), dict(root=(rx,-.08,0)), **aim(-16+n,-12+n,0,-2), jaw=2)
+    A('neutral_special', [(0,'l',{}), (5,'o',paw(.92,.50)), (8,'x',paw(.36,.24,-2,-.04)), (12,'o',paw(.94,.52)), (15,'x',paw(.32,.24,-2,-.06)), (18,'o',paw(.20,.40,-4,-.10)), (20,'x',paw(1.06,.44,22,.12)), (25,'l',paw(1.04,.34,24,.12)), (34,'o',paw(.70,.23,6,.04)), (50,'s',{})])
+    A('side_special', over(r, 66, 'run', 16, bow, 33, 60))
+    calm = lambda y, n: F(H(.56,.23,.36,g=1), F2(-.80,.10,.34,g=1), dict(root=(-.06,y,0), tail1=(-4,0,0)), **aim(n,-6,0,4), jaw=5)                    # chest out, eyes front: go on, then
+    drive = lambda x, n: F(H(.88,.23,.32,g=1), F2(-1.0,.10,.28,g=.8), dict(root=(x,-.08,0)), **aim(n,n-6,0,-4,0,-2), jaw=-10)
+    A('down_special', [(0,'l',{}), (5,'o',calm(.04,14)), (20,'l',calm(.05,16)), (34,'l',calm(.04,14)), (46,'s',{}), (47,'o',F(dict(root=(-.10,-.10,0)), **aim(-18,-16,0,-4))), (49,'l',F(dict(root=(-.18,-.12,0)), **aim(-20,-18,0,-4))), (53,'x',drive(.50,-14)), (57,'l',drive(.52,8)), (66,'o',drive(.36,2)), (86,'s',{})])
     _r = r; return r
 _r = None
 moves = lambda: place(raw(), animate())

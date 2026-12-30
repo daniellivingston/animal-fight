@@ -35,6 +35,10 @@ const _LOOPS: Array[StringName] = [
 
 ## Only for fighters whose special walks off with others (see [CarryState]).
 const _CARRY_LOOPS: Array[StringName] = [&"carry", &"carry_walk"]
+const _WAIT := "_charge"
+## How much of a faded fighter is left to see, and how fast it goes, per frame.
+const FADED := 0.18
+const FADE_RATE := 0.08
 
 ## The baked paint. Set here because the .glb carries only the mesh and its clips.
 @export var material: Material
@@ -51,7 +55,11 @@ var _jumps_used := 0
 var _jump_clip := &""
 var _jump_frame := 0
 var _visuals: Array[MoveVisual] = []
+## The loops for moves that wait, by slot.
+var _waits: Dictionary[StringName, StringName] = {}
 var _skeleton: Skeleton3D
+var _presence := 1.0
+var _ghost: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -71,6 +79,10 @@ func _ready() -> void:
 	for clip in _LOOPS + _CARRY_LOOPS:
 		if clip in _LOOPS or _player.has_animation(clip):
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	for clip in _player.get_animation_list():
+		if clip.ends_with(_WAIT):
+			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			_waits[StringName(clip.trim_suffix(_WAIT))] = StringName(clip)
 	_player.play(&"idle")
 
 
@@ -85,7 +97,8 @@ func _pose(fighter: Fighter) -> void:
 	_track_jump(fighter, entered)
 
 	if state is AttackState:
-		_place((state as AttackState).slot, state.frame, ATTACK_BLEND, entered)
+		if not _wait(fighter, state as AttackState):
+			_place((state as AttackState).slot, state.frame, ATTACK_BLEND, entered)
 	elif state is ThrowState:
 		_place((state as ThrowState).slot, state.frame, ATTACK_BLEND, entered)
 	elif state is PummelState:
@@ -153,12 +166,62 @@ func _pose(fighter: Fighter) -> void:
 	var middle := Vector3(0.0, Units.to_meters(fighter.stats.height) * 0.5, 0.0)
 	_pivot.rotation = Vector3(0.0, _yaw, spin)
 	_pivot.position = middle - _pivot.basis * middle + _hitlag_shake(fighter)
+	if state is GrabbedState:
+		_lie_in_grip(fighter, (state as GrabbedState).grabber, middle)
 	_pivot.visible = true
 	for visual in _visuals:
 		if visual.sync(fighter, attack, _yaw):
 			_pivot.visible = false
 	for bone in bones_facing_camera:
 		_face_camera(bone)
+	_fade(fighter)
+
+
+## Thins out while it can hardly be seen (see [member Fighter.fade_left]).
+func _fade(fighter: Fighter) -> void:
+	var before := _presence
+	_presence = move_toward(_presence, FADED if fighter.fade_left > 0 else 1.0, FADE_RATE)
+	if _presence == before:
+		return
+	if not _ghost:
+		_ghost = material.duplicate() as StandardMaterial3D
+		_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		_ghost.rim_enabled = false
+	var gone := (1.0 - _presence) / (1.0 - FADED)
+	_ghost.albedo_color = Color(1.0 - 0.7 * gone, 1.0 - 0.65 * gone, 1.0 - 0.4 * gone, _presence)
+	for mesh in _meshes:
+		mesh.material_override = material if _presence == 1.0 else _ghost
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _presence > 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## While a move waits for its button to be let go: its own loop, if the model has
+## one ([code]<slot>_charge[/code]). Returns whether it does.
+func _wait(fighter: Fighter, attack: AttackState) -> bool:
+	if not attack.is_charging() or not _waits.has(attack.slot):
+		return false
+	var pace := 1.0
+	if attack.move.charge_speed > 0.0:
+		pace = minf(absf(fighter.velocity_self.x) / attack.move.charge_speed, 1.0)
+	_loop(fighter, _waits[attack.slot], pace)
+	return true
+
+
+## Held by a special move: placed by the middle, and tipped and rolled the way it has it.
+func _lie_in_grip(fighter: Fighter, grabber: Fighter, middle: Vector3) -> void:
+	var holding := (grabber.state if grabber else null) as HoldingState
+	var pose := holding.held_pose() if holding else PackedFloat32Array()
+	if pose.is_empty():
+		return
+	var side := grabber.facing
+	var tilt := deg_to_rad(pose[3])
+	if tilt != 0.0:
+		_yaw = _yaw_toward(side)
+		if fighter.stats.body_length > 0.0:
+			tilt = 0.0
+	_pivot.basis = Basis(Vector3.RIGHT, deg_to_rad(pose[4])) * Basis(Vector3.BACK, tilt * side) * Basis(Vector3.UP, _yaw)
+	var held := grabber.global_position + Units.to_meters(1.0) * Vector3(pose[0] * side, pose[1], pose[2])
+	var drawn_in := clampf(float(holding.frame + 1) / maxi(holding.pull_frames(), 1), 0.0, 1.0)
+	_pivot.position = middle + (held - fighter.global_position - middle) * drawn_in - _pivot.basis * middle
 
 
 ## Turns [param bone]'s front (+Z) to the camera. Its top keeps pointing where the clip has it on the screen.
@@ -218,19 +281,18 @@ func _finish_recovery(fighter: Fighter) -> bool:
 	return true
 
 
-## Shows [param frame] of a one-shot clip, fading in when it starts.
+## Shows [param frame] of a one-shot clip, fading in when it starts. It never runs
+## by itself, so it keeps still while the next clip fades in over it.
 func _place(clip: StringName, frame: float, blend: float, restart: bool) -> void:
 	if restart and _player.assigned_animation == clip:
 		_player.stop(true)
 	if restart or _player.assigned_animation != clip:
-		_player.play(clip, blend)
+		_player.play(clip, blend, 0.0)
 	# Just short of the end, where the player would stop.
 	var at := clampf(frame * FRAME, 0.0, _player.get_animation(clip).length - 0.0005)
 	var step := at - _player.current_animation_position
-	if step < 0.0 or step > FRAME * 3.0:
-		_player.seek(at)
-		step = 0.0
-	_player.advance(step)
+	_player.seek(at)
+	_player.advance(step if step >= 0.0 and step <= FRAME * 3.0 else 0.0)
 
 
 func _loop(fighter: Fighter, clip: StringName, speed: float = 1.0, blend: float = BLEND) -> void:

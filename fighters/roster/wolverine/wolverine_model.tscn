@@ -3,6 +3,19 @@
 [ext_resource type="Script" path="res://fighters/keyframed_fighter_model.gd" id="script"]
 [ext_resource type="PackedScene" path="res://fighters/roster/wolverine/wolverine.glb" id="model"]
 [ext_resource type="Material" path="res://fighters/roster/wolverine/wolverine_material.tres" id="material"]
+[ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="Shader" path="res://fighters/effects/rays.gdshader" id="rays"]
+
+[sub_resource type="ShaderMaterial" id="Fury"]
+shader = ExtResource("rays")
+shader_parameter/color = Color(0.86, 0.1, 0.05, 1)
+shader_parameter/color_two = Color(1, 0.55, 0.18, 1)
+shader_parameter/rays = 15.0
+shader_parameter/opening = 0.16
+shader_parameter/closing = 0.5
+
+[sub_resource type="QuadMesh" id="FuryQuad"]
+size = Vector2(4.6, 4.6)
 
 [node name="WolverineModel" type="Node3D"]
 script = ExtResource("script")
@@ -12,3 +25,15 @@ material = ExtResource("material")
 unique_name_in_owner = true
 
 [node name="wolverine" parent="Pivot" instance=ExtResource("model")]
+
+[node name="Fury" type="Node3D" parent="."]
+script = ExtResource("visual")
+slot = &"down_special"
+first_frame = 24
+last_frame = 40
+path = PackedFloat32Array(0, 8, -7, 0, 0, 0, 1)
+turns = false
+
+[node name="Quad" type="MeshInstance3D" parent="Fury"]
+mesh = SubResource("FuryQuad")
+material_override = SubResource("Fury")
