@@ -290,7 +290,7 @@ static func _step(s: SimState, start: Start, plan: Plan, stage: StageModel) -> i
 				vx = move_toward(vx, target, stats.air_acceleration(absf(stick_x)))
 	body.velocity_self = Vector2(vx, vy)
 	var rising := vy + body.velocity_knockback.y > 0.0
-	if Predict.move(body, stage, rising) == 1:
+	if Predict.move(body, stage, rising, i - 1) == 1:
 		return 1 if stage.ground_below(body.position) > -INF else -1
 	var position := body.position
 	var can_grab := i > start.ledge_cooldown and i > start.busy
@@ -518,7 +518,7 @@ static func _first_jump_frame(start: Start, stage: StageModel) -> int:
 	for i in range(1, 90):
 		Predict.gravity(body)
 		Predict.drift(body, signf(stage.home_center(body.position.x) - body.position.x))
-		Predict.move(body, stage, true)
+		Predict.move(body, stage, true, i - 1)
 		if i > start.busy and body.velocity().y <= 0.0 and body.position.y < top - 5.0:
 			return i
 	return maxi(start.busy + 1, 1)

@@ -130,13 +130,27 @@ SPECS['outback'] = dict(title='Outback gorge', danger='Flash flood', glimpse=0.1
     play=dict(blast=(26,-15,22), camera=(18,-9,13), solid=[(a,b,-15,0) for a, b in CL], ledges=[(-9.37,0,-1),(-1.93,0,1),(1.93,0,-1),(9.37,0,1)], spawns=[(-5.6,0),(5.6,0)], pieces=[('Log','soft',0,2.5,4.8,.3,'log'), ('SmugglersShelf','soft',-1.115,-1.85,1.65,.3,None)]), hazard=ou_hazard)
 #endregion
 #region Yellowstone
+# Half widths and depths (m), shared by the collision and the deck sculpt.
+YE_BOWL = ((1.56, .27), (1.16, .56))
+
+
+def ye_ground():
+    (lip, step_depth), (floor, floor_depth) = YE_BOWL
+    base = -1.9
+    return [(-7.8, -lip, base, 0), (lip, 7.8, base, 0),
+            (-lip, -floor, base, -step_depth), (floor, lip, base, -step_depth),
+            (-floor, floor, base, -floor_depth), (-6.084, 6.084, -3.9, base)]
+
+
 def ye_hazard(sc):
     jet = paint(sc, 'Material_jet', 'torrent', deep=rgbv('#7fc4dc'), light=rgbv('#e8f8ff'), foam=rgbv('#ffffff'), speed=4., streaks=3., jet=1., level=.5, opacity=.95)
-    hazard(sc, 'stages/yellowstone/geyser_hazard.gd', dict(jet='Jet', bubbles='Bubbles', drops='Drops', steam='Steam')); sheet(sc, 'Jet', (0,4.3,-.1), (2.9,8.6), jet, 'Hazard')
+    hazard(sc, 'stages/yellowstone/geyser_hazard.gd', dict(jet='Jet', bubbles='Bubbles', drops='Drops', steam='Steam', aftersteam='Aftersteam'), position=vec(0,-YE_BOWL[-1][1],0))
+    sheet(sc, 'Jet', (0,4.3,-.1), (2.9,8.6), jet, 'Hazard')
     spray(sc, 'Bubbles', (0,.05,.1), 50, box=vec(.9,.05,.7), throw=vec(0,1.6,0), spread=vec(.5,.8,.3), size=.2, life=.5, color_a=rgbv('#e8ffff'), color_b=rgbv('#5fd0d0')); spray(sc, 'Drops', (0,7.0,0), 80, box=vec(.8,.4,.4), throw=vec(0,2.5,0), spread=vec(3.2,1.5,.8), size=.24, life=1.3, gravity=11., color_a=rgbv('#ffffff'), color_b=rgbv('#a0dcf0'))
     spray(sc, 'Steam', (0,1.5,-.8), 50, box=vec(.8,1.2,.4), throw=vec(.3,2.2,0), spread=vec(.8,1,.3), size=1.3, growth=2.2, life=1.6, gravity=-.5, opacity=.4, color_a=rgbv('#ffffff'), color_b=rgbv('#dfe4f2'))
+    sheet(sc, 'Aftersteam', (0,3.6,-.25), (3.12,7.2), paint(sc, 'Material_aftersteam', 'stages/yellowstone/aftersteam.gdshader'), 'Hazard')
 SPECS['yellowstone'] = dict(title='Yellowstone geysers', danger='Geyser', glimpse=0.5, swap=dict(ye_deck='g_ye_deck'), hero=dict(g_ye_deck=(5000,2048), ye_pl=(1300,1024)), far=dict(ye_steam=('clouds',2600,.8), ye_pine=('back',420,0), ye_mt=('back',None,0), ye_low=('back',None,0)), ambient=('#98a4c8', .9), sun=1.15, rim=.8,
-    play=dict(blast=(24,-15,22), camera=(16,-8,13.5), solid=slab(7.8, 0, 1.9), ledges=pair(7.8), spawns=[(-4.5,0),(4.5,0)], pieces=[('West','soft',-4.6,2.4,4.0,.3,None), ('East','soft',4.6,2.4,4.0,.3,None), ('Top','soft',0,4.9,3.7,.3,None)], respawn=8.5), hazard=ye_hazard)
+    play=dict(blast=(24,-15,22), camera=(16,-8,13.5), solid=ye_ground(), ledges=pair(7.8), spawns=[(-4.5,0),(4.5,0)], pieces=[('West','soft',-4.6,2.4,4.0,.3,None), ('East','soft',4.6,2.4,4.0,.3,None), ('Top','soft',0,4.9,3.7,.3,None)], respawn=8.5), hazard=ye_hazard)
 #endregion
 #region Angkor
 # Name, sculpt, top centre (x, y, z), and collision width. The last two slabs

@@ -71,9 +71,12 @@ static func drift(body: Body, stick_x: float, max_speed_multiplier: float = 1.0,
 ## with [param stage] (null: no ground at all). Soft platforms catch falling
 ## bodies unless [param through_platforms]. Returns 1 on landing, -1 on hitting
 ## a ceiling, 2 on hitting a wall, 0 otherwise. A tumbling body that bounces
-## also returns 1, but stays airborne.
-static func move(body: Body, stage: StageModel, through_platforms: bool = false) -> int:
+## also returns 1, but stays airborne. [param ahead] is how many simulated
+## frames have passed since the stage snapshot.
+static func move(body: Body, stage: StageModel, through_platforms: bool = false, ahead: int = 0) -> int:
 	var total := body.velocity_self + body.velocity_knockback + (stage.wind if stage else Vector2.ZERO)
+	if not body.grounded and stage and ahead < stage.updraft_frames:
+		total.y = Stage.updraft_velocity(body.position, total.y, stage.updraft_zone, stage.updraft_speed)
 	if body.velocity_knockback != Vector2.ZERO:
 		if body.grounded:
 			var traction := body.stats.traction * (stage.grip_at(body.position) if stage else 1.0)
@@ -130,10 +133,10 @@ static func _landed_knockback(knockback: Vector2, tumbling: bool) -> Vector2:
 
 ## One airborne frame with no new actions: gravity, drift, move.
 ## [param launched] matches hitstun, where air friction waits for the launch to end.
-static func air_frame(body: Body, stage: StageModel, stick_x: float = 0.0, launched: bool = false) -> int:
+static func air_frame(body: Body, stage: StageModel, stick_x: float = 0.0, launched: bool = false, ahead: int = 0) -> int:
 	gravity(body)
 	drift(body, stick_x, 1.0, not launched or body.velocity_knockback == Vector2.ZERO)
-	return move(body, stage)
+	return move(body, stage, false, ahead)
 
 
 ## Where the fighter in [param snapshot] will be over the next frames if it
@@ -177,6 +180,7 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 	var slide_end := snapshot.actionable_in if grounded or launched else frames
 	var frozen := snapshot.hitlag
 	var surfaces := stage.surfaces if stage else PackedVector3Array()
+	var updraft_frames := stage.updraft_frames if stage else 0
 	for i in range(1, frames + 1):
 		if frozen > 0:
 			frozen -= 1
@@ -196,6 +200,8 @@ static func trajectory(snapshot: FighterSnapshot, frames: int, stage: StageModel
 				vsx = move_toward(vsx, 0.0, friction)
 			var dx := vsx + vkx + wind.x
 			var dy := vsy + vky + wind.y
+			if i <= updraft_frames:
+				dy = Stage.updraft_velocity(Vector2(px, py), dy, stage.updraft_zone, stage.updraft_speed)
 			if vkx != 0.0 or vky != 0.0:
 				var speed := sqrt(vkx * vkx + vky * vky)
 				if speed <= SmashFormulas.LAUNCH_DECAY:
@@ -250,9 +256,9 @@ static func extrapolate(snapshot: FighterSnapshot, frames: int, stage: StageMode
 ## Frames until [param body] lands, falling with no input, or -1 within [param limit].
 static func frames_to_land(body: Body, stage: StageModel, limit: int, launched: bool = false) -> int:
 	var sim := body.copy()
-	for i in range(1, limit + 1):
-		if air_frame(sim, stage, 0.0, launched) == 1:
-			return i
+	for i in limit:
+		if air_frame(sim, stage, 0.0, launched, i) == 1:
+			return i + 1
 	return -1
 
 
@@ -288,7 +294,7 @@ static func launch_margin(stats: FighterStats, position: Vector2, launch_velocit
 	var margin := INF
 	var zone := stage.blast_zone
 	for i in hitstun + tail:
-		air_frame(body, stage, 0.0, true)
+		air_frame(body, stage, 0.0, true, i)
 		var p := body.position
 		var side := minf(p.x - zone.position.x, zone.end.x - p.x)
 		var bottom := p.y - zone.position.y
@@ -330,13 +336,13 @@ static func jump_path(stats: FighterStats, position: Vector2, velocity_x: float,
 			var height := stats.full_hop_height if full_hop else stats.short_hop_height
 			body.velocity_self = Vector2(clampf(speed_x, -stats.jump_max_x, stats.jump_max_x),
 					SmashFormulas.jump_velocity(height, stats.gravity))
-			move(body, stage, true)
+			move(body, stage, true, i - 1)
 		elif i == squat + 2:
-			move(body, stage, true)
+			move(body, stage, true, i - 1)
 		else:
 			gravity(body)
 			drift(body, stick_x)
-			if move(body, stage, body.velocity_self.y > 0.0) == 1:
+			if move(body, stage, body.velocity_self.y > 0.0, i - 1) == 1:
 				for j in range(i, frames + 1):
 					out[j] = body.position
 				return out
@@ -355,7 +361,7 @@ static func air_path(stats: FighterStats, position: Vector2, velocity_self: Vect
 	for i in range(1, frames + 1):
 		gravity(body)
 		drift(body, stick_x)
-		if move(body, stage, body.velocity().y > 0.0) == 1:
+		if move(body, stage, body.velocity().y > 0.0, i - 1) == 1:
 			for j in range(i, frames + 1):
 				out[j] = body.position
 			return out

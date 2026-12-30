@@ -264,6 +264,8 @@ func _run() -> void:
 		_test_himalaya_claim_the_crack,
 		_test_himalaya_falling_switchback,
 		_test_stage_seams,
+		_test_yellowstone_mineral_bowl,
+		_test_yellowstone_aftersteam,
 		_test_ice_and_wind,
 		_test_predict_wind_and_ice,
 		_test_arctic_snow_brakes,
@@ -2527,8 +2529,8 @@ func _test_stage_hazards() -> void:
 		["serengeti", 0, Vector2(6.25, 5.15), true, false], ["serengeti", 0, Vector2(0, 0), false, false],
 		["arctic", 0, Vector2(0, 0), true, true], ["arctic", 0, Vector2(4, 0), true, false], ["arctic", 0, Vector2(0, 0), false, false],
 		["outback", 0, Vector2(0, 2.5), true, false], ["outback", 0, Vector2(-3.2, 0), true, false], ["outback", 0, Vector2(4, 0), true, false],
-		["yellowstone", 0, Vector2(0, 0), true, true], ["yellowstone", 0, Vector2(0, 4.9), true, true], ["yellowstone", 0, Vector2(-4.6, 2.4), true, false],
-		["yellowstone", 0, Vector2(3, 0), true, false], ["yellowstone", 0, Vector2(0, 0), false, false],
+		["yellowstone", 0, Vector2(0, -0.56), true, true], ["yellowstone", 0, Vector2(0, 4.9), true, true], ["yellowstone", 0, Vector2(-4.6, 2.4), true, false],
+		["yellowstone", 0, Vector2(3, 0), true, false], ["yellowstone", 0, Vector2(0, -0.56), false, false],
 		["tokyo", 0, Vector2(3.4, 2.8), true, true], ["tokyo", 0, Vector2(-3.4, 2.8), true, false], ["tokyo", 1, Vector2(-3.4, 2.8), true, true],
 		["tokyo", 0, Vector2(3.4, 0), true, false], ["tokyo", 0, Vector2(3.4, 2.8), false, false],
 		["himalaya", 0, Vector2(7.7, 3.1), true, false], ["angkor", 0, Vector2(-3.84, 0), true, false],
@@ -2741,6 +2743,117 @@ func _test_stage_seams() -> void:
 			_check(fighter.global_position.x > case[1], "%s runs across the %s stage" % [data.display_name, case[0]])
 			_check(worst < 0.02 and slowest > 1.0, "%s doesn't trip over the seams (%.3f m, slowest %.2f)" % [data.display_name, worst, slowest])
 			world.free()
+
+
+## The bowl is one continuous ground for recovery, with a short-hop exit on either side.
+func _test_yellowstone_mineral_bowl() -> void:
+	for side: float in [-1.0, 1.0]:
+		var world := _world(_stage_scene("yellowstone"))
+		world.stage.hazard.enabled = false
+		var model := world.ai_world.stage_model
+		_near(model.ground_below(Vector2(side * 13.6, 1.0), true), -2.7, 0.01, "Yellowstone bowl: CPU sees the lip step")
+		_near(model.ground_below(Vector2.ZERO, true), -5.6, 0.01, "Yellowstone bowl: CPU sees the floor")
+		_check(not model.is_offstage(Vector2(0.0, -5.6)) and model.grounds.size() == 1,
+				"Yellowstone bowl: floor is onstage, with no interior ledges")
+		_near(world.stage.hazard.danger_zone().position.y, -5.6, 0.01, "Yellowstone bowl: jet warning starts at the floor")
+		var fighter := _add_fighter(world, BULL, Vector3.ZERO, func(frame: int) -> InputFrame:
+			var input := _input(Vector2(side if frame >= 19 and frame <= 42 else 0.0, 0.0))
+			input.jump = frame == 19
+			return input)
+		await _frames(18)
+		_near(fighter.global_position.y, -0.56, 0.02, "Yellowstone bowl: a heavy fighter lands on the floor")
+		await _frames(38)
+		_check(fighter.grounded and fighter.global_position.x * side > 1.65,
+				"Yellowstone bowl: a heavy fighter short-hops out to side %.0f (%s)" % [side, fighter.global_position])
+		_near(fighter.global_position.y, 0.0, 0.02, "Yellowstone bowl: the outer terrace is at its original height")
+		world.free()
+		world = _world(_stage_scene("yellowstone"))
+		world.stage.hazard.enabled = false
+		_add_cpu(world, CAT, Vector3(side * 4.5, 0.0, 0.0), 3, CpuController.Mode.STAND)
+		_add_cpu(world, BULL, Vector3(0.0, -0.56, 0.0), 9, CpuController.Mode.FIGHT)
+		for i in 420:
+			await physics_frame
+			if world.fighters[0].percent > 0.0:
+				break
+		_check(world.fighters[0].percent > 0.0 and world.fighters[1].falls == 0,
+				"Yellowstone bowl: a heavy CPU leaves the bowl and hits its opponent on side %.0f" % side)
+		world.free()
+
+
+## Steam begins after the jet, carries airborne fighters locally without damage or a jump,
+## is included in both prediction paths, and follows the hazard through rollback and disable.
+func _test_yellowstone_aftersteam() -> void:
+	var world := _world(_stage_scene("yellowstone"))
+	world.set_physics_process(false)
+	var hazard := world.stage.hazard as GeyserHazard
+	var fighter := _add_fighter(world, CAT, Vector3(0.0, 0.6, 0.0), func(_frame: int) -> InputFrame: return null)
+	var standing := _add_fighter(world, BULL, Vector3(0.0, -0.56, 0.0), func(_frame: int) -> InputFrame: return null)
+	var outside := _add_fighter(world, CAT, Vector3(2.1, 0.6, 0.0), func(_frame: int) -> InputFrame: return null)
+	fighter.jumps_used = 1
+	var sim := FightSimulation.new(world.stage, world.fighters)
+	var first := TimedHazard.wait_before(0) + TimedHazard.WARNING + GeyserHazard.COLLAPSED
+	hazard.load_state([first - 1, 0, first - 1, 0])
+	hazard.sync_visuals()
+	_check(world.stage.updraft_frames == 0 and not hazard.aftersteam.visible, "Yellowstone: no lift while the jet is collapsing")
+	hazard.step([], 1.0)
+	hazard.sync_visuals()
+	var checkpoint := sim.save_state()
+	var model := world.ai_world.stage_model
+	world.ai_world.capture()
+	_check(hazard.aftersteam.visible and not hazard.jet.visible and hazard.danger_in() < 0,
+			"Yellowstone: visible harmless steam starts after the jet")
+	_check(model.updraft_frames == GeyserHazard.AFTERSTEAM_LENGTH, "Yellowstone: CPU sees the duration of the updraft")
+	var snapshot := world.ai_world.view(0, 0)
+	var body := Predict.body_from(snapshot)
+	var path := PackedVector2Array()
+	var frames := GeyserHazard.AFTERSTEAM_LENGTH + 20
+	Predict.trajectory(snapshot, frames, model, path)
+	var rise_error := 0.0
+	var landing_error := 0.0
+	var peak := 0.0
+	var jumps_at_peak := 0
+	var middle_checksum := 0
+	for i in frames:
+		await physics_frame
+		if not body.grounded:
+			Predict.air_frame(body, model, 0.0, false, i)
+		sim.step()
+		var at := Units.point_to_units(fighter.global_position)
+		var error := maxf(body.position.distance_to(at), path[i + 1].distance_to(at))
+		if i < GeyserHazard.AFTERSTEAM_LENGTH:
+			rise_error = maxf(rise_error, error)
+		else:
+			landing_error = maxf(landing_error, error)
+		if at.y > peak:
+			peak = at.y
+			jumps_at_peak = fighter.jumps_used
+		if i == 59:
+			middle_checksum = FightSimulation.checksum(sim.save_state())
+	_check(rise_error < 0.4, "Yellowstone: both CPU predictors match the ride (off by %.2f units)" % rise_error)
+	# Godot snaps to a platform just before projection alone would touch it.
+	_check(landing_error < 1.7, "Yellowstone: both predictions land after expiry (off by %.2f units)" % landing_error)
+	_check(peak > 52.0 and peak < 67.0 and jumps_at_peak == 1 and fighter.percent == 0.0 and fighter.falls == 0,
+			"Yellowstone: the harmless ride clears the crown and caps below 6.7 m (peak %.2f units)" % peak)
+	_near(fighter.global_position.y, 4.9, 0.02, "Yellowstone: the fighter lands on the crown when the steam stops")
+	_near(standing.global_position.y, -0.56, 0.02, "Yellowstone: grounded fighters are not lifted")
+	_near(outside.global_position.y, 0.0, 0.02, "Yellowstone: fighters beside the steam are not lifted")
+	hazard.sync_visuals()
+	_check(not hazard.aftersteam.visible and world.stage.updraft_frames == 0, "Yellowstone: steam and lift end together")
+	sim.load_state(checkpoint)
+	for i in 60:
+		await physics_frame
+		sim.step()
+	_check(FightSimulation.checksum(sim.save_state()) == middle_checksum, "Yellowstone: rollback reproduces the updraft")
+	sim.load_state(checkpoint)
+	hazard.enabled = false
+	hazard.sync_visuals()
+	model.refresh()
+	_check(not hazard.aftersteam.visible and model.updraft_frames == 0, "Yellowstone: hazards off hides steam and disables lift even mid-visit")
+	for i in 15:
+		await physics_frame
+		sim.step()
+	_check(_feet_units(fighter) < 6.0, "Yellowstone: the same airborne fighter falls normally with hazards off")
+	world.free()
 
 
 ## The Arctic's ice is slippery, and its gusts push everyone the same way.
@@ -5119,7 +5232,7 @@ func _test_cpu_leaves_hazard() -> void:
 		["amazon", 0, Vector2(7.0, 0.0), Vector2(-6.5, 0.0)],
 		["serengeti", 0, Vector2(3.0, 0.0), Vector2(-7.5, 0.0)],
 		["arctic", 0, Vector2(0.4, 0.0), Vector2(-6.5, 0.0)],
-		["yellowstone", 0, Vector2(0.3, 0.0), Vector2(-6.5, 0.0)],
+		["yellowstone", 0, Vector2(0.3, -0.56), Vector2(-6.5, 0.0)],
 		["tokyo", 0, Vector2(3.4, 2.8), Vector2(-4.5, 0.0)],
 	]
 	for case in cases:

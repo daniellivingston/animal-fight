@@ -37,6 +37,10 @@ var center := 0.0
 var wind := Vector2.ZERO
 ## Multiplies traction.
 var grip := 1.0
+## Local current last seen on the stage, in units and units/frame.
+var updraft_zone := Rect2()
+var updraft_speed := 0.0
+var updraft_frames := 0
 
 # The stage, and its pieces that can move with their place in solids or
 # platforms and in surfaces.
@@ -120,6 +124,9 @@ func refresh() -> void:
 		else:
 			solids[index] = rect
 			surfaces[index] = top
+	updraft_zone = _stage.updraft_zone
+	updraft_speed = _stage.updraft_speed
+	updraft_frames = _stage.updraft_frames
 
 
 ## The traction multiplier at [param feet], in units.

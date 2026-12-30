@@ -35,6 +35,14 @@ var ledges: Array[StageLedge] = []
 var hazard: StageHazard
 ## Pushes everyone, in units/frame. Set by the hazard in [method StageHazard.pose].
 var wind := Vector2.ZERO
+## Airborne lift bounds in units, and the speed of the rising air in units/frame.
+## Set by the hazard in [method StageHazard.pose].
+var updraft_zone := Rect2()
+var updraft_speed := 0.0
+## Frames left in the current, derived from the hazard's saved counters.
+var updraft_frames := 0:
+	get:
+		return updraft_frames if hazard and hazard.enabled else 0
 
 
 func _ready() -> void:
@@ -54,6 +62,15 @@ static func surface_grip(feet: Vector2, base_grip: float, patches: Array[Rect2])
 		if patch.has_point(meters):
 			return 1.0
 	return base_grip
+
+
+## The local current can carry a falling fighter, but never slows an existing
+## ascent. It only changes this frame's motion and tapers near the top.
+static func updraft_velocity(feet: Vector2, vertical: float, zone: Rect2, speed: float) -> float:
+	# Include the ceiling itself: Godot's meter-to-unit round trip can land just above it.
+	if feet.x < zone.position.x or feet.x >= zone.end.x or feet.y < zone.position.y or feet.y > zone.end.y + 0.01:
+		return vertical
+	return maxf(vertical, clampf((zone.end.y - feet.y) * 0.2, 0.0, speed))
 
 
 ## Where the blast zone ends up in sudden death: right behind the outer ledges

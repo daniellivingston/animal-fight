@@ -292,6 +292,8 @@ func _move() -> void:
 	if grounded:
 		velocity_knockback = SmashFormulas.decay_ground_launch(velocity_knockback, traction())
 	else:
+		if stage and stage.updraft_frames > 0:
+			total.y = Stage.updraft_velocity(Units.point_to_units(global_position), total.y, stage.updraft_zone, stage.updraft_speed)
 		velocity_knockback = SmashFormulas.decay_launch(velocity_knockback)
 	var was_grounded := grounded
 	var landing_speed := -total.y

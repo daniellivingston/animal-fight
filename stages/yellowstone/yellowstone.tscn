@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://stages/yellowstone/geyser_hazard.gd" id="r14"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r15"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r16"]
+[ext_resource type="Shader" path="res://stages/yellowstone/aftersteam.gdshader" id="r17"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -37,9 +38,21 @@ ambient_light_energy = 0.9
 reflected_light_source = 1
 
 [sub_resource type="BoxShape3D" id="Solid_1"]
-size = Vector3(15.6, 1.9, 6)
+size = Vector3(6.24, 1.9, 6)
 
 [sub_resource type="BoxShape3D" id="Solid_2"]
+size = Vector3(6.24, 1.9, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_3"]
+size = Vector3(0.4, 1.63, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_4"]
+size = Vector3(0.4, 1.63, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_5"]
+size = Vector3(2.32, 1.34, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_6"]
 size = Vector3(12.17, 2, 6)
 
 [sub_resource type="BoxShape3D" id="Box_West"]
@@ -132,6 +145,12 @@ shader_parameter/color_a = Color(1, 1, 1, 1)
 shader_parameter/color_b = Color(0.8745, 0.8941, 0.949, 1)
 shader_parameter/opacity = 0.4
 
+[sub_resource type="ShaderMaterial" id="Material_aftersteam"]
+shader = ExtResource("r17")
+
+[sub_resource type="QuadMesh" id="Quad_Aftersteam"]
+size = Vector2(3.12, 7.2)
+
 [node name="Yellowstone" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
 script = ExtResource("r1")
 blast_zone = Rect2(-24, -15, 48, 37)
@@ -159,12 +178,28 @@ light_cull_mask = 1
 [node name="Ground" type="StaticBody3D" parent="."]
 
 [node name="Box1" type="CollisionShape3D" parent="Ground"]
-position = Vector3(0, -0.95, 0)
+position = Vector3(-4.68, -0.95, 0)
 shape = SubResource("Solid_1")
 
 [node name="Box2" type="CollisionShape3D" parent="Ground"]
-position = Vector3(0, -2.9, 0)
+position = Vector3(4.68, -0.95, 0)
 shape = SubResource("Solid_2")
+
+[node name="Box3" type="CollisionShape3D" parent="Ground"]
+position = Vector3(-1.36, -1.085, 0)
+shape = SubResource("Solid_3")
+
+[node name="Box4" type="CollisionShape3D" parent="Ground"]
+position = Vector3(1.36, -1.085, 0)
+shape = SubResource("Solid_4")
+
+[node name="Box5" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -1.23, 0)
+shape = SubResource("Solid_5")
+
+[node name="Box6" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -2.9, 0)
+shape = SubResource("Solid_6")
 
 [node name="Ledge1" type="Marker3D" parent="Ground"]
 position = Vector3(-7.8, 0, 0)
@@ -234,12 +269,14 @@ cast_shadow = 0
 material_override = SubResource("Material_back")
 cast_shadow = 0
 
-[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("jet", "bubbles", "drops", "steam")]
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("jet", "bubbles", "drops", "steam", "aftersteam")]
 script = ExtResource("r14")
 jet = NodePath("Jet")
 bubbles = NodePath("Bubbles")
 drops = NodePath("Drops")
 steam = NodePath("Steam")
+aftersteam = NodePath("Aftersteam")
+position = Vector3(0, -0.56, 0)
 
 [node name="Jet" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(0, 4.3, -0.1)
@@ -264,5 +301,11 @@ position = Vector3(0, 1.5, -0.8)
 material_override = SubResource("Spray_Steam")
 script = ExtResource("r16")
 count = 50
+
+[node name="Aftersteam" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 3.6, -0.25)
+material_override = SubResource("Material_aftersteam")
+cast_shadow = 0
+mesh = SubResource("Quad_Aftersteam")
 
 [editable path="Set"]
