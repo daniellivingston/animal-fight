@@ -83,7 +83,7 @@ def eyes(m, d, names, im, nm, S, ES=72):
         if np.cross(b-a, cc-a) @ a < 0: F = [f[::-1] for f in F]
         out.append((pts*e['r']+c, pts, np.array(uv), np.array(F), names.index(e['bone'])))
         g = (np.arange(ES)+.5)/ES*2-1; X, Y = np.meshgrid(g/.94, -g/.94); rr = np.hypot(X, Y); iris = np.array(e['iris'])[None, None]*np.clip(1.15-.7*Y, .45, 1.6)[..., None]; col = np.tile(np.array(e['sclera']), (ES, ES, 1)).astype(np.float32); aa = lambda v: np.clip(v*ES*.45+.5, 0, 1)[..., None]
-        col += (iris*.35-col)*aa(.80-rr); col += (iris-col)*aa(.70-rr); pu = rr-e['psize'] if e['pupil'] != 'slit' else np.hypot(X/.14, Y/.62)*.14-.14; col += (.02-col)*aa(-pu); col += (1-col)*aa(.15-np.hypot(X-.26, Y-.34)); im[y0:y0+ES, x0:x0+ES] = col; nm[y0:y0+ES, x0:x0+ES] = (0, 0, 1)
+        col += (iris*.35-col)*aa(.80-rr); col += (iris-col)*aa(.70-rr); pu = rr-e['psize'] if e['pupil'] != 'slit' else np.hypot(X/.14, Y/.62)*.14-.14; col += (.02-col)*aa(-pu); g = e.get('shine', 0); col += (1-col)*aa((g or .15)-np.hypot(X-.26, Y-.34)); col += (.85-col)*aa(g*.42-np.hypot(X+.26, Y+.30))*(g > 0); im[y0:y0+ES, x0:x0+ES] = col; nm[y0:y0+ES, x0:x0+ES] = (0, 0, 1)
     return out
 def main(n, tris, S):
     d = pickle.load(open(f'mesh/{n}.pkl', 'rb')); names = ['root']+list(d['J']); m = low(f'mesh/{n}.npz', f'mesh/{n}_low.npz', tris, 62, 14, d['head']); strip = (72+6)/S; m['U'] = m['U']*[1, 1-strip]; m['T'] = tangents(m); C = d['C'].astype(np.float32)

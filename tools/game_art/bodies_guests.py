@@ -3,7 +3,7 @@ Shapes and paint follow the approved concepts (concept_art/guests.py), minus the
 from bodies import *
 from bodies_quad import legs, tail, finish, Q
 from cats import mixc
-from guests import Guest, dog_head, cat_face, slab, tux, moustache, chad, monocle, cup, numeral, weights, PAL_G, WHISK, U
+from guests import Guest, DOG, HAIR, dog_head, dog_paw, dog_tail, cat_face, slab, tux, moustache, chad, monocle, cup, numeral, weights, PAL_G, WHISK, U
 class Pal(Body, Guest):
     """A Body with thin wires (whiskers, chains) and ready-made solids (toast, numerals) that also belong to bones."""
     def __init__(s, pal): super().__init__(pal); s.wb, s.pb = [], []
@@ -28,31 +28,22 @@ def split(s, n, frame, bone, test):
         if test((np.array(c)-t) @ R/k, o): o['bone'] = bone
 
 def sammy():
-    s = Pal(dict(fur='#6b6f7a', white='#f4efe6', dark='#17161a', ear='#26242a', tan='#c89a68', nose='#1a171a', gum='#5a1f28', tongue='#ee8792', claw='#4a4346')); s.tag = 'body'; g = np.random.default_rng(2)
+    s = Pal(DOG); s.tag = 'body'; g = np.random.default_rng(2)
     J = dict(hips=(-.40,.58,0), spine=(-.20,.60,0), chest=(.04,.62,0), neck=(.28,.76,0), head=(.36,.90,0), jaw=(.46,.96,0), earR=(.40,1.27,.26), earL=(.40,1.27,-.26))
-    s.at('hips').cone((-.42,.58,0),(-.18,.60,0),.225,.232,k=.12); s.at('spine').cone((-.18,.60,0),(.04,.62,0),.232,.240,k=.12); s.at('chest').cone((.04,.62,0),(.26,.64,0),.240,.235,k=.12); s.ell((.36,.52,0),(.17,.22,.20), k=.08, col='white')
-    s.at('neck').cone((.26,.72,0),(.38,.92,0),.20,.19,k=.10, col='white'); s.at('chest')
-    for i in range(16): z = g.uniform(-.15,.15); y = g.uniform(-.12,.16); s.cone((.45,.52+y,z),(.49,.39+y,z*1.25),.055,.008, k=.025, col='white')
+    s.at('hips').cone((-.42,.58,0),(-.18,.60,0),.225,.232,k=.12); s.at('spine').cone((-.18,.60,0),(.04,.62,0),.232,.240,k=.12); s.at('chest').cone((.04,.62,0),(.26,.64,0),.240,.235,k=.12); s.ell((.34,.56,0),(.17,.22,.215), k=.08, col='white')
+    s.at('neck').cone((.26,.72,0),(.38,.92,0),.20,.19,k=.10, col='white')
     s.tag = 'leg'
     for z in (1,-1):
-        n = len(s.ops); legs(s, J, z, (.24,.48,.15),(.25,.28,.16),(.28,.13,.16),(.120,.098,.082),(-.42,.52,.15),(-.30,.33,.17),(-.44,.09,.17),(.165,.115,.082,.076), hk=(-.47,.19,.17), k=.05)
+        n = len(s.ops); legs(s, J, z, (.24,.48,.15),(.25,.28,.16),(.28,.13,.16),(.122,.110,.100),(-.42,.52,.15),(-.30,.33,.17),(-.44,.09,.17),(.165,.122,.094,.082), hk=(-.47,.19,.17), k=.05)
         for o in s.ops[n:]: o['col'] = 'white' if o['bone'][:-1] in ('fore','hand') else 'fur'
-        for b, x in (('hand',.28),('foot',-.44)): s.at(b+Q(z)); s.ell((x+.045,.055,z*.165),(.118,.060,.094), k=.03, col='white'); [s.ell((x+.128,.042,z*.165+(i-1)*.052),(.042,.040,.031), k=.012, col='white') for i in range(3)]
-    s.tag = 'tail'; t = (-.70,.86,0); J.update(tail1=(-.54,.70,0), tail2=(-.64,.80,0)); s.at('tail1').cone((-.54,.68,0),(-.65,.80,0),.09,.09, k=.05, col='ear'); s.at('tail2').cone((-.65,.80,0),t,.09,.10, k=.05, col='ear'); [s.ell(np.array(t)+.075*U(g.normal(size=3)),.068, k=.02, col='ear') for _ in range(9)]
+        for b, x in (('hand',.28),('foot',-.44)): s.at(b+Q(z)); dog_paw(s, x, z*.165)
+    s.tag = 'tail'; t = (-.70,.86,0); J.update(tail1=(-.54,.70,0), tail2=(-.64,.80,0)); s.at('tail1').cone((-.54,.68,0),(-.65,.80,0),.08,.08, k=.05, col='ear'); s.at('tail2').cone((-.65,.80,0),t,.08,.09, k=.05, col='ear'); dog_tail(s, t, g)
     s.tag = 'head'; s.at('head'); n = len(s.ops)
     with s.frame((.44,1.04,0),(0,0,2),1.42): s.mark('head'); fr = s.stack[-1]; dog_head(s, .85)
-    split(s, n, fr, 'jaw', lambda l, o: o['op'] == 'add' and l[1] < -.095 and l[0] > .09 and (o['col'] != 'white' or l[1] < -.13)); s.at('jaw')
-    with s.frame((.44,1.04,0),(0,0,2),1.42): s.ell((.325,-.195,.012),(.046,.030,.040),(0,0,-44), k=.010, col='tongue'); s.ell((.265,-.165,.006),(.090,.020,.040),(0,0,-24), k=.012, col='tongue')      # the blep
+    split(s, n, fr, 'jaw', lambda l, o: o['op'] == 'add' and l[1] < -.095 and l[0] > .09 and (o['col'] != 'white' or l[1] < -.13))
     for z in (1,-1): split(s, n, fr, 'ear'+Q(z), lambda l, o, z=z: o['col'] == 'ear' and l[2]*z > .16)
-    def pat(s, V, N, C):
-        w = weights(s); n = noise3(V, 2.6, 7); n2 = noise3(V, 6, 8); x, y, z = V.T; furm = np.clip(s.reg.get('fur',0), 0, 1)*(w['body']+w['leg']+w['tail'])
-        C = mixc(C, hexc('#2b2a31'), smooth(-.02,.16,n+.35*n2)*furm*.92*smooth(.20,.34,y)); C = mixc(C, hexc('#9a9ea8'), smooth(.12,.34,-n+.3*n2)*furm*.45)
-        C = mixc(C, s.pal['white'], np.maximum(smooth(.36,.24,y+.05*n2)*w['leg'], smooth(.10,-.55,N[:,1]+.25*n)*w['body']*.9)); C = mixc(C, hexc('#a89c90'), smooth(.05,.3,n2)*smooth(.62,.45,y)*w['body']*.35)
-        H = s.local('head', V); hx, hy, hz = H.T; hw = w['head']; az = np.abs(hz); f = np.clip(s.reg.get('fur',0), 0, 1)*hw
-        C = mixc(C, hexc('#34323a'), smooth(-.05,.12,noise3(V,4,3)+.2)*f*smooth(.05,.12,hy)*.85); C = mixc(C, s.pal['white'], smooth(.052,.028,az+.012*n2)*smooth(.02,.10,hx)*smooth(.25,.15,hy)*f*.9)
-        C = mixc(C, hexc('#b9aca0'), smooth(.02,-.05,hy)*f*smooth(-.08,.05,hx)*.8); return mixc(C, s.pal['tan'], smooth(.045,.02,np.abs(hy+.035))*smooth(.13,.17,az)*smooth(0,.06,hx)*f*.7)
-    finish(s, J, 2, True, 13.4, 1.38, '.52,.80,1.5', .05); s.parent.update(earR='head', earL='head')
-    return s.build(.0085).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.40, contrast=.80, clump=.075, clump_h=.020, chisel=.35, tip_v=.24, dab_h=.02, furry=('fur','white','ear')).merge()
+    finish(s, J, 2, True, 13.4, 1.38, '.50,.56,1.5', .05); s.parent.update(earR='head', earL='head')
+    return s.build(.0070).paint(**HAIR).merge()
 
 def toast():
     s = Pal(dict(fur='#23222b', cheek='#23222b', bridge='#23222b', chin='#23222b', lidc='#2b2a34', white='#26252e', earc='#23222b', dark='#0d0c10', inner='#6b4a4a', nose='#17151a', crust='#a8642c', crumb='#e6b265', butter='#ffd94a', pat='#ffe67e', claw='#888888')); q = (-.12,.40,0)

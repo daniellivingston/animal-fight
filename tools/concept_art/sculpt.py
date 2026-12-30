@@ -50,10 +50,11 @@ class Sculpt:
         for p, q in zip(pts, pts[1:]): s.cone(p[:3], q[:3], p[3], q[3], k, col, op, flat)
     def both(s, f):
         for z in (1, -1): f(z)
-    def eye(s, c, r, look, iris, pupil='round', sclera='#1a1210', psize=.42):
+    def eye(s, c, r, look, iris, pupil='round', sclera='#1a1210', psize=.42, shine=0.):
+        """shine: the size of a big catchlight with a small one across from it, for a puppy's wet eyes. 0: the usual glint."""
         R = s.stack[-1][0]; l = R @ np.array(look, float)
         s.eyes.append(dict(c=s._w(c).tolist(), r=r*s._k(), look=(l/np.linalg.norm(l)).tolist(), up=(R @ np.array([0,1.,0])).tolist(),
-                           iris=hexc(iris).tolist(), sclera=hexc(sclera).tolist(), pupil=pupil, psize=psize))
+                           iris=hexc(iris).tolist(), sclera=hexc(sclera).tolist(), pupil=pupil, psize=psize, shine=shine))
     # --- distance
     def dist(s, o, P):
         if o['t'] == 'e':
@@ -114,7 +115,9 @@ class Sculpt:
         pr = np.maximum((dv*dv).sum(-1)-al*al, 0); j = np.argmin(al*al/stretch**2+pr, 1); r = np.arange(len(V))
         return ids, nb[r, j], al[r, j]/(size*stretch), np.sqrt(pr[r, j])/size
     def paint(s, blend=.022, dab=.075, dab_n=.55, seed=1, pattern=None, stretch=2.6, contrast=1.0, dab_v=.07,
-              furry=('fur',), clump=.075, clump_h=.030, chisel=.55, chisel_size=.20, tip_v=.42, dab_h=.04):
+              furry=('fur',), clump=.075, clump_h=.030, chisel=.55, chisel_size=.20, tip_v=.42, dab_h=.04,
+              flow=None, clump_s=2.3, lit=(.62,.52)):
+        """flow(s, V, N, fl) may turn the fur's direction; clump_s is how long a clump is for its width (long and thin: wavy hair); lit: light from below, and how much more from above."""
         rng = np.random.default_rng(seed); V, N = s.V, s.N; vs = V.astype(np.float32)
         W = np.zeros(len(V)); C = np.zeros((len(V), 3)); ax = np.zeros((len(V), 3)); best = np.full(len(V), 9e9)
         s.reg = {}; s.tw = {}
@@ -127,6 +130,7 @@ class Sculpt:
         C /= W[:, None]+1e-9
         # flow: along the limb, sagging a little with gravity
         fl = ax*np.sign(-ax[:, 1:2]+1e-6) + np.array([0, -.35, 0]); fl -= (fl*N).sum(1, keepdims=True)*N
+        if flow is not None: fl = flow(s, V, N, fl); fl -= (fl*N).sum(1, keepdims=True)*N
         fl /= np.linalg.norm(fl, axis=1, keepdims=True)+1e-9
         # curvature (blurred distance field) and occlusion
         cv = lambda sg: ndi.map_coordinates(ndi.gaussian_filter(np.clip(s.D, -.15, .15), sg/s.h), s.G.T, order=1)
@@ -139,7 +143,7 @@ class Sculpt:
         ids, pk, _, _ = s.seeds(rng, chisel_size, 1.25, fl); off = ((V-V[ids][pk])*N[ids][pk]).sum(1); disp = -np.clip(off, -.05, .05)*chisel*(.28+.72*fw)
         # fur clumps: overlapping shingles that lift toward the tip and break sharply
         for size, amt in ((clump, 1.0), (clump*.5, .42)):
-            ids, pk, u, w = s.seeds(rng, size, 2.3, fl); lift = np.clip(u*.9+.5, 0, 1)*np.clip(1-(w*1.1)**2, 0, 1)
+            ids, pk, u, w = s.seeds(rng, size, clump_s, fl); lift = np.clip(u*.9+.5, 0, 1)*np.clip(1-(w*1.1)**2, 0, 1)
             jit = rng.uniform(.55, 1.25, len(ids))[pk]; disp = disp+lift*jit*clump_h*amt*fw; tip += (lift*jit-.45)*amt*fw
         from scipy.sparse import coo_matrix
         e = np.vstack([s.F[:, [0,1]], s.F[:, [1,2]], s.F[:, [2,0]]]); A = coo_matrix((np.ones(2*len(e)), (np.r_[e[:,0],e[:,1]], np.r_[e[:,1],e[:,0]])), shape=(len(V),)*2).tocsr()
@@ -155,7 +159,7 @@ class Sculpt:
         # painted light: warm top, cool under, dark creases, bright worn edges
         up = s.Ns[:, 1]; L = C*(1+val[:, None])
         L = L*(1+hue[:, None]*np.array([1, .1, -1.]))
-        L = L*(.62+.52*smooth(-.7, .9, up))[:, None]
+        L = L*(lit[0]+lit[1]*smooth(-.7, .9, up))[:, None]
         cool = np.array([.72, .80, 1.05]); L = L*(1-(.30*smooth(.2, -.8, up))[:, None]*(1-cool))
         occ = np.clip(ao*.75, 0, 1)*contrast; L = L*(1-occ[:, None]*np.array([.62, .68, .60]))
         cav = np.clip(-c1*2.2, 0, 1)*contrast; L = L*(1-cav[:, None]*np.array([.45, .52, .45]))

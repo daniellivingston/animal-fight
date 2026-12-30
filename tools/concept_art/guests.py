@@ -47,46 +47,72 @@ def bread(px=.0045):
 def weights(s): W = sum(s.tw.values())+1e-9; return {k: v/W for k, v in s.tw.items()}
 
 #region Sammy
-def dog_head(s, open_=0, tongue=1):
-    s.tag = 'head'; s.ell((0,.05,0),(.215,.190,.215), k=.06); s.ell((.02,-.06,0),(.17,.13,.19), k=.08)
-    s.both(lambda z: s.ell((.150,.052,z*.098),(.040,.040,.038), k=.03, col='dark', op='cut'))
-    s.cone((.10,.03,0),(.255,-.005,0),.105,.082, k=.05, col='white'); s.both(lambda z: s.ell((.235,-.060,z*.052),(.095,.075,.080),(0,z*-14,0), k=.03, col='white'))
-    s.ell((.345,.012,0),(.046,.038,.056),(0,0,-10), k=.012, col='nose')
-    d = -.10-.10*open_; s.cone((.06,-.105,0),(.235,d-.035,0),.078,.052, k=.03, col='white', flat=((0,1,0),.8))
-    if open_: s.ell((.215,-.105-.035*open_,0),(.125,.050*open_,.066),(0,0,-14*open_), k=.012, col='gum', op='cut'); s.ell((.185,-.140-.055*open_,0),(.100,.020,.044),(0,0,-22*open_), k=.008, col='tongue')
-    elif tongue: s.ell((.318,-.112,.012),(.040,.030,.038),(0,0,-34), k=.006, col='tongue')
-    s.both(lambda z: s.eye((.150,.050,z*.098),.053,(1,.02,z*.40),'#7a4520',psize=.52))
-    s.both(lambda z: s.cone((.180,.118,z*.060),(.135,.128,z*.125),.024,.020, k=.02, col='tan'))                                      # kind eyebrows
-    g = np.random.default_rng(5)
-    for i in range(16): a = g.uniform(-1,1); b = g.uniform(-.10,.14); s.cone((b,.19,a*.12),(b+.08+g.uniform(-.02,.05),.250+g.uniform(0,.045)-.05*abs(a),a*.19),.050,.012, k=.022, col='fur')   # bed-head
-    for i in range(12): a = (i-5.5)/5.5; s.cone((.17-.05*abs(a),-.12+(d+.10)*.8,a*.11),(.19-.09*abs(a),-.225+(d+.10)+.05*abs(a),a*.13),.040,.008, k=.02, col='white')                          # beard
-    for z in (1,-1):                                                                                                                   # floppy ears
-        s.chain([(-.03,.175,z*.150,.055),(-.045,.130,z*.235,.070),(-.04,.02,z*.262,.082),(-.02,-.075,z*.250,.056)], k=.03, col='ear', flat=((.2,0,1),.55))
-        for i in range(4): s.cone((-.085+.040*i,-.055,z*.262),(-.115+.055*i,-.165+.012*i,z*.272),.040,.008, k=.02, col='ear')
-def sammy(h=.0085, bark=False):
-    s = Guest(dict(fur='#6b6f7a', white='#f4efe6', dark='#17161a', ear='#26242a', tan='#c89a68', nose='#1a171a', gum='#5a1f28', tongue='#ee8792', claw='#4a4346')); s.tag = 'body'; q = 1 if bark else 0
+DOG = dict(fur='#7f838e', white='#fbf6ec', dark='#17161a', ear='#29262d', nose='#17151a', gum='#6a2830', tongue='#f08c98', rim='#4d4546')
+def lock(s, pts, r, col, k=.022, flat=None):
+    """A lock of hair through the points: full at the root, soft at the tip."""
+    n = len(pts)-1; q = [(*p, r*(1-(i/n)**1.8*.80)) for i, p in enumerate(pts)]; s.chain(q, k=k, col=col, flat=flat)
+def dog_head(s, open_=0):
+    """A round teddy-bear head: eyes that look ahead, a short broad muzzle in a moustache, and ears like curtains."""
+    s.tag = 'head'; s.ell((-.01,.055,0),(.205,.185,.208), k=.06); s.ell((-.015,.135,0),(.180,.125,.190), k=.06); s.both(lambda z: s.ell((.050,-.060,z*.092),(.130,.120,.108), k=.06))
+    s.both(lambda z: s.ell((.200,.040,z*.092),(.028,.034,.034), k=.030, col='rim', op='cut'))
+    s.cone((.08,.040,0),(.200,.015,0),.080,.070, k=.05); s.cone((.180,.018,0),(.272,.000,0),.066,.062, k=.05, col='white'); s.both(lambda z: s.ell((.228,-.050,z*.054),(.100,.074,.080),(0,z*-14,0), k=.035, col='white')); s.ell((.262,-.070,0),(.060,.050,.050), k=.03, col='white')
+    s.ell((.330,.016,0),(.040,.033,.050),(0,0,-12), k=.010, col='nose'); s.ell((.332,-.010,0),(.034,.030,.034), k=.018, col='nose'); s.both(lambda z: s.ell((.368,.004,z*.026),(.014,.009,.013), k=.008, col='dark', op='cut'))
+    d = -.10-.10*open_; s.cone((.03,-.105,0),(.185,d-.022,0),.115,.092, k=.04, col='white', flat=((0,1,0),.52)); s.ell((.205,d-.030,0),(.072,.040,.068), k=.03, col='white')
+    if open_: s.ell((.215,-.105-.035*open_,0),(.125,.050*open_,.066),(0,0,-14*open_), k=.012, col='gum', op='cut'); s.ell((.185,-.140-.055*open_,0),(.100,.020,.046),(0,0,-22*open_), k=.008, col='tongue'); y = -.187-.055*(open_-.85); s.ell((.265,y+.017,.006),(.090,.018,.040),(0,0,-24), k=.012, col='tongue'); s.cone((.300,y+.001,.008),(.335,y-.017,.010),.031,.031, k=.010, col='tongue', flat=((.4,1,0),.45)); s.cone((.335,y-.017,.010),(.346,y-.041,.012),.031,.025, k=.012, col='tongue', flat=((1,.35,0),.45))      # it always hangs out a little
+    else: s.cone((.275,-.108,.008),(.312,-.128,.010),.030,.030, k=.006, col='tongue', flat=((.4,1,0),.45)); s.cone((.312,-.128,.010),(.322,-.150,.012),.030,.024, k=.012, col='tongue', flat=((1,.35,0),.45))
+    s.both(lambda z: s.eye((.150,.040,z*.088),.052,(1,.02,z*.30),'#4a2a1a',psize=.62,shine=.20))
+    g = np.random.default_rng(11)
+    for z in (1,-1):
+        lock(s, [(.160,.124,z*.038),(.158,.134,z*.080),(.137,.124,z*.125),(.105,.098,z*.160)], .026, 'fur', k=.02); lock(s, [(.168,.112,z*.055),(.158,.115,z*.095),(.130,.100,z*.135)], .021, 'fur', k=.018)      # kind eyebrows
+    for i in range(60):                                                                                                                 # a tousled crown
+        th = .10+.95*(i/59)**.75; ph = i*2.39996+g.uniform(-.3,.3)
+        at = lambda t, h, dp: (-.015+.186*h*np.sin(t)*np.cos(ph+dp), .098+.158*h*np.cos(t), .194*h*np.sin(t)*np.sin(ph+dp)); w = g.uniform(.12,.34)*g.choice((-1,1))/max(np.sin(th), .35); up = 1.16-.11*th+g.uniform(-.05,.05)
+        lock(s, [at(th-.22,.93,0), at(th-.02,up-.03,w*.5), at(th+.16,up,w*1.2), at(th+.32,up-.08,w*.8)], g.uniform(.022,.032), 'fur', k=.022)
+        if i % 3 == 1 and i < 40: v = .3*np.sign(w); lock(s, [at(th-.05,.98,0), at(th+.02,up+.10,v*.3), at(th+.11,up+.15,v*.8), at(th+.21,up+.15,v*1.5)], .022, 'fur', k=.02)                    # that won't lie down
+    for z in (1,-1):                                                                                                                    # moustache and cheeks
+        for i in range(6): u = i/5; lock(s, [(.290-.13*u,-.045+.010*u,z*(.045+.070*u)),(.282-.15*u,-.090+.022*u,z*(.068+.078*u)),(.262-.16*u,-.122+.034*u,z*(.080+.082*u))], .030, 'white', k=.022)
+        for i in range(5): u = i/4; lock(s, [(.085-.10*u,-.03-.02*u,z*.180),(.078-.11*u,-.090,z*.196),(.075-.12*u,-.145,z*.178)], .034, 'fur', k=.024)
+    for z in (1,-1):                                                                                                                   # ears
+        s.chain([(-.030,.172,z*.140,.045),(-.040,.135,z*.212,.062),(-.036,.030,z*.246,.084),(-.022,-.080,z*.246,.088),(-.014,-.130,z*.240,.066)], k=.03, col='ear', flat=((.2,0,1),.50))
+        for i in range(7): u = (i-3)/3; w = .016*(-1)**i; lock(s, [(-.035+.030*u,.130,z*(.226-.01*abs(u))),(-.036+.066*u+w,.030,z*(.282-.022*abs(u))),(-.024+.092*u-w,-.080,z*(.286-.030*abs(u))),(-.016+.074*u+w,-.190+.045*abs(u)+.018*(i % 2),z*(.262-.01*abs(u)))], .033, 'ear', k=.020)
+def dog_flow(s, V, N, fl):
+    """Which way Sammy's hair lies: down the ears, legs and chest, back along the body, and outwards from the nose and the crown. All of it waves."""
+    w = weights(s); H = s.local('head', V); hx, hy, hz = H.T; R = s.marks['head'][0]; one = np.ones(len(V)); sg = np.tanh(hz/.03)
+    down = np.stack([0*one, -one, 0*one], -1); body = np.stack([-one, -.55*one, 0*one], -1); f = smooth(.16,.34,V[:, 0])[:, None]; body = body*(1-f)+down*f
+    crown = np.stack([hx+.03, -.35*np.clip(np.hypot(hx+.03, hz), 0, .2), hz], -1); muzzle = np.stack([-.5*one, -.35-2.2*np.clip(-hy, 0, .2), .9*sg*smooth(0,.03,np.abs(hz))], -1); cheek = np.stack([-.45*one, -one, .25*sg], -1)
+    a, b = smooth(.06,.13,hy)[:, None], (smooth(.10,.17,hx)*smooth(.09,.05,hy))[:, None]; h = crown/(np.linalg.norm(crown, axis=1, keepdims=True)+.02)*a+cheek*(1-a); h = h*(1-b)+muzzle*b; e = np.clip(s.reg.get('ear', 0), 0, 1)*w['head']; e = e[:, None] if np.ndim(e) else 0; h = h*(1-e)+np.array([0,-1.,0])*e
+    q = w['head'][:, None]; F = (h @ R.T)*q+(body*(w['body'])[:, None]+down*w['leg'][:, None]+fl*w['tail'][:, None])*(1-q); F -= (F*N).sum(1, keepdims=True)*N; F /= np.linalg.norm(F, axis=1, keepdims=True)+1e-9
+    ph = (V*F).sum(1)*46+5*noise3(V, 4, 21); return F+np.cross(N, F)*(.55*np.sin(ph))[:, None]
+def dog_coat(s, V, N, C):
+    """Blue merle with a white shirt: charcoal patches on silver, white collar, chest and socks, cream over the eyes, a dark stripe between them and a pink spot behind the nose."""
+    w = weights(s); n = noise3(V, 2.6, 7); n2 = noise3(V, 7, 8); n3 = noise3(V, 22, 9); x, y, z = V.T; white = s.pal['white']; furm = np.clip(s.reg.get('fur',0), 0, 1)*(1-w['head']); silver, coal = hexc('#a3a7b1'), hexc('#34333b')
+    C = C*(1-.46*furm)[:, None]; C = mixc(C, silver, smooth(.10,.45,-n+.5*n2)*furm*.38); C = mixc(C, coal, smooth(-.46,-.10,n+.50*n2+.40*smooth(.48,.74,y))*furm*.92)
+    C = mixc(C, white, smooth(.40,.30,y+.05*n2)*w['leg']); C = mixc(C, hexc('#c99a6c'), smooth(.075,.0,np.abs(y-.41+.10*n2))*smooth(-.1,.25,n3+n)*w['leg']*(x < -.1)*.6); C = mixc(C, white, smooth(.10,-.55,N[:,1]+.25*n)*w['body']*.9)
+    C = mixc(C, white, smooth(.10,.17,x+.05*n2)*(w['body'])); C = mixc(C, silver, smooth(.46,.58,y+.10*n2)*smooth(.10,.16,np.abs(z))*smooth(.34,.26,x)*w['leg']*(x > 0)*.9)
+    H = s.local('head', V); hx, hy, hz = H.T; hw = w['head']; az = np.abs(hz); f = np.clip(s.reg.get('fur',0), 0, 1)*hw; front = smooth(.02,.08,hx)
+    C = mixc(C, coal, smooth(-.25,.20,noise3(V,5,3)+.20*n3)*f*smooth(.11,.17,hy)*.82); C = mixc(C, silver, smooth(.0,.35,-noise3(V,5,3)+.15*n3)*f*smooth(.10,.16,hy)*.7)                 # crown
+    C = mixc(C, hexc('#b3a596'), smooth(.05,.0,hy)*f*.75); C = mixc(C, hexc('#e9e4de'), smooth(.135,.165,az)*smooth(.15,.08,hy)*smooth(-.10,.0,hy)*front*f*.75)                       # cheeks, and the pale fringe beside the eyes
+    brow = smooth(.050,.028,np.hypot((hy-.112+.10*(az-.09))*1.25,(az-.092)*.62))*front*f; C = mixc(C, hexc('#f3e8d6'), brow*.95); C = mixc(C, hexc('#c99b6b'), smooth(.036,.014,np.hypot(hy-.088,(az-.080)*.6))*front*f*.65)
+    C = mixc(C, white, smooth(.10,.06,az)*smooth(.050,.015,hy)*smooth(.10,.17,hx)*f*.9); C = mixc(C, coal, smooth(.046,.018,az+.012*n3)*smooth(.022,.055,hy)*smooth(.25,.17,hy)*front*hw*.80)
+    m = np.clip(s.reg.get('white',0), 0, 1)*hw; C = mixc(C, hexc('#f2b3b0'), smooth(.030,.012,np.hypot(hx-.285,hz))*smooth(.03,.05,hy)*m*.9); C = mixc(C, hexc('#ecd8bc'), smooth(-.10,-.17,hy)*m*.55)
+    e = np.clip(s.reg.get('ear',0), 0, 1)*hw; C = C*(1+(.8*n3+.5*n2)*e)[:, None]; C = mixc(C, s.pal['gum'], smooth(.45,.80,np.clip(s.reg.get('gum',0)-s.reg.get('tongue',0), 0, 1))*hw); return mixc(C, hexc('#5d4636'), smooth(.02,.07,hx+.02*n3)*smooth(.10,-.05,hy)*e*.35*(1+n3))
+HAIR = dict(blend=.015, pattern=dog_coat, flow=dog_flow, dab=.026, dab_v=.045, dab_n=.30, stretch=5, contrast=.50, clump=.042, clump_s=3.8, clump_h=.016, chisel=.06, tip_v=.20, dab_h=.015, lit=(.80,.26), furry=('fur','white','ear'))
+def dog_paw(s, x, z): s.ell((x+.040,.086,z),(.118,.068,.102), k=.04, col='white'); [s.ell((x+.118,.066,z+(i-1)*.052),(.046,.042,.034), k=.024, col='white') for i in range(3)]
+def dog_tail(s, t, g): [s.ell(np.array(t)+.060*U(g.normal(size=3)),.062, k=.03, col='ear') for _ in range(9)]
+def sammy(h=.0070, bark=False):
+    s = Guest(DOG); s.tag = 'body'; q = 1 if bark else 0
     if bark: s.chain([(-.46,.74,0,.225),(-.02,.62,0,.245),(.26,.52,0,.24)], k=.12); hp = (.50,.86,.05)
     else: s.chain([(-.40,.58,0,.225),(0,.60,0,.240),(.26,.64,0,.235)], k=.12); hp = (.44,1.06,.05)
-    ch = (.38,.50-.10*q,0); s.ell(ch,(.17,.22,.20), k=.08, col='white'); g = np.random.default_rng(2)
-    for i in range(16): z = g.uniform(-.15,.15); y = g.uniform(-.12,.16); s.cone((ch[0]+.09,ch[1]+y,z),(ch[0]+.13,ch[1]+y-.13,z*1.25),.055,.008, k=.025, col='white')
+    s.ell((.34,.56-.10*q,0),(.17,.22,.215), k=.08, col='white'); g = np.random.default_rng(2)
     s.tag = 'leg'
-    def leg(p, c='fur'): s.chain(p, k=.05, col=c); x, y, z = p[-1][:3]; s.ell((x+.045,.050,z),(.115,.058,.092), k=.03, col='white'); [s.ell((x+.125,.040,z+(i-1)*.050),(.040,.038,.030), k=.012, col='white') for i in range(3)]
-    if bark: s.both(lambda z: leg([(.24,.44,z*.17,.115),(.40,.24,z*.20,.095),(.50,.09,z*.21,.080)], 'white')); s.both(lambda z: leg([(-.46,.66,z*.17,.165),(-.34,.36,z*.19,.115),(-.54,.20,z*.19,.080),(-.50,.09,z*.19,.075)]))
-    else: s.both(lambda z: leg([(.24,.46,z*.15,.115),(.27,.26,z*.16,.095),(.28,.09,z*.16,.082)], 'white')); s.both(lambda z: leg([(-.42,.50,z*.15,.160),(-.32,.30,z*.17,.112),(-.46,.17,z*.17,.080),(-.42,.09,z*.17,.076)]))
-    s.tag = 'tail'; t = (-.66,.80+.18*q,0)                                                                                                 # pom-pom tail
-    s.cone((-.55,.68+.12*q,0),t,.09,.10, k=.05, col='ear'); [s.ell(np.array(t)+.075*U(g.normal(size=3)),.068, k=.02, col='ear') for _ in range(9)]
+    def leg(p, c='fur'): s.chain(p, k=.05, col=c); dog_paw(s, p[-1][0], p[-1][2])
+    if bark: s.both(lambda z: leg([(.24,.44,z*.17,.120),(.40,.24,z*.20,.108),(.50,.09,z*.21,.100)], 'white')); s.both(lambda z: leg([(-.46,.66,z*.17,.165),(-.34,.36,z*.19,.125),(-.54,.20,z*.19,.094),(-.50,.09,z*.19,.092)]))
+    else: s.both(lambda z: leg([(.24,.46,z*.15,.120),(.27,.26,z*.16,.108),(.28,.09,z*.16,.100)], 'white')); s.both(lambda z: leg([(-.42,.50,z*.15,.162),(-.32,.30,z*.17,.122),(-.46,.17,z*.17,.094),(-.42,.09,z*.17,.092)]))
+    s.tag = 'tail'; t = (-.66,.80+.18*q,0); s.cone((-.55,.68+.12*q,0),t,.075,.085, k=.05, col='ear'); dog_tail(s, t, g)
     s.tag = 'head'
-    with s.frame(hp,(13-6*q,-36,(2 if not bark else 14)),1.46 if not bark else 1.40): s.mark('head'); dog_head(s, 1.25 if bark else 0)
-    def pat(s, V, N, C):
-        w = weights(s); n = noise3(V, 2.6, 7); n2 = noise3(V, 6, 8); x, y, z = V.T; furm = np.clip(s.reg.get('fur',0), 0, 1)*(w['body']+w['leg']+w['tail'])
-        C = mixc(C, hexc('#2b2a31'), smooth(-.02,.16,n+.35*n2)*furm*.92*smooth(.20,.34,y)); C = mixc(C, hexc('#9a9ea8'), smooth(.12,.34,-n+.3*n2)*furm*.45)              # merle
-        C = mixc(C, s.pal['white'], np.maximum(smooth(.36,.24,y+.05*n2)*w['leg'], smooth(.10,-.55,N[:,1]+.25*n)*w['body']*.9)); C = mixc(C, hexc('#a89c90'), smooth(.05,.3,n2)*smooth(.62,.45,y)*w['body']*.35)
-        H = s.local('head', V); hx, hy, hz = H.T; hw = w['head']; az = np.abs(hz); f = np.clip(s.reg.get('fur',0), 0, 1)*hw
-        C = mixc(C, hexc('#34323a'), smooth(-.05,.12,noise3(V,4,3)+.2)*f*smooth(.05,.12,hy)*.85); C = mixc(C, s.pal['white'], smooth(.052,.028,az+.012*n2)*smooth(.02,.10,hx)*smooth(.25,.15,hy)*f*.9)
-        C = mixc(C, hexc('#b9aca0'), smooth(.02,-.05,hy)*f*smooth(-.08,.05,hx)*.8); C = mixc(C, s.pal['tan'], smooth(.045,.02,np.abs(hy+.035))*smooth(.13,.17,az)*smooth(0,.06,hx)*f*.7)
-        return C
-    return s.build(h).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.40, contrast=.80, clump=.075, clump_h=.020, chisel=.35, tip_v=.24, dab_h=.02, furry=('fur','white','ear'))
-def sammy_bark(h=.0085): return sammy(h, True)
+    with s.frame(hp,(13-6*q,-36,(2 if not bark else 14)),1.46 if not bark else 1.40): s.mark('head'); dog_head(s, 1.25 if bark else .7)
+    return s.build(h).paint(**HAIR)
+def sammy_bark(h=.0070): return sammy(h, True)
 #endregion
 #region Cats
 def whisker_fan(s, r=.0032, size=1.0, root=(.186,-.070,.080)):

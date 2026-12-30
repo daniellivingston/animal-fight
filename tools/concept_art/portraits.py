@@ -1,6 +1,6 @@
 """Pictures of the fighters for the menus, in the look of the concept art.
 python portraits.py render [name...]  -> out/h_<name>.png, a close-up of the head
-python portraits.py ship ROOT         -> <name>_head.webp and <name>_hero.webp in the game's fighters/roster/<name>/ (heroes come from final.py portrait)"""
+python portraits.py ship ROOT [name...] -> <name>_head.webp and <name>_hero.webp in the game's fighters/roster/<name>/ (heroes come from final.py portrait)"""
 import sys, os, json, numpy as np; from PIL import Image; from shoot import shoot; from paintfx import paint
 AMB = [[.42,.47,.58],1.0]
 # Framed around the eyes: half height of the picture, then how far its centre is moved (forward, up).
@@ -25,8 +25,8 @@ mipmaps/generate=true
 process/fix_alpha_border=true
 detect_3d/compress_to=0
 '''
-def ship(root):
-    for n in R:
+def ship(root, names=()):
+    for n in names or R:
         d = f'{root}/fighters/roster/{n}/{n}'
         Image.open(f'out/h_{n}.png').resize((384,384), Image.LANCZOS).save(d+'_head.webp', quality=92, method=6)
         im = Image.open(f'out/p_{n}.png'); a = np.array(im)[..., 3] > 200; y, x = np.where(a); m = 14
@@ -40,6 +40,6 @@ def ship(root):
             if not os.path.exists(d+e+'.webp.import'): open(d+e+'.webp.import', 'w').write(IMPORT)
         print(n, im.size)
 if __name__ == '__main__':
-    if sys.argv[1] == 'ship': ship(sys.argv[2])
+    if sys.argv[1] == 'ship': ship(sys.argv[2], sys.argv[3:])
     else:
         for n in sys.argv[2:] or R: head(n)

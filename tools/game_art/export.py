@@ -60,7 +60,7 @@ detect_3d/compress_to=0
 STATIC = IMPORT.replace('meshes/create_shadow_meshes=true', 'meshes/create_shadow_meshes=false').replace('animation/import=true', 'animation/import=false')
 PAINT = 'res://fighters/effects/painted_prop.tres'; gd = lambda v: f'Color({", ".join(f"{c:g}" for c in v)})' if len(v) == 4 else f'Color({", ".join(f"{c:g}" for c in v)}, 1)'
 def scene(ext, sub, nodes): return '[gd_scene format=3]\n\n'+''.join(f'[ext_resource type="{t}" path="{p}" id="{i}"]\n' for i, (t, p) in ext.items())+''.join(sub)+''.join('\n'+q for q in nodes)
-LIDS = dict(gnocci=(.17,.16,.19)) # where white and black fur meet at the eye, an average would be grey
+LIDS = dict(gnocci=(.17,.16,.19), sammy=(.68,.62,.57)) # where white and black fur meet at the eye, an average would be grey; Sammy's open mouth is so close that it would colour them red
 def face(n):
     """Where the eyes sit on the head bone in meters, and the colours of the fur around each (from above, turning to its side), for FighterEyes."""
     m = pickle.load(open(f'mesh/{n}.pkl', 'rb')); r = pickle.load(open(f'mesh/{n}_rig.pkl', 'rb')); V, C = np.asarray(m['V']), np.asarray(m['C'])[:, :3]; out = []; fur = []

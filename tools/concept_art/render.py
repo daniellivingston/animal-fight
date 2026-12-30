@@ -57,7 +57,7 @@ for it in job['meshes']:
         elif e['pupil'] == 'bar': pu = (cs > 0) & ((P @ side)**2/.5**2+(P @ up2)**2/.2**2 < 1)
         else: pu = (cs > 0) & (ph < e['psize'])
         col[pu] = .004
-        hl = np.hypot(P @ side*1.0-.26, P @ up2-.34) < .15; col[hl & (cs > 0)] = 1.0
+        g = e.get('shine', 0); hl = np.hypot(P @ side*1.0-.26, P @ up2-.34) < (g or .15); hl |= np.hypot(P @ side+.26, P @ up2+.30) < g*.42; col[hl & (cs > 0)] = 1.0
         add('eye', sw(P*e['r']+c), SF[:, ::-1], col, None, wet, M)
 def light(kind, pos, tgt, energy, color, size=2.0):
     L = bpy.data.lights.new(kind, kind); L.energy = energy; L.color = color
