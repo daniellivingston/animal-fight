@@ -17,7 +17,7 @@ func setup(match_node: Match) -> void:
 
 func _process(_delta: float) -> void:
 	visible = DebugSettings.show_training_info
-	if not visible or not _match:
+	if not visible or not _match or not _match.simulation:
 		return
 	var lines: PackedStringArray = []
 	if _match.is_online():

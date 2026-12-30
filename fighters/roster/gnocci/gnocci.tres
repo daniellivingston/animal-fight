@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/counter.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/gnocci/gnocci_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/gnocci/gnocci_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -37,6 +39,9 @@ display_name = "Gnocci"
 species = "Gnocci"
 description = "Cat of means. Waits, sips, punishes: three hot shots, then a refill. Face away when the monocle comes off, because the mog only works on those who look."
 color = Color(0.35, 0.52, 0.86, 1)
+win_line = "Grounds for dismissal."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

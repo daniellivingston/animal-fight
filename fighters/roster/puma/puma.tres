@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/speedster.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/puma/puma_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/puma/puma_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -38,6 +40,9 @@ display_name = "Hush"
 species = "Puma"
 description = "Puma. Hit and run: the fastest runner and the longest leaps, and moves that carry her past you. Light, and nothing she does hurts much unless it lands clean."
 color = Color(0.8, 0.6, 0.34, 1)
+win_line = "You never heard a thing."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

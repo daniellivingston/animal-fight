@@ -9,12 +9,30 @@ extends Resource
 ## One line describing how the character plays, shown in menus.
 @export_multiline var description := ""
 @export var color := Color.WHITE
+## What the results screen says when it has won.
+@export var win_line := ""
+## A close-up of the head, for lists.
+@export var head: Texture2D
+## The whole animal, looking right, for the select and results screens.
+@export var hero: Texture2D
+## Whether [member hero] may be mirrored to look left (not with numbers in it).
+@export var hero_mirrors := true
 ## Visual scene instanced under the fighter's Model node. Its root must be a [FighterModel].
 @export var model_scene: PackedScene
 @export var stats: FighterStats
 @export var moveset: Moveset
 ## Optional CPU flavour: personality and move preferences. CPUs play without one.
 @export var cpu_profile: CpuProfile
+
+
+## The first sentence of [member description]: which animal it is exactly.
+func kind() -> String:
+	return description.get_slice(". ", 0)
+
+
+## How it plays: [member description] without its first sentence.
+func style() -> String:
+	return description.trim_prefix(kind() + ". ")
 
 
 ## How it's listed in menus: the names are puns, so the animal comes first.

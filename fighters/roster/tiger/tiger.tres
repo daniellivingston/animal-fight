@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/rushdown.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/tiger/tiger_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/tiger/tiger_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -38,6 +40,9 @@ display_name = "Symmetry"
 species = "Tiger"
 description = "Tiger. Rushdown: quick feet and quick, low-commitment swipes. Lives in your face. Long and low, so a big target from the side; recovers mostly upward."
 color = Color(0.96, 0.52, 0.12, 1)
+win_line = "Fearful, wasn't it?"
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

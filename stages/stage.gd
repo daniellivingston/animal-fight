@@ -10,6 +10,10 @@ extends Node3D
 ## A stage can have several grounds with gaps between them: every ground needs a
 ## ledge at each end.
 
+## How far sudden death leaves around the ledges, and above them, in meters.
+const INNER_MARGIN := Vector2(3.0, 5.0)
+const INNER_HEIGHT := 10.0
+
 ## Fighters past these bounds (meters) are KO'd. Right and top are the end corner.
 @export var blast_zone := Rect2(-24.0, -15.0, 48.0, 37.0)
 ## The camera never shows anything outside these bounds (meters).
@@ -37,6 +41,22 @@ func _ready() -> void:
 	for node in find_children("*", "StageHazard", true, false):
 		hazard = node as StageHazard
 		hazard.stage = self
+
+
+## Where the blast zone ends up in sudden death: right behind the outer ledges
+## and a good jump above the highest one.
+func inner_zone() -> Rect2:
+	if ledges.is_empty():
+		return blast_zone
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	for ledge in ledges:
+		var at := Vector2(ledge.global_position.x, ledge.global_position.y)
+		low = low.min(at)
+		high = high.max(at)
+	low -= INNER_MARGIN
+	high += Vector2(INNER_MARGIN.x, INNER_HEIGHT)
+	return Rect2(low, high - low)
 
 
 func spawn_point(index: int) -> Vector3:

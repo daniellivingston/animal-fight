@@ -28,6 +28,12 @@ const UP_THROW := &"up_throw"
 const DOWN_THROW := &"down_throw"
 const SPECIAL_THROW := &"special_throw"
 const REFILL := &"refill"
+## Every slot. Saved states count by this order, so only add at the end.
+const SLOTS: Array[StringName] = [
+	JAB, FORWARD_TILT, UP_TILT, DOWN_TILT, DASH_ATTACK, FORWARD_SMASH, UP_SMASH, DOWN_SMASH,
+	NEUTRAL_AIR, FORWARD_AIR, BACK_AIR, UP_AIR, DOWN_AIR, NEUTRAL_SPECIAL, SIDE_SPECIAL, UP_SPECIAL, DOWN_SPECIAL,
+	GRAB, DASH_GRAB, PUMMEL, FORWARD_THROW, BACK_THROW, UP_THROW, DOWN_THROW, SPECIAL_THROW, REFILL,
+]
 
 @export_group("Ground")
 @export var jab: MoveData

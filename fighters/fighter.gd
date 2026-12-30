@@ -92,6 +92,13 @@ var last_hit: HitInfo
 var last_attacker: Fighter
 var kos := 0
 var falls := 0
+## Damage this fighter has done, per move in the order of [constant Moveset.SLOTS].
+## The last entry is everything else, like poison.
+var dealt := PackedFloat32Array()
+## Set by [FightSimulation] before every frame: during a countdown and after the
+## end nobody listens to the controller, and whoever is out doesn't come back.
+var locked := false
+var out := false
 ## Frames simulated since this fighter was created.
 var frame_count := 0
 var ledge: StageLedge
@@ -154,6 +161,7 @@ func _ready() -> void:
 	_shield_bubble.material_override = shield_material
 	_debug_draw.setup(self)
 
+	reset_totals()
 	state = IdleState.new(self)
 
 
@@ -174,7 +182,7 @@ func spawn(point: Vector3) -> void:
 ## Advances the fighter one frame. Called by [Match].
 func tick() -> void:
 	frame_count += 1
-	input.feed(controller.poll(self) if controller else InputFrame.new())
+	input.feed(controller.poll(self) if controller and not locked else InputFrame.new())
 	_track_tech_input()
 	_fly_projectiles()
 	if hitlag_frames > 0:
@@ -253,6 +261,8 @@ func _tick_timers() -> void:
 			_poison_timer = SmashFormulas.POISON_INTERVAL
 			poison -= 1
 			percent = minf(percent + 1.0, 999.0)
+			if last_attacker:
+				last_attacker.count_damage(&"", 1.0)
 	if not state is ShieldState and not state is ShieldBreakState:
 		shield_hp = minf(shield_hp + SmashFormulas.SHIELD_REGEN, SmashFormulas.SHIELD_MAX)
 
@@ -735,6 +745,7 @@ func receive_hit(info: HitInfo, hitbox: HitboxData, attacker: Fighter) -> void:
 	last_hit = info
 	if attacker:
 		last_attacker = attacker
+		attacker.count_damage(info.slot, info.damage)
 	percent = minf(percent + info.damage, 999.0)
 	if hitbox.poison > poison:
 		# A new dose doesn't add up with the old one.
@@ -809,6 +820,7 @@ func catch_fighter(victim: Fighter, special: bool = false) -> void:
 func receive_pummel(info: HitInfo, attacker: Fighter) -> void:
 	last_hit = info
 	last_attacker = attacker
+	attacker.count_damage(info.slot, info.damage)
 	percent = minf(percent + info.damage, 999.0)
 	enter_hitlag(info.hitlag)
 	_announce_hit(info, true)
@@ -1045,6 +1057,44 @@ func knock_out() -> void:
 		knocked_out.emit(self)
 
 
+## Out of the picture after the fight has ended: gone, but it isn't a fall.
+func leave_stage() -> void:
+	release_ledge()
+	change_state(KOState.new(self))
+
+
+## A new fight: no KOs, no falls, no damage done.
+func reset_totals() -> void:
+	kos = 0
+	falls = 0
+	dealt.resize(Moveset.SLOTS.size() + 1)
+	dealt.fill(0.0)
+
+
+## Adds to what this fighter has done with the move in [param slot] ("" for none in particular).
+func count_damage(slot: StringName, damage: float) -> void:
+	if locked:
+		return
+	var index := Moveset.SLOTS.find(slot)
+	dealt[index if index >= 0 else Moveset.SLOTS.size()] += damage
+
+
+func damage_dealt() -> float:
+	var total := 0.0
+	for damage in dealt:
+		total += damage
+	return total
+
+
+## The move that did the most damage in this fight, or null.
+func best_move() -> MoveData:
+	var best := 0
+	for i in Moveset.SLOTS.size():
+		if dealt[i] > dealt[best]:
+			best = i
+	return moveset.get_move(Moveset.SLOTS[best]) if dealt[best] > 0.0 else null
+
+
 ## Brings the fighter back on the revival platform at the top of the stage.
 func respawn() -> void:
 	_reset_body()
@@ -1126,7 +1176,7 @@ func save_state() -> Array:
 		_ledge_cooldown, _ledge_grabs_in_air, stage.soft_platforms.find(_floor_platform),
 		stage.soft_platforms.find(_drop_platform), ignored, _tech_window_until, _tech_lockout_until,
 		input.save_state(), stale_queue.save_state(), flying, supply_used, boost, poison, _poison_timer,
-		air_motion_used, fade_left, rage_left, healed,
+		air_motion_used, fade_left, rage_left, healed, dealt.duplicate(),
 	]
 
 
@@ -1184,6 +1234,7 @@ func load_state(data: Array, fighters: Array[Fighter]) -> void:
 	fade_left = data[46]
 	rage_left = data[47]
 	healed = data[48]
+	dealt = (data[49] as PackedFloat32Array).duplicate()
 	stats = _enraged_stats if rage_left > 0 else self.data.stats
 
 	var kind: FighterStateCodec.Kind = data[0]

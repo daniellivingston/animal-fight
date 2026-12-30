@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/zoner.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/toast/toast_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/toast/toast_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -37,6 +39,9 @@ display_name = "Toast"
 species = "Toast"
 description = "Black cat on buttered toast. Fights from afar, unwillingly: two slices in the air, zero interest in your response. Hovering is for looks only, so sweep away."
 color = Color(0.98, 0.78, 0.3, 1)
+win_line = "You're toast. I'm Toast."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

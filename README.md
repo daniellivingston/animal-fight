@@ -2,8 +2,8 @@
 
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
-> Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
-> Not there yet: side and down specials for the guests, sound, a character select screen and match rules.
+> Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, matches with stocks, a clock and sudden death, CPU opponents at levels 1-9, online matches between two devices, training, and desktop, gamepad and touch controls.
+> Not there yet: side and down specials for the guests, and sound.
 
 | Fighters | Stages (hazard) |
 |---|---|
@@ -15,8 +15,19 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 - **CLI:** `/Applications/Godot.app/Contents/MacOS/Godot --path .`
 - **Touch controls on desktop:** `Godot --path . -- --touch` (the mouse acts as one finger).
 - **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about half a minute; exits with 1 on failure). Append `-- --shard=1/4` to `4/4` to split it over four processes, or `-- --only=ledge,stage` to run the tests with one of these words in their names.
+- **Menu tests:** `Godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn` plays through the select screen, a fight, the results and the online menus with input events (about 15 seconds).
+- **Straight into a fight:** `Godot --path . -- --fight` (or `-- --train`) skips the select screen and uses the last choices.
 - **CPU ladder and benchmark** (slow, by hand): `Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20` plays CPU levels against each other; `-- --balance` plays the whole roster on every stage; `-- --bench` times the CPUs (see [docs/ai.md](docs/ai.md)).
 - **Smoke check:** `Godot --headless --path . --quit-after 120` should print only the version banner.
+
+## Playing
+
+The game opens on the select screen: pick both animals, then the stage, its hazard and the rules, and fight. The tabs at the top switch to **Training** and **Online**. Everything chosen is remembered.
+
+- **Rules.** 1-9 stocks or none, 1-9 minutes or no clock, but never neither. Three stocks and seven minutes to begin with. Without stocks, or when time runs out, the fewest falls win.
+- **Sudden death.** A tie is settled with one more life each, at 300%. After 15 seconds the blast zone closes in on the stage, so somebody has to go.
+- **Choosing.** The fighting controls work in the menus: stick or movement keys to move, attack to choose, special to go back. One person can use any device and picks both fighters, one after the other. Two humans on one device each have a cursor of their own (tap the button next to "P2" to switch between CPU and human; on a touch screen, player 2 needs a gamepad).
+- **Afterwards**, the results show who did what: falls, knockouts, self-destructs, damage and the move that did the most of it. Then a rematch, new fighters or another stage.
 
 ## Controls
 
@@ -31,7 +42,7 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 | Smash attack | I (+ direction) | ; | Right stick (C-stick)            | Flick + Attack |
 | Walk / tilt | Left Shift | Right Shift | (analog)                      | (analog) |
 
-Global keys: Esc / Start pauses, F1 toggles hitboxes, F2 toggles the training overlay, F3 toggles the AI debug view, F5 / Back resets.
+Global keys: Esc / Start pauses, F1 toggles hitboxes, F2 toggles the training overlay, F3 toggles the AI debug view, F5 / Back starts over in training.
 
 **Smash-style inputs.** Flick the stick to dash; flick and press attack together for a smash attack, or tilt gently for a tilt attack. Hold attack to charge a smash.
 Tap down in the air to fast fall. Flick down on a platform to drop through. Shield and flick sideways to roll, or flick down to spot dodge. Shield in the air to air dodge, toward a direction for a directional air dodge.
@@ -49,7 +60,7 @@ Phones in portrait get a "turn your device" hint.
 
 ## Online play
 
-Pause → **Online**. One player opens a room and shares its link or 8-character code, and the other joins. The devices then connect directly over WebRTC, without a game server. The netcode is rollback, built for slow and lossy mobile connections.
+Select screen → **Online**. One player opens a room and shares its link or 8-character code, and the other joins. Each picks their own fighter; the host picks the stage and the rules. Another round starts when both want one. The devices then connect directly over WebRTC, without a game server. The netcode is rollback, built for slow and lossy mobile connections.
 
 - The code only finds the other device, through free public MQTT brokers that see nothing but encrypted messages. If none answers, **invite codes** work without them: each player sends the other one long code through any chat.
 - A dropped connection comes back by itself, in the same round, for up to a minute. Pausing isn't possible online.
@@ -60,11 +71,14 @@ Pause → **Online**. One player opens a room and shares its link or 8-character
 
 ## Training tools
 
-The pause menu (Esc, Start, or the touch pause button) has the playtest settings:
+**Training** has no stocks, clock or end. Its pause menu (Esc, Start, or the touch pause button) has a few more settings than that of a match:
 
-- Pick each player's character, the stage, and whether its hazard is on.
-- Make each player a human or a CPU, and set the CPU's level (1-9, as in Smash; the hidden level 10 is a frame-perfect debug CPU in debug builds). Player 2 can also be a training dummy (stand / shield / jump), or a CPU that walks back and forth or runs away. Touch devices start with a level 3 CPU as player 2; otherwise player 2 starts as the stand dummy. The choices are saved.
-- Set the dummy's DI (none / survival / combo) and the tap jump mode.
+- Player 2 can be a human, a CPU (level 1-9, as in Smash; the hidden level 10 is a frame-perfect debug CPU in debug builds), a training dummy (stand / shield / jump), or a CPU that walks back and forth or runs away. It starts as the stand dummy, or on touch devices as a CPU.
+- The dummy's DI (none / survival / combo).
+
+In every pause menu:
+
+- The tap jump mode.
 - Toggle hitboxes and the training overlay.
 - A side-by-side **stats comparison** of the two fighters.
 
@@ -95,20 +109,27 @@ fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
 input/           GameInput autoload (device tracking), InputTracker (buffer, flicks),
                  PlayerController, InputActions, InputCodec (an input as 24 bits)
   touch/         TouchStick, VirtualButton, touch controls scene
-match/           Match: owns the simulation loop, fighters, camera and UI; FightSimulation (the rules of a
-                 fight, frame by frame); PlayerSlot (who plays each fighter)
+match/           Match: owns the simulation loop, fighters, camera and UI, and goes from the select screen to
+                 the fight to the results; FightSimulation (a fight, frame by frame: countdown, end, sudden
+                 death); MatchRules (stocks, minutes); PlayerSlot (who plays each fighter)
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
                  room and invite codes, NetConfig (brokers, STUN servers, protocol version)
 stages/          Stage base, SoftPlatform, StageLedge, StagePiece (ground that moves), StageHazard,
                  TimedHazard, StageData (the stage list)
   amazon/ ...    One folder per stage: scene, hazard, art/. All but Amazon are written by tools/game_art
   shared/        Shaders and effects that several stages use
-tests/           Headless test suite (run_tests.gd), CPU ladder, balance run and benchmark (ai_ladder.gd)
+tests/           Headless test suite (run_tests.gd), menu tests (menu_tests.tscn), CPU ladder, balance run and benchmark (ai_ladder.gd)
   fixtures/      Fighters and a plain stage that only the tests use
 tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-Web builds
   concept_art/   Generators of the images in concepts/
   game_art/      Sculpt to game model: low-poly, baked paint, rig, moves, stage geometry
-ui/              HUD (damage meters), training overlay, pause and online menus, theme, SafeArea
+ui/              Training overlay, pause and online menus
+  common/        Look (colours, display font, building blocks), MenuInput (fighting controls in menus),
+                 painted backdrops, SafeArea
+  hud/           Damage meters with stocks, clock, Announcer (3, 2, 1, go wild)
+  results/       ResultsScreen
+  select/        SelectScreen (fighters, stage, rules), VersusCard
+  theme/         Theme and font (Lilita One, OFL)
 ```
 
 ## Architecture
@@ -117,10 +138,11 @@ ui/              HUD (damage meters), training overlay, pause and online menus, 
 
 `Match._physics_process` runs once per Smash frame (physics is fixed at 60 Hz). Steps 1-3 and the blast-zone check are `FightSimulation.step()`:
 
+0. The match's phase: countdown, fight, break before sudden death, over. Outside of the fight, fighters are locked: they stand, fall and land, but ignore their controllers.
 1. `Fighter.tick()` for each fighter: poll the controller → `InputTracker` → hitlag or state update → move.
 2. `HitResolver.resolve()` detects every hit for the frame, then applies them all, so simultaneous hits trade. Grabs come after hits (a hit beats a grab), then pummels, throws and escapes.
 3. Overlapping grounded fighters are pushed apart.
-4. Blast-zone check, then `AiWorld.capture()` (what CPUs will see) and `Fighter.sync_visuals()`.
+4. Blast-zone check and the verdict (`FightSimulation._judge()`), then `AiWorld.capture()` (what CPUs will see) and `Fighter.sync_visuals()`.
 
 Fighters never run their own `_physics_process`. The order is fixed and deterministic.
 
@@ -177,6 +199,6 @@ Other presets (Windows, macOS, Linux, Android, iOS) are set up with bundle ids. 
 
 - Side and down specials for the guests ([docs/physics.md](docs/physics.md#special-moves) lists what a move can do).
 - Ultimate's balloon knockback and parry (see [docs/physics.md](docs/physics.md#not-ported-yet)).
-- A character select screen and match rules (stocks, timer, results).
+- More than two fighters (the simulation counts them, the menus and CPUs don't), and an arcade ladder against CPUs.
 - Sound and hit effects.
 - A TURN relay for players whose networks refuse direct connections.

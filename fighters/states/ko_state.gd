@@ -1,6 +1,6 @@
 class_name KOState
 extends FighterState
-## Knocked out past a blast zone: hidden until respawn.
+## Knocked out past a blast zone: hidden until respawn, or for good when out of stocks.
 
 const RESPAWN_DELAY := 60
 
@@ -16,7 +16,7 @@ func enter() -> void:
 
 
 func update() -> void:
-	if frame > RESPAWN_DELAY:
+	if frame > RESPAWN_DELAY and not fighter.out:
 		fighter.respawn()
 
 

@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/chimp/chimp_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/chimp/chimp_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -37,6 +39,9 @@ display_name = "Shenanigan"
 species = "Chimpanzee"
 description = "Chimpanzee. Trickster: quick hands, long arms and a somersault for every occasion. Climbs out of trouble better than most. Light enough to regret it."
 color = Color(0.9, 0.74, 0.52, 1)
+win_line = "Strictly monkey business."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

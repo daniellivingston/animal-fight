@@ -1,12 +1,12 @@
 class_name MenuPanel
-## The look the full-screen menus share.
+## The look of the menus that open on top of the game.
 
 
 ## Dims the screen behind [param layer] and adds a centred panel to fill, which
 ## scrolls when it's taller than the screen.
 static func add_to(layer: CanvasLayer) -> PanelContainer:
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.6)
+	dim.color = Color(Look.INK, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dim)
 
@@ -20,10 +20,6 @@ static func add_to(layer: CanvasLayer) -> PanelContainer:
 	scroll.add_child(center)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.11, 0.16, 0.96)
-	style.set_corner_radius_all(14)
-	style.set_content_margin_all(24.0)
-	panel.add_theme_stylebox_override(&"panel", style)
+	panel.add_theme_stylebox_override(&"panel", Look.box(Color(0.165, 0.125, 0.1), 20, 26.0))
 	center.add_child(panel)
 	return panel

@@ -256,6 +256,11 @@ func _run() -> void:
 		_test_random_inputs,
 		_test_input_codec,
 		_test_rollback_restores_everything,
+		_test_rollback_through_a_match,
+		_test_match_countdown,
+		_test_match_stocks,
+		_test_match_clock,
+		_test_match_totals,
 		_test_online_connections,
 		_test_online_interruptions,
 		_test_online_repairs_desync,
@@ -2806,19 +2811,38 @@ func _test_online_session() -> void:
 
 	host.stage = 1
 	host.hazards = false
+	host.rules = MatchRules.new(4, 0)
 	var code := host.host_room(3)
 	guest.join_room(code.to_lower(), 5)
 	_check(await pair.run_until(func() -> bool: return pair.frames() > 60, 10.0), "a room code starts a fight")
 	_check(host.characters == [3, 5] and guest.characters == [3, 5], "both know both characters")
 	_check(guest.stage == 1 and not guest.hazards, "the guest plays on the host's stage, without hazards")
+	_check(guest.rules.stocks == 4 and guest.rules.minutes == 0, "by the host's rules")
 	_check(pair.rounds == [1, 1], "one round started on each device: %s" % str(pair.rounds))
 
 	guest.request_round(7)
-	_check(await pair.run_until(func() -> bool: return pair.rounds == [2, 2] and pair.frames() > 30, 5.0), "the guest can ask for a new round")
-	_check(host.characters == [3, 7] and guest.characters == [3, 7], "with another character")
+	_check(await pair.run_until(func() -> bool: return host.other_wants_round(), 5.0), "the host hears that the guest wants another round")
+	await pair.run_until(func() -> bool: return false, 0.5)
+	_check(pair.rounds == [1, 1] and guest.wants_round, "which doesn't start by itself")
+	host.request_round(3)
+	_check(await pair.run_until(func() -> bool: return pair.rounds == [2, 2] and pair.frames() > 30, 5.0), "it starts when the host wants it too")
+	_check(host.characters == [3, 7] and guest.characters == [3, 7], "with the guest's new character")
+	_check(not host.wants_round and not guest.wants_round and not host.other_wants_round(), "then nobody waits for one")
+
 	host.request_round(1)
-	_check(await pair.run_until(func() -> bool: return pair.rounds == [3, 3] and pair.frames() > 30, 5.0), "so can the host")
-	_check(host.characters == [1, 7] and guest.characters == [1, 7], "with another character")
+	_check(await pair.run_until(func() -> bool: return guest.other_wants_round(), 5.0), "the guest hears that the host wants another round")
+	host.withdraw_round()
+	_check(await pair.run_until(func() -> bool: return not guest.other_wants_round(), 5.0), "and that it changed its mind")
+	guest.request_round(5)
+	guest.withdraw_round()
+	await pair.run_until(func() -> bool: return false, 0.5)
+	_check(not host.other_wants_round(), "the guest can take it back too")
+	host.request_round(1)
+	await pair.run_until(func() -> bool: return false, 0.5)
+	_check(pair.rounds == [2, 2], "one of them isn't enough")
+	guest.request_round(7)
+	_check(await pair.run_until(func() -> bool: return pair.rounds == [3, 3] and pair.frames() > 30, 5.0), "both are")
+	_check(host.characters == [1, 7] and guest.characters == [1, 7], "with the host's new character")
 
 	# A phone sleeps for four seconds.
 	var before := pair.frames()
@@ -3128,7 +3152,7 @@ func _test_rollback_restores_everything() -> void:
 			if state != expected[frame]:
 				difference = "frame %d: %s" % [frame, _first_difference(expected[frame], state)]
 				break
-			for fighter_state: Array in state.slice(0, -1):
+			for fighter_state: Array in state.slice(0, 2):
 				seen[fighter_state[0]] = true
 				shots_seen += 1 if fighter_state[40].size() > 0 else 0
 			if frame % 5 == 0:
@@ -3142,6 +3166,46 @@ func _test_rollback_restores_everything() -> void:
 	for kind: String in FighterStateCodec.Kind:
 		_check(seen.has(FighterStateCodec.Kind[kind]), "the rollback test went through the %s state" % kind)
 	_check(shots_seen > 100, "the rollback test had projectiles in the air (%d frames)" % shots_seen)
+
+
+## The same through the phases of a match: countdown, time up with a draw,
+## sudden death (started in the middle of a hold), and the end.
+func _test_rollback_through_a_match() -> void:
+	var frames := 1500
+	var a := _random_inputs(71, frames)
+	var b := _random_inputs(72, frames)
+	var wrong := _random_inputs(73, frames + 16)
+	var expected: Array[Array] = []
+	var difference := ""
+	var phases: Dictionary[int, bool] = {}
+	await physics_frame
+	for replaying: bool in [false, true]:
+		var simulation := _simulation(CAT, BEAR, false, AMAZON)
+		simulation.begin(MatchRules.new(2, 1))
+		for frame in frames:
+			if simulation.phase == FightSimulation.Phase.FIGHT and not simulation.sudden_death and simulation.phase_frame == 200:
+				simulation.clock = simulation.rules.frames() - 1
+				for fighter in simulation.fighters:
+					fighter.falls = 1
+				simulation.fighters[0].catch_fighter(simulation.fighters[1])
+			if simulation.sudden_death and simulation.phase == FightSimulation.Phase.FIGHT and simulation.phase_frame == 30:
+				# Skip ahead to the closing blast zone.
+				simulation.phase_frame = SmashFormulas.SUDDEN_DEATH_CLOSES_AFTER + 200
+			var state := simulation.save_state()
+			phases[simulation.phase] = true
+			if not replaying:
+				expected.append(state)
+			elif state != expected[frame]:
+				difference = "frame %d: %s" % [frame, _first_difference(expected[frame], state)]
+				break
+			if replaying and frame % 5 == 0:
+				for i in 3 + frame % 10:
+					_step(simulation, wrong[frame + i], wrong[(frame * 7 + i) % frames])
+				simulation.load_state(bytes_to_var(var_to_bytes(state)))
+			_step(simulation, a[frame], b[frame])
+		simulation.stage.free()
+	_check(difference.is_empty(), "rollback through a match: %s" % difference)
+	_check(phases.size() == FightSimulation.Phase.size(), "the match went through every phase: %s" % str(phases.keys()))
 
 
 ## Two devices with a fight each, in separate physics worlds.
@@ -3264,14 +3328,165 @@ func _test_online_repairs_desync() -> void:
 
 
 func _first_difference(expected: Array, actual: Array) -> String:
-	if expected[-1] != actual[-1]:
-		return "the hazard is %s, not %s" % [actual[-1], expected[-1]]
-	for i in expected.size() - 1:
+	if expected[2] != actual[2]:
+		return "the hazard is %s, not %s" % [actual[2], expected[2]]
+	if expected[3] != actual[3]:
+		return "the match is at %s, not %s" % [actual[3], expected[3]]
+	for i in 2:
 		for j in (expected[i] as Array).size():
 			if expected[i][j] != actual[i][j]:
 				return "P%d field %d is %s, not %s (state %s)" % [i + 1, j, actual[i][j], expected[i][j],
 						FighterStateCodec.Kind.find_key(expected[i][0])]
 	return "same"
+
+#endregion
+
+
+#region Match rules
+
+## Steps [param simulation] until it reaches [param phase]. Returns the frames that took, or -1.
+func _until_phase(simulation: FightSimulation, phase: FightSimulation.Phase, frames: int) -> int:
+	for i in frames:
+		if simulation.phase == phase:
+			return i
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	return -1
+
+
+## Puts fighter [param index] far below the stage, so that it falls out on the next frame.
+func _drop_out(simulation: FightSimulation, index: int) -> void:
+	simulation.fighters[index].change_state(AirState.new(simulation.fighters[index]))
+	simulation.fighters[index].global_position = Vector3(0.0, -400.0, 0.0)
+
+
+func _test_match_countdown() -> void:
+	var simulation := _simulation(CAT, BEAR)
+	await physics_frame
+	simulation.begin(MatchRules.new(3, 7))
+	var right := InputFrame.new()
+	right.stick = Vector2(1.0, 0.0)
+	var held := InputCodec.pack(right)
+	var from := simulation.fighters[0].global_position.x
+	for i in FightSimulation.COUNTDOWN_FRAMES:
+		_step(simulation, held, held)
+	_check(simulation.phase == FightSimulation.Phase.COUNTDOWN and simulation.countdown_left() == 0, "the countdown lasts %d frames" % FightSimulation.COUNTDOWN_FRAMES)
+	_check(simulation.fighters[0].global_position.x == from and simulation.clock == 0, "nobody moves and no time passes during the countdown")
+	_check(simulation.time_left() == 7 * 60 * 60, "the clock shows seven minutes")
+	for i in 20:
+		_step(simulation, held, held)
+	_check(simulation.phase == FightSimulation.Phase.FIGHT and simulation.fighters[0].global_position.x > from, "then the fight is on")
+	_check(simulation.time_left() < 7 * 60 * 60, "and the clock runs")
+	simulation.begin(MatchRules.endless())
+	_check(simulation.phase == FightSimulation.Phase.FIGHT and simulation.time_left() == -1 and simulation.stocks_left(0) == -1,
+			"training has no countdown, clock or stocks")
+	simulation.stage.free()
+
+
+func _test_match_stocks() -> void:
+	var simulation := _simulation(CAT, BEAR)
+	await physics_frame
+	simulation.begin(MatchRules.new(2, 0))
+	_check(_until_phase(simulation, FightSimulation.Phase.FIGHT, 400) > 0 and simulation.time_left() == -1, "a fight without a clock")
+	_drop_out(simulation, 1)
+	_step(simulation, 0, 0)
+	_check(simulation.stocks_left(0) == 2 and simulation.stocks_left(1) == 1 and not simulation.is_over(), "a fall costs a stock")
+	for i in KOState.RESPAWN_DELAY + 5:
+		_step(simulation, 0, 0)
+	_check(simulation.fighters[1].state is RespawnState, "whoever has stocks left comes back")
+	_drop_out(simulation, 1)
+	_step(simulation, 0, 0)
+	_check(simulation.is_over() and simulation.winner == 0 and simulation.stocks_left(1) == 0, "the last stock ends the fight")
+	_drop_out(simulation, 0)
+	for i in 200:
+		_step(simulation, 0, 0)
+	_check(simulation.fighters[1].state is KOState, "whoever is out stays out")
+	_check(simulation.fighters[0].falls == 0 and simulation.winner == 0, "falling after the end doesn't count")
+
+	# Out of stocks at the same moment: sudden death.
+	simulation.begin(MatchRules.new(1, 0))
+	_check(simulation.winner == -1 and simulation.fighters[1].falls == 0 and simulation.fighters[1].state is IdleState, "a new fight starts from nothing")
+	_until_phase(simulation, FightSimulation.Phase.FIGHT, 400)
+	_drop_out(simulation, 0)
+	_drop_out(simulation, 1)
+	_step(simulation, 0, 0)
+	_check(simulation.phase == FightSimulation.Phase.BREAK and simulation.winner == -1, "both out at once is a draw")
+	_check(_until_phase(simulation, FightSimulation.Phase.COUNTDOWN, 400) > 0 and simulation.sudden_death, "which leads to sudden death")
+	_check(_until_phase(simulation, FightSimulation.Phase.FIGHT, 400) > 0, "after a short countdown")
+	for fighter in simulation.fighters:
+		_check(fighter.percent == 300.0 and fighter.state is IdleState, "%s starts it at 300%% (%s)" % [fighter.data.display_name, fighter.state.state_name()])
+	_check(simulation.stocks_left(0) == 1 and simulation.stocks_left(1) == 1, "with one stock each")
+	_drop_out(simulation, 0)
+	_step(simulation, 0, 0)
+	_check(simulation.is_over() and simulation.winner == 1, "one fall decides it")
+	simulation.stage.free()
+
+
+func _test_match_clock() -> void:
+	var simulation := _simulation(CAT, BEAR)
+	await physics_frame
+	simulation.begin(MatchRules.new(3, 1))
+	_until_phase(simulation, FightSimulation.Phase.FIGHT, 400)
+	_drop_out(simulation, 0)
+	var frames := _until_phase(simulation, FightSimulation.Phase.OVER, 4000)
+	_check(frames >= 3599 and frames <= 3600, "a minute has 3600 frames (%d)" % frames)
+	_check(simulation.winner == 1 and simulation.time_left() == 0, "when time is up, the fewest falls win")
+
+	# No stocks, only the clock.
+	simulation.begin(MatchRules.new(0, 1))
+	_until_phase(simulation, FightSimulation.Phase.FIGHT, 400)
+	for i in 3:
+		_drop_out(simulation, 1)
+		for j in 90:
+			_step(simulation, 0, 0)
+	_check(not simulation.is_over() and simulation.stocks_left(1) == -1, "without stocks falls don't end the fight")
+	_until_phase(simulation, FightSimulation.Phase.OVER, 4000)
+	_check(simulation.winner == 0, "but they decide it")
+
+	# A draw, and nobody does anything in sudden death.
+	simulation.begin(MatchRules.new(3, 1))
+	var zone := simulation.stage.blast_zone
+	_until_phase(simulation, FightSimulation.Phase.BREAK, 4000)
+	_until_phase(simulation, FightSimulation.Phase.COUNTDOWN, 400)
+	_until_phase(simulation, FightSimulation.Phase.FIGHT, 400)
+	for i in SmashFormulas.SUDDEN_DEATH_CLOSES_AFTER:
+		_step(simulation, 0, 0)
+	_check(simulation.stage.blast_zone == zone, "the blast zone waits")
+	for i in SmashFormulas.SUDDEN_DEATH_CLOSING + 10:
+		_step(simulation, 0, 0)
+	_check(simulation.stage.blast_zone.is_equal_approx(simulation.stage.inner_zone()) and simulation.stage.blast_zone.size.x < zone.size.x,
+			"then closes in on the stage")
+	var model := StageModel.new(simulation.stage)
+	model.refresh()
+	_check(is_equal_approx(model.blast_zone.size.x, simulation.stage.blast_zone.size.x * Units.PER_METER), "and CPUs know")
+	_check(simulation.phase == FightSimulation.Phase.FIGHT, "without knocking out anyone who stays on it")
+	simulation.begin(MatchRules.new(3, 1))
+	_check(simulation.stage.blast_zone == zone, "the next fight has the whole blast zone again")
+	simulation.stage.free()
+
+
+## What the results screen shows comes from the simulation.
+func _test_match_totals() -> void:
+	var simulation := _simulation(CAT, BEAR, true)
+	await physics_frame
+	simulation.begin(MatchRules.new(3, 7))
+	_until_phase(simulation, FightSimulation.Phase.FIGHT, 400)
+	var attacker := simulation.fighters[0]
+	var victim := simulation.fighters[1]
+	victim.global_position = attacker.global_position + Vector3(1.2, 0.0, 0.0)
+	var jab := InputFrame.new()
+	jab.attack = true
+	for i in 40:
+		_step(simulation, InputCodec.pack(jab) if i < 3 else InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	_check(victim.percent > 0.0 and is_equal_approx(attacker.damage_dealt(), victim.percent), "damage is credited (%.2f of %.2f)" % [attacker.damage_dealt(), victim.percent])
+	_check(attacker.best_move() == attacker.moveset.jab and victim.best_move() == null, "to the move that did it")
+	for i in 16:
+		_check(MatchRules.from_byte(MatchRules.new(i % 10, (i * 7) % 10).to_byte()).summary() == MatchRules.new(i % 10, (i * 7) % 10).summary(), "rules survive the network")
+	var slots: Dictionary[StringName, bool] = {}
+	for slot in Moveset.SLOTS:
+		slots[slot] = true
+		_check(slot in attacker.moveset, "the moveset has a slot %s" % slot)
+	_check(slots.size() == Moveset.SLOTS.size(), "every slot is listed once")
+	simulation.stage.free()
 
 #endregion
 

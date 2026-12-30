@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/rushdown.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/huss/huss_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/huss/huss_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -37,6 +39,10 @@ display_name = "HussHussHuss"
 species = "HussHussHuss"
 description = "Rat with two numbers and one joke. The 6 deals six, the 7 deals seven, and finishing the special on somebody at exactly 67% is the best thing that will ever happen to you."
 color = Color(0.96, 0.6, 0.64, 1)
+win_line = "Six. Seven. Done."
+head = ExtResource("head")
+hero = ExtResource("hero")
+hero_mirrors = false
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

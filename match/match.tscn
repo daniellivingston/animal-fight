@@ -55,6 +55,7 @@ unique_name_in_owner = true
 unique_name_in_owner = true
 
 [node name="TouchControls" parent="." instance=ExtResource("9_touch")]
+unique_name_in_owner = true
 
 [node name="OnlineBanner" type="CanvasLayer" parent="."]
 unique_name_in_owner = true

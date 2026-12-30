@@ -1,0 +1,76 @@
+class_name Announcer
+extends Control
+## The big words of a match: the countdown, "Go wild!", sudden death, the end.
+## Everything is worked out from the simulation's phase and frame, so online it
+## corrects itself like the fighters do.
+
+const _COUNT := 45
+const _GO_FRAMES := 50
+const _WARNING_FRAMES := 110
+
+var simulation: FightSimulation
+
+var _text := ""
+var _color := Look.CREAM
+var _age := 0
+var _size := 150
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _process(_delta: float) -> void:
+	var before := [_text, _age]
+	_read()
+	if before != [_text, _age]:
+		queue_redraw()
+
+
+func _read() -> void:
+	_text = ""
+	if not simulation:
+		return
+	var frame := simulation.phase_frame
+	match simulation.phase:
+		FightSimulation.Phase.COUNTDOWN:
+			var left := simulation.countdown_left()
+			if simulation.sudden_death:
+				_say("Sudden death", Look.ALERT, 120, frame + 60)
+			elif left < _COUNT * 3:
+				_say(str(left / _COUNT + 1), Look.CREAM, 230, _COUNT - 1 - left % _COUNT)
+		FightSimulation.Phase.FIGHT:
+			if not simulation.rules.is_endless() and frame < _GO_FRAMES:
+				_say("Go!" if simulation.sudden_death else "Go wild!", Look.AMBER, 170, frame)
+			elif simulation.sudden_death:
+				# Not everybody has the walls in view when they start to move.
+				var closing := frame - SmashFormulas.SUDDEN_DEATH_CLOSES_AFTER
+				if closing >= 0 and closing < _WARNING_FRAMES:
+					_say("Closing in!", Look.ALERT, 90, closing)
+		FightSimulation.Phase.BREAK:
+			var half := FightSimulation.BREAK_FRAMES / 2
+			if frame < half:
+				_say("Time!" if simulation.time_left() == 0 else "Both out!", Look.CREAM, 170, frame)
+			else:
+				_say("Sudden death", Look.ALERT, 120, frame - half)
+		FightSimulation.Phase.OVER:
+			_say("Time!" if simulation.time_left() == 0 and not simulation.sudden_death else "Game!", Look.AMBER, 210, frame)
+
+
+func _say(text: String, color: Color, font_size: int, age: int) -> void:
+	_text = text
+	_color = color
+	_size = font_size
+	_age = mini(age, 30)
+
+
+func _draw() -> void:
+	if _text.is_empty():
+		return
+	# Lands from large to normal in a few frames.
+	var scale := 1.0 + 0.9 * pow(1.0 - clampf(_age / 9.0, 0.0, 1.0), 2.0)
+	var width := Look.FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size).x
+	draw_set_transform(Vector2(size.x * 0.5, size.y * 0.42), deg_to_rad(-3.0), Vector2.ONE * scale)
+	var at := Vector2(-width * 0.5, _size * 0.3)
+	draw_string_outline(Look.FONT, at, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, _size / 5, Look.INK)
+	draw_string(Look.FONT, at, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, _color)

@@ -62,7 +62,7 @@ func _draw() -> void:
 
 	if text.is_empty():
 		return
-	var font := get_theme_default_font()
+	var font := Look.FONT
 	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var baseline := center.y + (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
 	draw_string(font, Vector2(center.x - text_width / 2.0, baseline), text,

@@ -285,6 +285,19 @@ Constants are in `SmashFormulas` ("Grabs"); sources are SmashWiki's [Grab](https
 `HoldingState` (hold, pummel, throw) owns the pair and carries the victim; `GrabbedState` counts the hold down. Either side leaving any other way (hit by a third fighter, KO, reset) releases the other.
 Catches, pummels, throws and escapes are all applied in `HitResolver`, after both fighters have ticked, so player order doesn't matter.
 
+## Match rules
+
+`FightSimulation` decides with `MatchRules`: stocks (or none) and minutes (or none). Sources: SmashWiki's [Sudden Death](https://www.ssbwiki.com/Sudden_Death) and [Stock](https://www.ssbwiki.com/Stock).
+
+| Rule | Values |
+|---|---|
+| Default | 3 stocks, 7 minutes (Ultimate's usual tournament rules). |
+| Time up | The fewest falls win. Ultimate compares stocks and then calls sudden death; with equal stocks per fighter that's the same. |
+| Sudden death | On a tie, also when both lose their last stock on the same frame: everybody at 300%, one life. If they go together again, once more. |
+| Hurry-up | Ultimate drops Bob-ombs after a while. Here the blast zone shrinks instead: from 15 s to 35 s it closes in to 3 m beside the outer ledges, 5 m below and 10 m above them (`Stage.inner_zone()`). |
+| Countdown | 2.5 s, before sudden death 1 s. Fighters stand and don't listen. Nothing counts then, or after the end: whoever flies out just leaves. |
+| Credit | Every hit's damage counts for its move (`Fighter.dealt`). Poison counts for whoever hit last. |
+
 ## Stale moves
 
 The last 9 moves that connected, newest first. Each occurrence of a move reduces its damage by `0.09, 0.08545, 0.07635, 0.0679, 0.05945, 0.05035, 0.04255, 0.03345, 0.025`.

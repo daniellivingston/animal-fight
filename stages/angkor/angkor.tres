@@ -1,9 +1,11 @@
 [gd_resource type="Resource" script_class="StageData" format=3]
 
 [ext_resource type="Script" path="res://stages/stage_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://stages/angkor/angkor_picture.webp" id="picture"]
 
 [resource]
 script = ExtResource("script")
 display_name = "Flooded Angkor"
 scene_path = "res://stages/angkor/angkor.tscn"
 hazard_name = "Sinking stones"
+picture = ExtResource("picture")

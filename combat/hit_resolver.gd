@@ -208,6 +208,7 @@ static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitb
 	var info := HitInfo.new()
 	info.attacker_name = attacker.data.display_name
 	info.move_name = attack.move.display_name
+	info.slot = attack.slot
 	info.stale_multiplier = stale
 	info.damage = base_damage if hitbox.exact_damage else base_damage * stale * damage_multiplier
 
@@ -242,6 +243,7 @@ static func _apply_projectile(owner: Fighter, shot: Projectile, victim: Fighter,
 	var info := HitInfo.new()
 	info.attacker_name = owner.data.display_name
 	info.move_name = shot.maker.moveset.get_move(shot.slot).display_name
+	info.slot = shot.slot if own else &""
 	info.stale_multiplier = stale
 	info.damage = base_damage if data.exact_damage else base_damage * stale * damage_multiplier
 	if on_shield:
@@ -318,6 +320,7 @@ static func _apply_held_hit(attacker: Fighter, holding: HoldingState, hitbox: Hi
 	var info := HitInfo.new()
 	info.attacker_name = attacker.data.display_name
 	info.move_name = holding.state_name()
+	info.slot = move_id
 	info.stale_multiplier = stale
 	info.damage = base_damage * stale * damage_multiplier
 	if releases or not throwing:

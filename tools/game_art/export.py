@@ -91,10 +91,17 @@ def body(n, d, w, P, f):
         if not os.path.exists(f'{d}/{n}{e}.import'): w(f'{n}{e}.import', TEXTURE)
     if not os.path.exists(f'{d}/{n}.glb.import'): w(f'{n}.glb.import', IMPORT)
     rim = f.get('rim', (.35,.4)); w(f'{n}_material.tres', f'[gd_resource type="StandardMaterial3D" format=3]\n\n[ext_resource type="Texture2D" path="{P}{n}_albedo.png" id="albedo"]\n[ext_resource type="Texture2D" path="{P}{n}_normal.png" id="normal"]\n\n[resource]\ndiffuse_mode = 2\nalbedo_texture = ExtResource("albedo")\nmetallic_specular = 0.25\nroughness = 0.85\nnormal_enabled = true\nnormal_texture = ExtResource("normal")\nrim_enabled = true\nrim = {rim[0]:g}\nrim_tint = {rim[1]:g}\n')
+def data(n, f, w):
+    """The fighter's own file. Its pictures come from tools/concept_art/portraits.py."""
+    P = f'res://fighters/roster/{n}/{n}'
+    w(f'{n}.tres', f'[gd_resource type="Resource" script_class="FighterData" format=3]\n\n[ext_resource type="PackedScene" path="{P}_model.tscn" id="model"]\n[ext_resource type="Resource" path="{P}_moveset.tres" id="moveset"]\n[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]\n[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]\n[ext_resource type="Resource" path="res://ai/profiles/{f["cpu"]}.tres" id="cpu_profile"]\n[ext_resource type="Texture2D" path="{P}_head.webp" id="head"]\n[ext_resource type="Texture2D" path="{P}_hero.webp" id="hero"]\n\n[sub_resource type="Resource" id="fighter_stats"]\nscript = ExtResource("stats")\n'+props(f['stats']).replace('Vector2(','Vector2i(')+f'\n[resource]\nscript = ExtResource("data")\ndisplay_name = "{f["name"]}"\nspecies = "{f["species"]}"\ndescription = "{f["about"]}"\ncolor = Color({", ".join(f"{c:g}" for c in f["color"])}, 1)\nwin_line = "{f["win"]}"\nhead = ExtResource("head")\nhero = ExtResource("hero")\n{"" if f.get("mirrors", True) else "hero_mirrors = false"+chr(10)}model_scene = ExtResource("model")\nstats = SubResource("fighter_stats")\nmoveset = ExtResource("moveset")\ncpu_profile = ExtResource("cpu_profile")\n')
+if __name__ == '__main__' and sys.argv[1] == 'data':
+    for n in sys.argv[2:] or FIGHTERS: data(n, FIGHTERS[n], lambda name, t: open(f'{ROOT}/fighters/roster/{n}/{name}', 'w').write(t))
+    sys.exit()
 for n in sys.argv[1:] if __name__ == '__main__' else []:
     f = FIGHTERS[n]; d = f'{ROOT}/fighters/roster/{n}'; os.makedirs(d, exist_ok=True); w = lambda name, t: open(f'{d}/{name}', 'w').write(t); P = f'res://fighters/roster/{n}/{n}'
     body(n, d, w, f'res://fighters/roster/{n}/', f)
     w(f'{n}_moveset.tres', moveset(n, importlib.import_module(n+'_moves').moves(), f.get('power', 1.)))
     w(f'{n}_model.tscn', model(n, f, w))
-    w(f'{n}.tres', f'[gd_resource type="Resource" script_class="FighterData" format=3]\n\n[ext_resource type="PackedScene" path="{P}_model.tscn" id="model"]\n[ext_resource type="Resource" path="{P}_moveset.tres" id="moveset"]\n[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]\n[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]\n[ext_resource type="Resource" path="res://ai/profiles/{f["cpu"]}.tres" id="cpu_profile"]\n\n[sub_resource type="Resource" id="fighter_stats"]\nscript = ExtResource("stats")\n'+props(f['stats']).replace('Vector2(','Vector2i(')+f'\n[resource]\nscript = ExtResource("data")\ndisplay_name = "{f["name"]}"\nspecies = "{f["species"]}"\ndescription = "{f["about"]}"\ncolor = Color({", ".join(f"{c:g}" for c in f["color"])}, 1)\nmodel_scene = ExtResource("model")\nstats = SubResource("fighter_stats")\nmoveset = ExtResource("moveset")\ncpu_profile = ExtResource("cpu_profile")\n')
+    data(n, f, w)
     print('wrote', d)

@@ -1,9 +1,11 @@
 [gd_resource type="Resource" script_class="StageData" format=3]
 
 [ext_resource type="Script" path="res://stages/stage_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://stages/tokyo/tokyo_picture.webp" id="picture"]
 
 [resource]
 script = ExtResource("script")
 display_name = "Tokyo rooftops"
 scene_path = "res://stages/tokyo/tokyo.tscn"
 hazard_name = "Neon sign"
+picture = ExtResource("picture")

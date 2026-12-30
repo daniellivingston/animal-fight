@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/rushdown.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/wolverine/wolverine_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/wolverine/wolverine_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -38,6 +40,9 @@ display_name = "Short Fuse"
 species = "Wolverine"
 description = "Wolverine. Berserker: tiny, tireless and hits far above its weight. Has to be nose to nose to do it, and flies off when hit."
 color = Color(0.86, 0.52, 0.2, 1)
+win_line = "Went off without a hitch."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

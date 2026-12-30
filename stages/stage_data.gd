@@ -7,6 +7,8 @@ extends Resource
 @export_file("*.tscn") var scene_path := ""
 ## What the hazard is, for the menu ("" for stages without one).
 @export var hazard_name := ""
+## What it looks like, for menus: 1280 x 720.
+@export var picture: Texture2D
 
 
 func load_scene() -> PackedScene:

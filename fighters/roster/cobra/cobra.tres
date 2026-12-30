@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/cobra/cobra_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/cobra/cobra_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -37,6 +39,9 @@ display_name = "Hoodwink"
 species = "Cobra"
 description = "King cobra. Zoner: strikes from further away than looks fair, and tips hurt most. Slow to turn a corner, and at a loss once you are past the fangs."
 color = Color(0.8, 0.74, 0.26, 1)
+win_line = "Fangs for coming."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

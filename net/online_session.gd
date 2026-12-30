@@ -5,8 +5,9 @@ extends Node
 ## agrees on characters and rounds, runs the [RollbackSession], and reconnects
 ## when a phone changes networks.
 ##
-## The host is player 1 and decides: it starts rounds, and its copy of the fight
-## counts. The guest asks. [Match] supplies [member start_round] and reads
+## The host is player 1: it starts the rounds, and its copy of the fight counts.
+## The first round starts by itself, another one when both players want it.
+## [Match] supplies [member start_round] and reads
 ## [member rollback]. docs/netcode.md has the message flow.
 
 signal status_changed
@@ -28,7 +29,7 @@ enum Status {
 }
 
 ## Kinds of packets on the data channel besides [enum RollbackSession.Packet].
-enum Packet { HELLO = 3, START = 4, BYE = 5 }
+enum Packet { HELLO = 3, START = 4, BYE = 5, READY = 6 }
 ## Kinds of messages in the room (see [Rendezvous]).
 enum Message { JOIN = 1, OFFER = 2, ANSWER = 3, FULL = 4 }
 
@@ -47,6 +48,8 @@ const _HEALTHY := 500
 const _GIVE_UP := 60000
 const _GATHER_TIME := 4000
 const _GOODBYE_TIME := 250
+## The other player's wish for a round counts this long after they last repeated it.
+const _WISH_TIME := 1200
 ## Invite codes: how long the host tries after getting the reply.
 const _INVITE_TIMEOUT := 40000
 
@@ -68,10 +71,13 @@ var is_host := false
 var room_code := ""
 ## Roster indexes of both players' characters, host first.
 var characters: Array[int] = [0, 0]
-## The round's stage (index in [member Match.stages]) and whether its hazard is on.
-## The host's [Match] sets them before a round; the guest gets them with it.
+## The round's stage (index in [member Match.stages]), whether its hazard is on, and its
+## rules. The host's [member start_round] sets them; the guest gets them with the round.
 var stage := 0
 var hazards := true
+var rules := MatchRules.new()
+## Whether this player wants another round. It starts when the other one does too.
+var wants_round := false
 ## The running round, or null.
 var rollback: RollbackSession
 ## Attempts to connect that failed although both sides found each other. A few
@@ -103,6 +109,11 @@ var _round := 0
 ## Numbers the guest's requests for a round, and the last one the host answered.
 var _request := 0
 var _answered_request := -1
+## When the other player last said that they want a round, or -1.
+var _wished_at := -1
+## The guest's character and request number that go with it (kept by the host).
+var _wished_character := 0
+var _wished_request := 0
 ## The guest plays the round the host started (kept by the host).
 var _round_confirmed := false
 ## The host answered on this connection (kept by the guest). A host that had to
@@ -179,17 +190,28 @@ func get_code() -> String:
 	return _pending.local.to_text()
 
 
-## Starts a new round, with [param character] for this player.
+## This player wants a new round, with [param character]. It starts as soon as the
+## other one wants it too.
 func request_round(character: int) -> void:
-	if status != Status.PLAYING:
+	if not rollback:
 		return
 	_character = character
-	if is_host:
-		characters[0] = character
-		_begin_round(_round + 1)
-	else:
+	if not is_host and not wants_round:
 		_request = (_request + 1) & 0xff
-		_packet_at = 0
+	wants_round = true
+	_packet_at = 0
+
+
+## Takes the wish for a new round back, for example to choose another fighter first.
+func withdraw_round() -> void:
+	if wants_round and not is_host:
+		_request = _answered_request & 0xff
+	wants_round = false
+
+
+## Whether the other player is waiting for a new round.
+func other_wants_round() -> bool:
+	return _wished_at >= 0 and _now() - _wished_at < _WISH_TIME
 
 
 ## Ends the match. The other player is told, if the connection still works.
@@ -427,11 +449,17 @@ func _receive_packet(packet: PackedByteArray, now: int) -> void:
 			if packet[1] != NetConfig.PROTOCOL or packet.decode_u32(2) != fingerprint:
 				_stop(REASON_VERSION, Goodbye.VERSION)
 			elif packet[7] != _answered_request:
-				_answered_request = packet[7]
-				characters = [_character, packet[6]]
-				# A restarted host continues with the guest's round number.
-				_begin_round((_round if rollback else packet[8]) + 1)
-		Packet.START when not is_host and packet.size() >= 7:
+				_wished_at = now
+				_wished_character = packet[6]
+				_wished_request = packet[7]
+				# The first round needs no asking, nor does going on with somebody who had to
+				# start the game anew. A restarted host continues with the guest's round number.
+				if not rollback or _answered_request < 0:
+					_begin_wished_round((_round if rollback else packet[8]) + 1)
+		Packet.READY when not is_host and packet.size() >= 2:
+			if packet[1] == _round:
+				_wished_at = now
+		Packet.START when not is_host and packet.size() >= 8:
 			var ahead := (packet[1] - _round) & 0xff
 			_greeted = true
 			if not rollback or ahead > 0 and ahead < 128:
@@ -439,30 +467,45 @@ func _receive_packet(packet: PackedByteArray, now: int) -> void:
 				_answered_request = packet[4]
 				stage = packet[5]
 				hazards = packet[6] != 0
+				rules = MatchRules.from_byte(packet[7])
 				_begin_round(packet[1])
 		Packet.BYE:
 			_stop(REASON_VERSION if packet.size() > 1 and packet[1] == Goodbye.VERSION else REASON_LEFT)
 
 
 # HELLO: kind, protocol, fingerprint u32, character, request number, round. Asks for a round.
-# START: kind, round, both characters, the request it answers, stage, hazards.
+# READY: kind, round. The host wants another one after it.
+# START: kind, round, both characters, the request it answers, stage, hazards, rules.
 func _send_packets(now: int) -> void:
+	if is_host and rollback and wants_round and other_wants_round():
+		_begin_wished_round(_round + 1)
 	if now - _packet_at < _RESEND_PACKET or not _link.is_open():
 		return
 	_packet_at = now
 	if is_host:
 		if rollback and not _round_confirmed:
 			_link.send(PackedByteArray([Packet.START, _round, characters[0], characters[1], _answered_request & 0xff,
-					stage, int(hazards)]))
+					stage, int(hazards), rules.to_byte()]))
+		elif wants_round:
+			_link.send(PackedByteArray([Packet.READY, _round]))
 	elif _request != _answered_request or not _greeted:
 		var hello := PackedByteArray([Packet.HELLO, NetConfig.PROTOCOL, 0, 0, 0, 0, _character, _request, _round])
 		hello.encode_u32(2, fingerprint)
 		_link.send(hello)
 
 
+## Host: starts the round that the guest has asked for.
+func _begin_wished_round(number: int) -> void:
+	_answered_request = _wished_request
+	characters = [_character, _wished_character]
+	_begin_round(number)
+
+
 func _begin_round(number: int) -> void:
 	_round = number & 0xff
 	_round_confirmed = false
+	wants_round = false
+	_wished_at = -1
 	_packet_at = 0
 	var simulation: FightSimulation = start_round.call(characters, 0 if is_host else 1)
 	rollback = RollbackSession.new(simulation, 0 if is_host else 1, _round, func(packet: PackedByteArray) -> void:
@@ -504,6 +547,8 @@ func _reset(host: bool, character: int) -> void:
 	_round = 0
 	_request = 0
 	_answered_request = -1
+	wants_round = false
+	_wished_at = -1
 	_round_confirmed = false
 	_greeted = false
 	_full_since = -1

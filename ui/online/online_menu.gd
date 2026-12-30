@@ -1,23 +1,22 @@
 class_name OnlineMenu
 extends CanvasLayer
-## Everything to start and run an online match: pick a character, open or join a
-## room by its code, or swap invite codes when no room server can be reached.
-## During a match it offers a new round and leaving, without pausing (the other
-## player's fight goes on). The page shown follows [member OnlineSession.status].
+## Everything to start and run an online match: open or join a room by its code, or
+## swap invite codes when no room server can be reached. The fighter, stage and rules
+## are chosen on the select screen. During a match it offers leaving, without pausing
+## (the other player's fight goes on). The page shown follows [member OnlineSession.status].
 
 ## Pages while offline. The others follow from the session's status.
 enum _Page { HOME, JOIN, INVITE }
 
 const _WIDTH := 620.0
-const _HINT := Color(0.72, 0.76, 0.86)
-const _ALERT := Color(1.0, 0.72, 0.35)
+const _HINT := Look.SAND
+const _ALERT := Look.AMBER
 const _UNREACHABLE := "No room server answers. Check your connection, or use invite codes instead."
 const _BLOCKED := "You found each other, but the direct connection keeps failing. Some mobile networks block it: try Wi-Fi on one of the devices."
 
 var _match: Match
 var _online: OnlineSession
 var _page := _Page.HOME
-var _character := 0
 ## Why the last match ended or an entry was refused.
 var _message := ""
 var _was_playing := false
@@ -40,24 +39,22 @@ func _ready() -> void:
 func setup(match_node: Match) -> void:
 	_match = match_node
 	_online = match_node.online
-	_character = _match.slots[0].character
 	_online.status_changed.connect(_on_status_changed)
 	_online.ended.connect(_on_ended)
 
 
-## Opens the page for the current status. [param character] preselects one.
-func open(character: int = _character) -> void:
+## Opens the page for the current status.
+func open() -> void:
 	if visible:
 		return
-	_character = character
 	visible = true
-	get_tree().paused = not _match.is_online()
+	_match.refresh_menus()
 	_built = []
 
 
 func close() -> void:
 	visible = false
-	get_tree().paused = false
+	_match.refresh_menus()
 	_message = ""
 
 
@@ -68,7 +65,8 @@ func open_room_link() -> void:
 	if not RoomCode.is_valid(code) or not RtcLink.is_supported():
 		return
 	if WebPage.hosted_room():
-		_online.host_room(_character, code)
+		_match.offer_match()
+		_online.host_room(_fighter(), code)
 	else:
 		_page = _Page.JOIN
 	open()
@@ -109,8 +107,7 @@ func _on_ended(reason: String) -> void:
 	_message = reason
 	if not reason.is_empty():
 		open()
-	if visible:
-		get_tree().paused = true
+	_match.refresh_menus()
 
 
 #region Pages
@@ -145,7 +142,9 @@ func _build_home() -> void:
 		_add_text("This build can't connect to other players: it was made without the WebRTC extension (tools/get_webrtc_native.sh). The Web version can.", _ALERT)
 		_focus(_add_buttons([["Back", close]]))
 		return
-	_add_character()
+	_add_choice("Your fighter", _match.roster[_fighter()].head, _match.roster[_fighter()].display_name, SelectScreen.Page.FIGHTERS)
+	_add_choice("If you host", _match.stages[_match.stage_index].picture, "%s\n%s" % [_match.stages[_match.stage_index].display_name,
+			_match.rules.summary()], SelectScreen.Page.STAGE)
 	_focus(_add_buttons([["Open a room", _host_room], ["Join a room", _open_page.bind(_Page.JOIN)]]))
 	_add_text("Share the room's code or link with one other player. The fight runs directly between your two devices, so they learn each other's network address.")
 	_add_buttons([["Use invite codes", _open_page.bind(_Page.INVITE)], ["Back", close]])
@@ -154,7 +153,6 @@ func _build_home() -> void:
 func _build_join() -> void:
 	_add_title("Join a room")
 	_add_message()
-	_add_character()
 	var linked := WebPage.room_code()
 	if RoomCode.is_valid(linked):
 		_add_code(RoomCode.format(linked))
@@ -172,8 +170,7 @@ func _build_invite() -> void:
 	_add_title("Invite codes")
 	_add_message()
 	_add_text("Works without a room server. One player makes an invite code and sends it in any chat, the other answers with a reply code. Keep the game open while you wait.")
-	_add_character()
-	_focus(_add_buttons([["Make an invite code", func() -> void: _online.host_by_invite(_character)]]))
+	_focus(_add_buttons([["Make an invite code", _host_by_invite]]))
 	_add_entry("Got one?", "Paste the invite code", _join_by_invite, "Use invite code")
 	_add_buttons([["Back", _open_page.bind(_Page.HOME)]])
 
@@ -181,7 +178,7 @@ func _build_invite() -> void:
 func _build_room() -> void:
 	_add_title("Your room")
 	_add_code(RoomCode.format(_online.room_code))
-	_add_text("Waiting for the other player. The fight starts as soon as they join; you can train until then.")
+	_add_text("Waiting for the other player. The fight starts as soon as they join; until then you can fight a CPU.")
 	var link := WebPage.room_link(_online.room_code)
 	var buttons: Array[Array] = [["Copy link", _copy.bind(link)] if not link.is_empty() \
 			else ["Copy code", _copy.bind(RoomCode.format(_online.room_code))]]
@@ -189,7 +186,7 @@ func _build_room() -> void:
 		buttons.push_front(["Share", WebPage.share.bind("Fight me in Animal Fight: " + link)])
 	_focus(_add_buttons(buttons))
 	_add_hint()
-	_add_buttons([["Train while waiting", close], ["Close room", _online.leave]])
+	_add_buttons([["Play while waiting", close], ["Close room", _online.leave]])
 
 
 func _build_exchange() -> void:
@@ -225,11 +222,7 @@ func _build_progress() -> void:
 func _build_match() -> void:
 	_add_title("Online match")
 	_add_text("The fight goes on while this menu is open.")
-	_focus(_add_buttons([["Resume", close]]))
-	_add_character()
-	_add_buttons([["New round", func() -> void:
-		_online.request_round(_character)
-		close()], ["Leave match", _online.leave]])
+	_focus(_add_buttons([["Resume", close], ["Leave match", _online.leave]]))
 
 #endregion
 
@@ -246,21 +239,32 @@ func _leave_link() -> void:
 	_open_page(_Page.HOME)
 
 
+## This player's fighter, an index in the roster.
+func _fighter() -> int:
+	return _match.slots[0].character
+
+
 func _host_room() -> void:
 	_message = ""
-	_online.host_room(_character)
+	_match.offer_match()
+	_online.host_room(_fighter())
+
+
+func _host_by_invite() -> void:
+	_match.offer_match()
+	_online.host_by_invite(_fighter())
 
 
 func _join_room(code: String) -> void:
 	if RoomCode.is_valid(code):
 		_message = ""
-		_online.join_room(code, _character)
+		_online.join_room(code, _fighter())
 	else:
 		_message = "A room code has 8 letters and digits. \"%s\" isn't one." % code.left(20)
 
 
 func _join_by_invite(code: String) -> void:
-	_message = "" if _online.join_by_invite(code, _character) \
+	_message = "" if _online.join_by_invite(code, _fighter()) \
 			else "That isn't a complete invite code. Copy all of it and try again."
 
 
@@ -281,10 +285,7 @@ func _copy(text: String) -> void:
 #region Building blocks
 
 func _add_title(text: String) -> void:
-	var title := Label.new()
-	title.text = text
-	title.add_theme_font_size_override(&"font_size", 34)
-	_content.add_child(title)
+	_content.add_child(Look.title(text, 44))
 
 
 func _add_text(text: String, color: Color = _HINT) -> Label:
@@ -309,28 +310,33 @@ func _add_hint() -> void:
 
 
 func _add_code(code: String, font_size: int = 60) -> void:
-	var label := Label.new()
-	label.text = code
+	# The plain font: in a code, 0 and O or 1 and l must not look alike.
+	var label := Look.body(code, font_size)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	label.add_theme_font_size_override(&"font_size", font_size)
 	_content.add_child(label)
 
 
-func _add_character() -> void:
+## What's chosen, with a picture, and a button that opens the select screen's [param page].
+func _add_choice(title: String, picture: Texture2D, text: String, page: SelectScreen.Page) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 16)
-	var label := Label.new()
-	label.text = "Your character"
+	var label := Look.body(title, 19, _HINT)
+	label.custom_minimum_size.x = 120.0
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
-	var select := OptionButton.new()
-	for data in _match.roster:
-		select.add_item(data.menu_name())
-	select.select(_character)
-	select.custom_minimum_size = Vector2(0.0, 52.0)
-	select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	select.item_selected.connect(func(index: int) -> void: _character = index)
-	row.add_child(select)
+	var tint := _match.roster[_fighter()].color if page == SelectScreen.Page.FIGHTERS else Color.WHITE
+	var tile := TilePicture.new(picture, tint, 12.0)
+	tile.custom_minimum_size = Vector2(72.0 * picture.get_width() / picture.get_height(), 72.0)
+	var holder := HBoxContainer.new()
+	holder.custom_minimum_size.x = 128.0
+	holder.add_child(tile)
+	row.add_child(holder)
+	var chosen := Look.title(text, 24)
+	chosen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chosen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(chosen)
+	row.add_child(Look.button("Change", _match.open_online_select.bind(page)))
 	_content.add_child(row)
 
 
@@ -340,11 +346,8 @@ func _add_buttons(buttons: Array[Array]) -> Button:
 	row.add_theme_constant_override(&"separation", 12)
 	_content.add_child(row)
 	for entry in buttons:
-		var button := Button.new()
-		button.text = entry[0]
-		button.custom_minimum_size = Vector2(0.0, 56.0)
+		var button := Look.button(entry[0], entry[1])
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(entry[1])
 		row.add_child(button)
 	return row.get_child(0) as Button
 

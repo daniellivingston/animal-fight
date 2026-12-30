@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/bruiser.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/grizzly/grizzly_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/grizzly/grizzly_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -50,6 +52,9 @@ display_name = "Overbear"
 species = "Grizzly"
 description = "Grizzly bear. Bruiser: walks on four legs, fights on two. Huge swings, a hug worth avoiding, and plenty of him to hit."
 color = Color(0.66, 0.4, 0.22, 1)
+win_line = "Grin and bear it."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

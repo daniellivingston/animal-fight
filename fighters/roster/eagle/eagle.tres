@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/floaty.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/eagle/eagle_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/eagle/eagle_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -41,6 +43,9 @@ display_name = "Talon Show"
 species = "Eagle"
 description = "Golden eagle. Flyer: five jumps in mid-air, a long glide and a dive worth waiting for. Owns the sky, rents the ground. The lightest here by a feather or two."
 color = Color(0.88, 0.68, 0.24, 1)
+win_line = "No contest. Pure talon."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

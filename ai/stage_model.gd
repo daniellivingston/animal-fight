@@ -83,8 +83,7 @@ func _init(stage: Stage) -> void:
 		main_top = grounds[0].z
 		for ground in grounds:
 			main_top = maxf(main_top, ground.z)
-	var zone := stage.blast_zone
-	blast_zone = Rect2(zone.position * Units.PER_METER, zone.size * Units.PER_METER)
+	_follow_blast_zone()
 	respawn_point = Units.point_to_units(stage.respawn_point())
 	for rect in solids:
 		bounds = rect if bounds.size == Vector2.ZERO else bounds.merge(rect)
@@ -100,6 +99,7 @@ func _init(stage: Stage) -> void:
 
 ## Catches up with the stage's moving pieces, wind and grip.
 func refresh() -> void:
+	_follow_blast_zone()
 	wind = _stage.wind
 	grip = _stage.grip
 	for i in _pieces.size():
@@ -118,6 +118,12 @@ func refresh() -> void:
 		else:
 			solids[index] = rect
 			surfaces[index] = top
+
+
+## The stage's blast zone, which closes in during sudden death.
+func _follow_blast_zone() -> void:
+	var zone := _stage.blast_zone
+	blast_zone = Rect2(zone.position * Units.PER_METER, zone.size * Units.PER_METER)
 
 
 ## Pairs the ledges up from left to right: a left edge starts a ground, the next right edge ends it.

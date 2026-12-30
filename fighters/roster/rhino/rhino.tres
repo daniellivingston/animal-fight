@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/heavy.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/rhino/rhino_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/rhino/rhino_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -50,6 +52,9 @@ display_name = "Moot Point"
 species = "Rhino"
 description = "Black rhino. Super-heavy: the hardest to launch and the hardest to stop. One long horn, one long charge, and a turning circle to match."
 color = Color(0.58, 0.6, 0.66, 1)
+win_line = "Point taken."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

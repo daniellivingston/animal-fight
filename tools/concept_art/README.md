@@ -10,6 +10,7 @@ python amazon.py af           # a: build the stage's assets, f: render the full 
 python stages.py arctic hi    # needs the animals that appear in it; angkor also needs amazon.py a
 python guests.py toast        # the guest fighters: sammy, sammy_bark, toast, gnocci, mog, huss
 python guest_scenes.py mog    # their pictures: portrait <name>, lineup, bark, butter, six, mog
+python portraits.py render tiger  # the menus' close-up of its head; "ship ../.." puts heads and portraits into the game
 ```
 
 - `sculpt.py`: signed-distance sculpting, brush-dab painting. `kit.py`: foliage, mountains, haze, skies, compositing.

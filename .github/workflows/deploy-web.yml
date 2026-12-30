@@ -54,7 +54,9 @@ jobs:
         run: ~/godot/godot --headless --path . --import
 
       - name: Run tests
-        run: ~/godot/godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd
+        run: |
+          ~/godot/godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd
+          ~/godot/godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn
 
       - name: Export Web build
         run: |

@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/rushdown.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/cassowary/cassowary_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/cassowary/cassowary_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -37,6 +39,9 @@ display_name = "Kick Drum"
 species = "Cassowary"
 description = "Cassowary. Kicker: all legs, and each one ends in a dagger. Fast on foot and rude up close. Short on ways home, being a bird that cannot fly."
 color = Color(0.16, 0.52, 0.86, 1)
+win_line = "You're beat."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

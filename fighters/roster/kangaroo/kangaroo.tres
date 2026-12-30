@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/kangaroo/kangaroo_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/kangaroo/kangaroo_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -39,6 +41,9 @@ display_name = "Jab Hopkins"
 species = "Kangaroo"
 description = "Red kangaroo. Boxer: good hands, better feet. Keeps you at arm's length, then sits back on her tail and lets go with both barrels. Jumps like she means it."
 color = Color(0.86, 0.42, 0.18, 1)
+win_line = "By leaps and pounds."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

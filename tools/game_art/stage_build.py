@@ -115,12 +115,14 @@ def scene(name, S):
     open(f'{ROOT}/stages/{name}/{name}.tres', 'w').write(f'''[gd_resource type="Resource" script_class="StageData" format=3]
 
 [ext_resource type="Script" path="res://stages/stage_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://stages/{name}/{name}_picture.webp" id="picture"]
 
 [resource]
 script = ExtResource("script")
 display_name = "{S["title"]}"
 scene_path = "res://stages/{name}/{name}.tscn"
 hazard_name = "{S["danger"]}"
+picture = ExtResource("picture")
 ''')
 if __name__ == '__main__':
     from stage_specs import SPECS

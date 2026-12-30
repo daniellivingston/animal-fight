@@ -13,7 +13,7 @@ var character := 0
 var input_slot := 1
 ## CPU difficulty 1-9 (Smash default: 3), or 10 for the hidden frame-perfect level.
 var cpu_level := CpuController.DEFAULT_LEVEL
-## CPU behaviour mode (Smash's CPU modes); FIGHT is normal play.
+## How the CPU behaves in training (Smash's CPU modes). In a match it always fights.
 var cpu_mode := CpuController.Mode.FIGHT
 ## DI of the training modes (STAND, SHIELD, JUMP).
 var dummy_di := AiDi.Mode.NONE
@@ -30,11 +30,16 @@ func is_cpu() -> bool:
 	return kind == Kind.CPU
 
 
+## The behaviour that counts, in [param training] or in a match.
+func mode(training: bool) -> CpuController.Mode:
+	return cpu_mode if training else CpuController.Mode.FIGHT
+
+
 ## "CPU 3", "Dummy" or "" for local humans, for the HUD.
-func label() -> String:
+func label(training: bool) -> String:
 	if not tag.is_empty() or kind != Kind.CPU:
 		return tag
-	if cpu_mode != CpuController.Mode.FIGHT:
+	if mode(training) != CpuController.Mode.FIGHT:
 		return "Dummy"
 	return "CPU %d" % cpu_level
 
@@ -45,10 +50,17 @@ static func level_color(level: int) -> Color:
 	return Color(0.36, 0.3, 0.95).lerp(Color(0.95, 0.15, 0.2), t)
 
 
-func color() -> Color:
-	if kind != Kind.CPU or cpu_mode != CpuController.Mode.FIGHT:
+func color(training: bool) -> Color:
+	if kind != Kind.CPU or mode(training) != CpuController.Mode.FIGHT:
 		return Color(0.75, 0.78, 0.85)
 	return level_color(cpu_level)
+
+
+## Raises or lowers the CPU level by [param by], within what players can choose.
+func step_level(by: int) -> void:
+	# The frame-perfect debug level is only offered in debug builds.
+	var top := CpuController.DEBUG_LEVEL if OS.is_debug_build() else CpuController.MAX_LEVEL
+	cpu_level = clampi(cpu_level + by, 1, top)
 
 
 func save(config: ConfigFile, section: String) -> void:

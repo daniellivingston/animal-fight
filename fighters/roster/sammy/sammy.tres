@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]
 [ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]
 [ext_resource type="Resource" path="res://ai/profiles/all_rounder.tres" id="cpu_profile"]
+[ext_resource type="Texture2D" path="res://fighters/roster/sammy/sammy_head.webp" id="head"]
+[ext_resource type="Texture2D" path="res://fighters/roster/sammy/sammy_hero.webp" id="hero"]
 
 [sub_resource type="Resource" id="fighter_stats"]
 script = ExtResource("stats")
@@ -38,6 +40,9 @@ display_name = "Sammy"
 species = "Sammy"
 description = "Aussiedoodle. Keeps you at bark's length: quick with his head, slow to anger, and convinced that everybody wants to play. The bark sends anything back but gives you nothing at point-blank."
 color = Color(0.55, 0.66, 0.8, 1)
+win_line = "Who's a good boy? Exactly."
+head = ExtResource("head")
+hero = ExtResource("hero")
 model_scene = ExtResource("model")
 stats = SubResource("fighter_stats")
 moveset = ExtResource("moveset")

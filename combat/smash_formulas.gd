@@ -20,6 +20,12 @@ const TUMBLE_THRESHOLD := 80.0
 const CROUCH_CANCEL_KNOCKBACK := 0.85
 ## Damage multiplier for 1-on-1 matches.
 const ONE_ON_ONE_DAMAGE := 1.2
+## Everybody starts sudden death at this percent (SmashWiki "Sudden Death").
+const SUDDEN_DEATH_PERCENT := 300.0
+## Frames until its blast zone starts closing in, and how long that takes. In
+## Ultimate it shrinks too, after about 20 seconds; the speed is our own.
+const SUDDEN_DEATH_CLOSES_AFTER := 900
+const SUDDEN_DEATH_CLOSING := 1200
 ## Share of the stale/fresh damage change that knockback sees.
 const STALENESS_KNOCKBACK_SHARE := 0.3
 

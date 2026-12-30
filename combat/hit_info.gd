@@ -4,6 +4,8 @@ extends RefCounted
 
 var attacker_name := ""
 var move_name := ""
+## The attacker's move (see [Moveset]), or "" when it wasn't one of its own.
+var slot := &""
 var damage := 0.0
 var knockback := 0.0
 ## Launch angle before DI, in degrees.
