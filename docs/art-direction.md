@@ -57,7 +57,7 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 |---|---|---|---|
 | Amazon canopy | Teal, gold; dawn | 16 m log, two vine rafts and a low root shelf under the left perch | The boa strikes and swings the right raft out, then toward the left raft |
 | Serengeti kopje | Orange, plum; dusk | 17 m of flat rock, a low side ledge and two stepped acacia branches | Two packs of wildebeest stampede along the deck with a gap between them |
-| Arctic ice shelf | Violet, mint; polar night | 18 m slab with 40% of the usual traction, a drifting floe on each side | In turn: the middle breaks through into freezing water; gusts |
+| Arctic ice shelf | Violet, mint; polar night | Slick 18 m slab with two grippy snow strips and a floe dock on either side | The middle sinks, then rises as a perch; on alternate visits, wind sweeps the shelf |
 | Himalayan ridge | Cobalt, rose; sunrise | 11 m ridge with a raised east shoulder and two outboard cornices | A cornice can be claimed before it crumbles into a temporary inboard step |
 | Outback gorge | Ochre, turquoise; noon | Two cliffs, a 4 m gap, a log above it and a sandstone shelf below the west rim | Flash flood in the gap carries the log sideways |
 | Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace, triangle of platforms | Geyser launches whoever is over the pool |

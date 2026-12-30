@@ -33,7 +33,7 @@ Each fighter has three velocities. They're added together each frame and moved w
 | Walk | Speed follows stick tilt: `walk_speed × tilt`, approached at `walk_acceleration`. |
 | Dash | A flick (stick from < 0.3 to ≥ 0.8 within 3 frames) starts a dash at `initial_dash_speed` for `dash_frames`. Flicking back re-dashes (dash dance). |
 | Run | After the dash, accelerates to `run_speed` at `run_acceleration`. Releasing skids to a stop with traction; reversing does a run turnaround (`run_turn_frames`). |
-| Traction | Grounded deceleration of `traction` units/frame², times the stage's `grip` (the Arctic's ice has 0.4). Also slows grounded launches (see Knockback). |
+| Traction | Grounded deceleration of `traction` units/frame², times the grip underfoot. Arctic ice has 0.4 grip; the packed snow strips have normal grip. Traction also slows grounded launches (see Knockback). |
 | Wind | `Stage.wind`, in units/frame, is added to everyone's velocity on the ground and in the air. It isn't momentum: it stops when the gust does. Not from Ultimate's numbers. |
 | Jumpsquat | `jumpsquat_frames` (3) on the ground before leaving it. |
 | Short hop / full hop | Releasing jump before jumpsquat ends gives a short hop. So does pressing attack during jumpsquat (short hop aerial). |
@@ -238,7 +238,7 @@ They all share `TimedHazard`: 14-24 s of quiet (varied by a fixed formula, so ev
 |---|---|---|---|---|
 | Tree boa (Amazon) | Falling leaves; the right raft moves outward | 9 | x 62-78, up to 46 high; the outer tip of the raft enters the bite lane, then the raft swings left | 9%, angle 68 inward, base 48, growth 66 |
 | Stampede (Serengeti) | Dust at the entry edge; each pack raises its own dust trail | 187 | Two packs of three run along the deck, separated by a gap; the other way next time | 9%, angle 58 along the run, base 50, growth 70, once per visit |
-| Breaking ice (Arctic, even visits) | Cracks | 330 | The middle 30 of the deck sinks by 10 | Water: 8%, angle 82, base 74, growth 38, again after 50 frames; can't be shielded |
+| Breaking ice (Arctic, even visits) | Cracks before the break; frost before the lift | 330 for the break, then the refreeze and lift | The middle 30 of the deck sinks by 10, refreezes, rises by 16, then settles flush | Water: 8%, angle 82, base 74, growth 38, again after 50 frames; can't be shielded |
 | Gust (Arctic, odd visits) | Snow streaks | 230 | Everywhere: wind of 0.42, right and left in turn | None |
 | Crumbling ledge (Himalaya) | Frosted tips offer a claim, then shaking and falling snow show the chosen side | 420 | One cornice disappears and a fragment becomes a low pass-through step until refreeze | None |
 | Flash flood (Outback) | Foam shows the current in the gap | 190 | The gap (x ±19), up to 5 above the cliffs; the log drifts 18 units toward alternating banks and returns as the water drains | 9%, angle 80, base 72, growth 48, again after 60 frames; can't be shielded |
@@ -246,7 +246,7 @@ They all share `TimedHazard`: 14-24 s of quiet (varied by a fixed formula, so ev
 | Sinking stones (Angkor) | Bubbles over a sinking paver, gold dust over a rising step | 420 including the return | One or both paving stones sink by 9; if only one sinks, a one-way step rises over the dry paver | None |
 | Neon sign (Tokyo) | Sparks, flicker | 26 | On top of one of the two scaffolds (x 17-51 on either side) | 10%, angle 72, base 50, growth 68, once per visit |
 
-**Ground that moves.** A `StagePiece` (a floe, a paving stone, Tokyo's beam) takes along whoever stands on it. Tokyo's crane waits at either alley before rising back over the roofs. Where a piece is follows from the hazard's saved counters (`StageHazard.pose()`), so it has no state of its own to save. With hazards off, pieces rest where the scene put them and there is no wind.
+**Ground that moves.** A `StagePiece` (a floe, a paving stone, Tokyo's beam) takes along whoever stands on it. The Arctic's two floes take turns sailing out and returning to their docks. Tokyo's crane waits at either alley before rising back over the roofs. Where a piece is follows from the hazard's saved counters (`StageHazard.pose()`), so it has no state of its own to save. With hazards off, moving routes stay in their resting positions and there is no wind.
 If the platform under a fighter disappears, they fall. States that stop at edges don't hold them there.
 
 ## Shield, dodges, techs
