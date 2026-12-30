@@ -259,11 +259,13 @@ func _run() -> void:
 		_test_ice_and_wind,
 		_test_predict_wind_and_ice,
 		_test_cpu_crosses_gaps,
+		_test_outback_routes,
 		_test_dummy,
 		_test_random_inputs,
 		_test_input_codec,
 		_test_rollback_restores_everything,
 		_test_rollback_through_a_match,
+		_test_stage_hazard_rollback,
 		_test_match_countdown,
 		_test_match_stocks,
 		_test_match_clock,
@@ -2506,6 +2508,46 @@ func _test_ice_and_wind() -> void:
 	_near(blown.end.x, -5.0, 0.01, "no gusts with hazards off")
 
 
+## Either bank is reachable from the shelf, and the alternating ferry carries
+## fighters across the gap and back as the flood drains.
+func _test_outback_routes() -> void:
+	for direction: int in [-1, 1]:
+		var world := _world(_stage_scene("outback"))
+		var hazard := world.stage.hazard as FloodHazard
+		hazard.enabled = false
+		var shelf := world.stage.get_node("SmugglersShelf") as SoftPlatform
+		var start := Vector3(shelf.global_position.x, shelf.get_top(), 0.0)
+		var jumper := _add_fighter(world, BULL, start, func(frame: int) -> InputFrame:
+			var input := InputFrame.new()
+			input.jump = frame >= 10 and frame < 28
+			if frame >= 13 and frame < 66:
+				input.stick.x = direction
+			return input)
+		await _frames(7)
+		_check(jumper.grounded, "Outback: a fighter can land on the shelf with hazards off")
+		_near(hazard.log_bridge.global_position.x, 0.0, 0.01, "Outback: the log is centered with hazards off")
+		await _frames(80)
+		_check(jumper.grounded and jumper.global_position.x * direction > 1.93, "Outback: a fighter can jump to bank %d (%s, grounded: %s)" % [direction, jumper.global_position, jumper.grounded])
+		world.free()
+
+	for visit in 2:
+		var world := _world(_stage_scene("outback"))
+		var hazard := world.stage.hazard as FloodHazard
+		var ferry := hazard.log_bridge
+		var rider := _add_fighter(world, CAT, Vector3(0.0, ferry.get_top(), 0.0), func(_frame: int) -> InputFrame: return null)
+		await _frames(5)
+		hazard.visit = visit
+		hazard.frame = TimedHazard.wait_before(visit) + TimedHazard.WARNING - 1
+		await _frames(1 + FloodHazard.SURGE + FloodHazard.FERRY_OUT)
+		var dock := Units.to_meters(FloodHazard.FERRY_REACH) * (1.0 if visit == 0 else -1.0)
+		_near(ferry.global_position.x, dock, 0.01, "Outback: the log docks on the indicated bank")
+		_near(rider.global_position.x, dock, 0.01, "Outback: the rider arrives with it")
+		await _frames(FloodHazard.FLOOD)
+		_near(rider.global_position.x, 0.0, 0.01, "Outback: the rider comes back as the river drains")
+		_check(rider.grounded, "Outback: the ferry ride kept the rider grounded")
+		world.free()
+
+
 ## A gust and slippery ice, foreseen: a body in the air and one sliding on the
 ## ground end up where [Predict] says.
 func _test_predict_wind_and_ice() -> void:
@@ -3430,6 +3472,48 @@ func _test_rollback_through_a_match() -> void:
 		simulation.stage.free()
 	_check(difference.is_empty(), "rollback through a match: %s" % difference)
 	_check(phases.size() == FightSimulation.Phase.size(), "the match went through every phase: %s" % str(phases.keys()))
+
+
+## The network sends hazard counters, not collision geometry. Loading them must
+## put every platform and the wind back before any fighter moves again.
+func _test_stage_hazard_rollback() -> void:
+	for data in _load_stages():
+		var stage := data.load_scene().instantiate() as Stage
+		root.add_child(stage)
+		var hazard := stage.hazard as TimedHazard
+		if not hazard:
+			stage.free()
+			continue
+		var pieces: Array[StagePiece] = []
+		for body in stage.find_children("*", "StaticBody3D", true, false):
+			if body is StagePiece:
+				pieces.append(body as StagePiece)
+		for visit in 3:
+			hazard.visit = visit
+			hazard.frame = TimedHazard.wait_before(visit) - TimedHazard.WARNING
+			hazard.pose([])
+			var differences := 0
+			for _at in range(0, TimedHazard.WARNING * 2 + hazard.strike_length(), 19):
+				var earlier := hazard.save_state()
+				var earlier_pose := _stage_hazard_pose(stage, pieces)
+				for i in 19:
+					hazard.step([], 1.0)
+				var later := hazard.save_state()
+				var later_pose := _stage_hazard_pose(stage, pieces)
+				hazard.load_state(bytes_to_var(var_to_bytes(earlier)))
+				differences += int(_stage_hazard_pose(stage, pieces) != earlier_pose)
+				for i in 19:
+					hazard.step([], 1.0)
+				differences += int(hazard.save_state() != later or _stage_hazard_pose(stage, pieces) != later_pose)
+			_check(differences == 0, "%s: hazard visit %d replays with the same pose (%d differences)" % [data.display_name, visit, differences])
+		stage.free()
+
+
+func _stage_hazard_pose(stage: Stage, pieces: Array[StagePiece]) -> Array:
+	var pose: Array = [stage.wind]
+	for piece in pieces:
+		pose.append([piece.get_rect(), piece.global_position, piece.collision_layer])
+	return pose
 
 
 ## Two devices with a fight each, in separate physics worlds.

@@ -58,12 +58,16 @@ SPECS['himalaya'] = dict(title='Himalayan ridge', danger='Crumbling ledges', gli
 def ou_hazard(sc):
     water(sc, 'River', -7.8, '#1f8f94', '#8fd0c0', '#f0ffe8', .5, 1.2, 40.); torrent = paint(sc, 'Material_flood', 'torrent', deep=rgbv('#127a80'), light=rgbv('#4fc4b8'), foam=rgbv('#f0fff4'), speed=1.2, streaks=4., level=0.)
     sheet(sc, 'Flood', (0,-5.7,1.0), (3.86,13.0), torrent)
-    hazard(sc, 'stages/outback/flood_hazard.gd', dict(water='../Flood', spray='Spray', bubbles='Bubbles')); wet = dict(color_a=rgbv('#f0fff8'), color_b=rgbv('#7fd8cc'))
+    hazard(sc, 'stages/outback/flood_hazard.gd', dict(water='../Flood', spray='Spray', bubbles='Bubbles', current='Current', log_bridge='../Log')); wet = dict(color_a=rgbv('#f0fff8'), color_b=rgbv('#7fd8cc'))
     spray(sc, 'Spray', (0,.3,1), 90, box=vec(1.8,.1,.6), throw=vec(0,3.6,0), spread=vec(1.4,1.6,.6), size=.4, life=.8, gravity=11., **wet); spray(sc, 'Bubbles', (0,-6.2,1.1), 60, box=vec(1.7,.2,.4), throw=vec(0,3.4,0), spread=vec(.8,1.4,.3), size=.4, life=.7, gravity=9., **wet)
+    spray(sc, 'Current', (0,-1.15,1.65), 36, box=vec(.12,.09,.06), spread=vec(.35,.22,.1), size=.22, growth=.55, life=.62, gravity=1.1, **wet)
+    stone = sc.make('StandardMaterial3D', 'Material_SmugglersShelf', albedo_color=col('#e8bf8f'), albedo_texture=sc.res('stages/outback/art/a_albedo.png', 'Texture2D'), roughness=.95)
+    wedge = sc.make('PrismMesh', 'Mesh_SmugglersShelf', size=vec(1.65,.62,3), left_to_right=.64)
+    sc.node('Sandstone', 'MeshInstance3D', 'SmugglersShelf', position=vec(0,-.16,0), rotation=vec(0,0,np.pi), layers=2, mesh=wedge, material_override=stone)
 CL = [(-9.37,-1.93),(1.93,9.37)]
 SPECS['outback'] = dict(title='Outback gorge', danger='Flash flood', glimpse=0.14, swap=dict(ou_a='g_ou_a', ou_b='g_ou_b'), skip=('ou_water',), hero=dict(g_ou_a=(3200,1024), g_ou_b=(3200,1024), ou_log=(1200,1024), ou_gum=(1300,1024)), far=dict(ou_wall=('back',1800,0), ou_leaf=('leaves',None,.8), ou_spin=('grass',None,1.)), ambient=('#8fa8b8', .9), sun=1.2, rim=.5, cut=('ou_wall',),
     extra=[item('ou_wall',(-5.7,-8.2,-.6),4.6,8), item('ou_wall',(5.7,-8.2,-.6),4.6,-12)], more=(lambda l: specks('motes', 40, (-14,-1,-7), (14,9,3), .03,.07),), looks=dict(motes=dict(shader='motes', tint=rgbv('#ffe0b0'))),
-    play=dict(blast=(26,-15,22), camera=(18,-9,13), solid=[(a,b,-15,0) for a, b in CL], ledges=[(-9.37,0,-1),(-1.93,0,1),(1.93,0,-1),(9.37,0,1)], spawns=[(-5.6,0),(5.6,0)], pieces=[('Log','soft',0,2.5,4.8,.3,'log')]), hazard=ou_hazard)
+    play=dict(blast=(26,-15,22), camera=(18,-9,13), solid=[(a,b,-15,0) for a, b in CL], ledges=[(-9.37,0,-1),(-1.93,0,1),(1.93,0,-1),(9.37,0,1)], spawns=[(-5.6,0),(5.6,0)], pieces=[('Log','soft',0,2.5,4.8,.3,'log'), ('SmugglersShelf','soft',-1.115,-1.85,1.65,.3,None)]), hazard=ou_hazard)
 #endregion
 #region Yellowstone
 def ye_hazard(sc):
