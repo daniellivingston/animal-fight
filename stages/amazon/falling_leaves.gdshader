@@ -16,13 +16,13 @@ void vertex() {
 	float speed = 2.3 + 1.1 * fract(COLOR.a * 7.0);
 	vec3 at = vec3(zone.x + VERTEX.x * zone.z, zone.y - speed * t, VERTEX.z * zone.w - 0.2);
 	at.x += 0.22 * sin(t * 4.0 + seed);
-	float size = 0.2 * step(0.0, t) * step(0.05, at.y);
+	float size = 0.25 * step(0.0, t) * step(0.05, at.y);
 	float roll = seed + t * (3.0 + 2.0 * fract(COLOR.a * 13.0));
 	vec2 corner = (UV - 0.5) * vec2(1.0, 0.55) * size;
 	vec3 right = vec3(cos(roll), sin(roll) * 0.8, 0.0);
 	vec3 up = normalize(vec3(-sin(roll), cos(roll), sin(t * 5.0 + seed)));
 	VERTEX = at + (right * corner.x + up * corner.y) * 2.0;
-	paint = pow(COLOR.rgb, vec3(2.2));
+	paint = COLOR.rgb;
 }
 
 void fragment() {

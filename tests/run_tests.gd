@@ -256,6 +256,8 @@ func _run() -> void:
 		_test_angkor_counterweight_riders,
 		_test_stage_list,
 		_test_boa,
+		_test_amazon_root_loop,
+		_test_amazon_towline,
 		_test_stage_hazards,
 		_test_stage_pieces,
 		_test_himalaya_high_pass,
@@ -2912,6 +2914,96 @@ func _test_boa() -> void:
 			_check(fighter.last_hit.attacker_name == "Tree boa", "%s: by name" % label)
 			_check(highest > 1.0 and fighter.global_position.x < case[0], "%s: launched up and inward" % label)
 		world.free()
+
+
+## The root is a one-way recovery step, and the original left ledge still works.
+func _test_amazon_root_loop() -> void:
+	var world := _world(AMAZON)
+	world.stage.hazard.enabled = false
+	var loop := world.stage.get_node("RootLoop") as SoftPlatform
+	var raft := world.stage.get_node("PlatformLeft") as SoftPlatform
+	var fighter := _add_fighter(world, CAT, Vector3(-9.18, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input(Vector2(0.35 if f >= 37 and f < 59 else 0.0, 0.0))
+		input.jump = f >= 37 and f < 50
+		return input)
+	await _frames(32)
+	_check(loop.carries(fighter), "Amazon: a falling fighter can land on the root below the deck")
+	_near(world.ai_world.stage_model.ground_below(Vector2(-92.0, 0.0)), Units.to_units(loop.get_top()), 0.01,
+			"Amazon: CPUs see the root as an alternate recovery surface")
+	await _frames(80)
+	_check(raft.carries(fighter), "Amazon: a single jump reaches the left raft from the root (at %s)" % fighter.global_position)
+	world.free()
+
+	world = _world(AMAZON)
+	raft = world.stage.get_node("PlatformLeft") as SoftPlatform
+	fighter = _add_fighter(world, CAT, Vector3(-8.7, -0.9, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.jump = f == 14
+		return input)
+	await _frames(10)
+	_check(fighter.state is LedgeHangState, "Amazon: the fixed left ledge can still be grabbed above the root")
+	await _frames(100)
+	_check(raft.carries(fighter), "Amazon: a jump from the left ledge reaches the left raft")
+	world.free()
+
+
+## The towline carries fighters and its art as it moves, and can replay from a warning snapshot.
+func _test_amazon_towline() -> void:
+	var world := _world(AMAZON)
+	var boa := world.stage.hazard as BoaHazard
+	var raft := boa.raft
+	var left := world.stage.get_node("PlatformLeft") as SoftPlatform
+	var art := world.stage.get_node("Set/plat_right") as MeshInstance3D
+	var fixed_ledge := world.stage.ledges[-1]
+	var ledge_home := fixed_ledge.global_position
+	var home := raft.get_rect()
+	var rider := _add_fighter(world, CAT, Vector3(3.75, raft.get_top(), 0.0), func(_f: int) -> InputFrame: return null)
+	var tip := _add_fighter(world, CAT, Vector3(5.93, raft.get_top(), 0.0), func(_f: int) -> InputFrame: return null)
+	boa.frame = TimedHazard.wait_before(0) - 5
+	await _frames(50)
+	boa.sync_visuals()
+	_check(boa.leaves.visible and boa.danger_in() > 0 and raft.offset.x > 0.0, "Amazon: the leaf warning leads the raft out before the bite")
+	var saved := boa.save_state()
+	var warning_rect := raft.get_rect()
+	while boa.strike_frame() < 0:
+		await physics_frame
+	var out := raft.get_rect()
+	var lane := boa.danger_zone()
+	_check(out.end.x > lane.position.x and out.end.x < lane.end.x and out.end.x - lane.position.x < out.size.x * 0.25,
+			"Amazon: only the outer tip of the raft is in the bite lane")
+	_near(art.global_position.x, raft.global_position.x, 0.001, "Amazon: the art follows the raft out")
+	await _frames(42)
+	_check(tip.percent > 0.0 and rider.percent == 0.0, "Amazon: the exposed tip rider is bitten; the center rider is safe")
+	_check(raft.offset.y < 0.0 and raft.carries(rider), "Amazon: the raft carries its rider through the dip of its swing")
+	await process_frame
+	_near(art.global_position.y, raft.get_top(), 0.001, "Amazon: the art moves vertically with the collision")
+	while boa.strike_frame() < 90:
+		await physics_frame
+	var bridge := raft.get_rect()
+	var gap := bridge.position.x - left.get_rect().end.x
+	_check(gap > 0.0 and gap < 10.0, "Amazon: the rafts nearly meet after the strike (%.1f units apart)" % gap)
+	_check(raft.carries(rider), "Amazon: the safe rider is still on the moving raft")
+	_near(rider.global_position.x, raft.global_position.x, 0.01, "Amazon: the safe rider is carried into the bridge")
+	_near(art.global_position.x, raft.global_position.x, 0.001, "Amazon: the raft art follows it across the gap")
+	_near(world.ai_world.stage_model.ground_below(Vector2(bridge.get_center().x, 30.0)), bridge.end.y, 0.01,
+			"Amazon: CPUs see the moving raft at the bridge")
+	await _frames(100)
+	_check(raft.get_rect() == home and raft.carries(rider), "Amazon: the raft brings its rider back home")
+	_check(fixed_ledge.global_position == ledge_home, "Amazon: the fixed right ledge never moves")
+
+	world.set_physics_process(false)
+	boa.load_state(saved)
+	_check(raft.get_rect() == warning_rect, "Amazon: loading restores the warning pose exactly")
+	while boa.strike_frame() < 90:
+		boa.step([], 1.0)
+	_check(raft.get_rect() == bridge, "Amazon: replay from the warning restores the same bridge pose")
+	boa.enabled = false
+	boa.step([], 1.0)
+	_check(raft.get_rect() == home, "Amazon: disabling hazards sends a displaced raft back home")
+	boa.load_state(saved)
+	boa.sync_visuals()
+	_check(raft.get_rect() == home and not boa.leaves.visible, "Amazon: loading a warning with hazards off stays quiet")
+	world.free()
 
 
 ## The training dummy is a CPU in one of Smash's training modes.
