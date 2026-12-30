@@ -10,10 +10,13 @@ static func add_to(layer: CanvasLayer) -> PanelContainer:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dim)
 
+	var safe := SafeArea.new()
+	dim.add_child(safe)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	dim.add_child(scroll)
+	safe.add_child(scroll)
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL

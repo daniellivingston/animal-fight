@@ -36,6 +36,7 @@ var _match: Match
 var _state := _State.CLOSED
 var _root := Control.new()
 var _slices: Array[MenuSlice] = []
+var _safe := SafeArea.new()
 var _logo := TextureRect.new()
 var _hint: Label
 ## In the browser only, else null.
@@ -102,9 +103,8 @@ func setup(match_node: Match) -> void:
 		_slices.append(slice)
 		_root.add_child(slice)
 		_widths.append(0.0)
-	var safe := SafeArea.new()
-	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(safe)
+	_safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_safe)
 	_logo.texture = _LOGO
 	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -112,13 +112,13 @@ func setup(match_node: Match) -> void:
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_logo.position = _LOGO_AT.position
 	_logo.size = _LOGO_AT.size
-	safe.add_child(_logo)
+	_safe.add_child(_logo)
 	_hint = Look.title("", 18, Look.SAND, 8)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_hint.offset_right = -24.0
 	_hint.offset_top = 18.0
-	safe.add_child(_hint)
+	_safe.add_child(_hint)
 	if OS.has_feature("web"):
 		# Browsers only allow it when somebody presses something.
 		_fullscreen = Look.button("Fullscreen", Match.toggle_fullscreen, false, 20)
@@ -129,7 +129,7 @@ func setup(match_node: Match) -> void:
 		_fullscreen.offset_top = 14.0
 		_hint.offset_right = -190.0
 		_hint.offset_top = 28.0
-		safe.add_child(_fullscreen)
+		_safe.add_child(_fullscreen)
 
 
 ## Whether the player is here, or on a page that belongs to it.
@@ -244,8 +244,9 @@ func _process(delta: float) -> void:
 	_awake = active
 	if active:
 		var direction := _input_device.poll(delta)
-		if direction.x != 0:
-			_choose(posmod(entry + direction.x, _slices.size()) as Entry)
+		var step := direction.y if _portrait() and direction.y != 0 else direction.x
+		if step != 0:
+			_choose(posmod(entry + step, _slices.size()) as Entry)
 	_rest(false, delta)
 	_lay_out()
 
@@ -270,6 +271,8 @@ func _on_gui_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
 		if button.pressed:
+			if _portrait() and _position_across_slices(button.position) < _edge(0):
+				return
 			_down = button.position
 			_dragging = false
 			_choose(entry_at(button.position))
@@ -284,17 +287,22 @@ func _on_gui_input(event: InputEvent) -> void:
 		if _down == Vector2.INF:
 			_choose(entry_at(at))
 			return
-		_dragging = _dragging or absf(at.x - _down.x) > _DRAG
+		_dragging = _dragging or absf(_along(at - _down)) > _DRAG
 		if _dragging:
 			# By equal parts of the screen, because the slices move under the finger.
-			_choose(clampi(floori(at.x / _root.size.x * _slices.size()), 0, _slices.size() - 1) as Entry)
+			_choose(clampi(floori((_along(at) - _start()) / _length() * _slices.size()), 0, _slices.size() - 1) as Entry)
+
+
+func _position_across_slices(at: Vector2) -> float:
+	var across := at.x / _root.size.x if _portrait() else at.y / _root.size.y
+	return _along(at) - _slant() * (0.5 - across)
 
 
 ## The entry whose slice is at [param at] on the screen.
 func entry_at(at: Vector2) -> Entry:
-	var lean := _slant() * (0.5 - at.y / _root.size.y)
+	var point := _position_across_slices(at)
 	for i in _slices.size():
-		if at.x - lean < _edge(i + 1):
+		if point < _edge(i + 1):
 			return i as Entry
 	return Entry.CREDITS
 
@@ -310,14 +318,36 @@ func _choose(which: Entry) -> void:
 
 #region Layout
 
-## How far the top of a slice leans to the right.
+## In portrait the slices run down the screen under a short masthead.
+func _portrait() -> bool:
+	return _root.size.y > _root.size.x
+
+
+func _along(point: Vector2) -> float:
+	return point.y if _portrait() else point.x
+
+
+func _start() -> float:
+	return _safe.position.y + 122.0 if _portrait() else 0.0
+
+
+func _length() -> float:
+	return maxf(1.0, _along(_root.size) - _start())
+
+
+## Difference between the ends of each sloping edge.
 func _slant() -> float:
+	if _portrait():
+		return minf(_root.size.x * 0.06, 42.0)
 	return minf(_root.size.y * Look.LEAN, _root.size.x * 0.13)
 
 
 ## Width of the entries that aren't chosen: the outer two lose a corner to the
 ## edge of the screen, so they get a little more.
 func _narrow(i: int) -> float:
+	if _portrait():
+		var bottom := _root.size.y - _safe.position.y - _safe.size.y
+		return _length() * 0.12 + (bottom + _slant() * 0.5 + _BLEED if i == Entry.CREDITS else 0.0)
 	var width := clampf(_root.size.x * 0.117, 140.0, 215.0)
 	if i == 0:
 		return width + _slant() * 0.8
@@ -325,7 +355,7 @@ func _narrow(i: int) -> float:
 
 
 func _wide() -> float:
-	var width := _root.size.x + _slant() + _BLEED * 2.0
+	var width := _length() + (_slant() * 0.5 + _BLEED) * (1.0 if _portrait() else 2.0)
 	for i in _slices.size():
 		if i != entry:
 			width -= _narrow(i)
@@ -353,18 +383,23 @@ func _edge(i: int) -> float:
 			before += _widths[j]
 	var slant := _slant()
 	var least := -slant * 0.5 - _BLEED
-	var most := _root.size.x + slant * 0.5 + _BLEED
-	var at := lerpf(least, most, before / maxf(total, 1.0))
+	var most := _along(_root.size) + slant * 0.5 + _BLEED
+	var at := lerpf(_start() if _portrait() else least, most, before / maxf(total, 1.0))
 	var out := least if i <= entry else most
 	return lerpf(at, out, _opened)
 
 
 func _lay_out() -> void:
 	var slant := _slant()
+	var portrait := _portrait()
+	_logo.position = Vector2(20.0, 10.0) if portrait else _LOGO_AT.position
+	_logo.size = Vector2(232.0, 83.0) if portrait else _LOGO_AT.size
+	_hint.visible = not portrait
 	var chosen_width := _wide() - (slant * 0.5 if entry == Entry.FIGHT or entry == Entry.CREDITS else 0.0)
 	var name_scale := 1.0
-	for slice in _slices:
-		name_scale = minf(name_scale, slice.fit_name(_narrow(1), _root.size.y))
+	if not portrait:
+		for slice in _slices:
+			name_scale = minf(name_scale, slice.fit_name(_narrow(1), _root.size.y))
 	for i in _slices.size():
 		var slice := _slices[i]
 		slice.name_scale = name_scale
@@ -372,10 +407,11 @@ func _lay_out() -> void:
 		# They fall into place one after another, from above and below, along their own lean.
 		var t := clampf((_entered - i * 0.055) / (_ENTRANCE - 0.055 * _slices.size()), 0.0, 1.0)
 		var away := pow(1.0 - t, 3.0) * (-1.0 if i % 2 == 0 else 1.0)
-		slice.position += Vector2(-slant, _root.size.y) * away
+		slice.position += (Vector2(_root.size.x, -slant) if portrait else Vector2(-slant, _root.size.y)) * away
 	_logo.modulate.a = clampf(1.0 - _opened * 2.0, 0.0, 1.0) * clampf(_entered / _ENTRANCE * 3.0 - 1.6, 0.0, 1.0)
 	_hint.modulate.a = _logo.modulate.a
 	if _fullscreen:
+		_fullscreen.custom_minimum_size.y = 70.0 if portrait else 54.0
 		_fullscreen.modulate.a = _logo.modulate.a
 		_fullscreen.visible = _opened < 0.5
 

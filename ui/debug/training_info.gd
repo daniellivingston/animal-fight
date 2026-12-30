@@ -9,10 +9,27 @@ extends CanvasLayer
 var _match: Match
 
 @onready var _label: Label = %Text
+@onready var _panel := _label.get_parent() as PanelContainer
 
 
 func setup(match_node: Match) -> void:
 	_match = match_node
+	get_viewport().size_changed.connect(_place)
+	_panel.resized.connect(_place)
+	_place()
+
+
+## The training readout follows the meters when they move to the top.
+func _place() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	_panel.scale = Vector2.ONE
+	_panel.position = Vector2(12.0, 130.0)
+	if screen.y > screen.x:
+		var fit := minf(1.0, (screen.x - 24.0) / maxf(_panel.size.x, 1.0))
+		fit = minf(fit, screen.y * 0.18 / maxf(_panel.size.y, 1.0))
+		_panel.scale = Vector2.ONE * fit
+		var top := 264.0 if _match.online.status != OnlineSession.Status.OFFLINE else 228.0
+		_panel.position = Vector2((screen.x - _panel.size.x * fit) * 0.5, top)
 
 
 func _process(_delta: float) -> void:

@@ -9,6 +9,12 @@ var zoom := 1.0:
 		zoom = value
 		_fit()
 
+## Reduce the slant for tall, narrow columns to keep the controls lined up.
+var lean := Look.LEAN:
+	set(value):
+		lean = value
+		_fit()
+
 var _content: Control
 var _leaning := Node2D.new()
 
@@ -25,9 +31,9 @@ func _init(content: Control) -> void:
 ## The size its content needs.
 func needed() -> Vector2:
 	var least := _content.get_combined_minimum_size() * zoom
-	return Vector2(least.x + Look.LEAN * least.y, least.y)
+	return Vector2(least.x + lean * least.y, least.y)
 
 
 func _fit() -> void:
-	_leaning.transform = Transform2D(Vector2(zoom, 0.0), Vector2(-Look.LEAN, 1.0) * zoom, Vector2(Look.LEAN * size.y, 0.0))
-	_content.size = Vector2(size.x - Look.LEAN * size.y, size.y) / zoom
+	_leaning.transform = Transform2D(Vector2(zoom, 0.0), Vector2(-lean, 1.0) * zoom, Vector2(lean * size.y, 0.0))
+	_content.size = Vector2(size.x - lean * size.y, size.y) / zoom

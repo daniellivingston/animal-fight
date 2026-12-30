@@ -24,6 +24,8 @@ var _kind: Button
 var _level := Stepper.new(46.0, 42.0)
 var _animal_view := LivingAnimal.new()
 var _stand := Control.new()
+var _space := Look.gap()
+var _portrait := false
 var _name: Label
 var _animal: Label
 var _bars: Array[StatBar] = []
@@ -52,7 +54,7 @@ func show_fighter(data: FighterData, rating: PackedFloat32Array) -> void:
 	if data == _shown:
 		return
 	_shown = data
-	_write(_name, data.display_name, _NAME_SIZE)
+	_write(_name, data.display_name, 42 if _portrait else _NAME_SIZE)
 	_write(_animal, data.kind(), _KIND_SIZE)
 	for i in _bars.size():
 		_bars[i].show_value(rating[i], data.color.lightened(0.12), i * _BAR_AFTER)
@@ -122,7 +124,8 @@ func _build_words() -> Control:
 		row.alignment = BoxContainer.ALIGNMENT_END
 	for part in parts:
 		row.add_child(part)
-	column.add_child(Look.gap())
+	column.add_child(_space)
+	_space.item_rect_changed.connect(_place_stand)
 	_name = Look.title("", _NAME_SIZE, Look.CREAM, 14)
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_animal = Look.title("", _KIND_SIZE, Look.AMBER, 8)
@@ -153,6 +156,19 @@ func _build_words() -> Control:
 
 ## The words stand at the outer edge, the animal between them and the other one.
 func _lay_out() -> void:
+	var screen := get_viewport_rect().size
+	_portrait = screen.y > screen.x
+	_words.lean = 0.0 if _portrait else Look.LEAN
+	for label: Label in [_name, _animal]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _portrait else (HORIZONTAL_ALIGNMENT_LEFT if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+	if _shown:
+		_write(_name, _shown.display_name, 42 if _portrait else _NAME_SIZE)
+	if _portrait:
+		# Stack the live animal between the player controls and its stats.
+		_words.zoom = clampf((size.x - 8.0) / _WORDS, 0.1, 1.0)
+		_place_words(0.0)
+		_place_stand()
+		return
 	var needed := _words.needed() / _words.zoom
 	_words.zoom = clampf(minf(size.y / maxf(needed.y, 1.0), size.x * 0.58 / (_WORDS + Look.LEAN * needed.y)), 1.0, _LARGEST)
 	_place_words(0.0)
@@ -167,7 +183,17 @@ func _lay_out() -> void:
 	_stand.size = Vector2(wide, size.y)
 
 
+func _place_stand() -> void:
+	if _portrait:
+		_stand.position = Vector2(4.0, _space.position.y * _words.zoom)
+		_stand.size = _space.size * _words.zoom
+
+
 func _place_words(aside: float) -> void:
+	if _portrait:
+		_words.position = Vector2(4.0 + (-aside if side == 0 else aside), 0.0)
+		_words.size = Vector2(size.x - 8.0, size.y)
+		return
 	var wide := _WORDS * _words.zoom + Look.LEAN * size.y
 	_words.position = Vector2(-aside if side == 0 else size.x - wide + aside, 0.0)
 	_words.size = Vector2(wide, size.y)

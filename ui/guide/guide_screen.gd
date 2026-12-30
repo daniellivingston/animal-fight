@@ -17,6 +17,9 @@ const _MOVES: Array[Array] = [
 ## The animal it opens on, an index in the roster. It remembers the last one.
 static var _shown := 0
 
+var _row := BoxContainer.new()
+var _heads := GridContainer.new()
+var _details: Control
 var _stage: GuideStage
 var _tiles: Array[ChoiceTile] = []
 var _name: Label
@@ -38,25 +41,44 @@ var _actions := PlayerActions.new(1)
 func _build() -> void:
 	_heading.text = "Field guide"
 	_ratings = FighterRating.of_all(_match.roster)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override(&"separation", 16)
-	_body.add_child(row)
-	row.add_child(_build_heads())
+	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row.add_theme_constant_override(&"separation", 16)
+	_body.add_child(_row)
+	_row.add_child(_build_heads())
 	_stage = GuideStage.new(_match.fighter_scene)
 	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_stage)
+	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_row.add_child(_stage)
 	_hint = Look.title("", 17, Look.SAND, 8)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage.add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -26.0
 	_hint.offset_bottom = -2.0
-	row.add_child(_build_panel())
+	_details = _build_panel()
+	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_row.add_child(_details)
 	_show_tab(0)
 	_show(clampi(_shown, 0, _match.roster.size() - 1))
 	GameInput.device_changed.connect(_on_device_changed)
 	_on_device_changed(GameInput.device)
+
+
+## Keep the animal in sight while the facts or moves scroll underneath it.
+func _layout_page(portrait: bool) -> void:
+	_row.vertical = portrait
+	_heads.columns = 8 if portrait else _COLUMNS
+	var side := clampf(floorf((_root.size.x - 112.0) / 8.0), 56.0, 76.0) if portrait else 68.0
+	for tile in _tiles:
+		tile.custom_minimum_size = Vector2.ONE * side
+	_details.size_flags_stretch_ratio = 1.35 if portrait else 1.0
+	for tab in _tabs:
+		tab.custom_minimum_size.y = 70.0 if portrait else 54.0
+	_home.add_theme_font_size_override(&"font_size", 20 if portrait else 16)
+	for label: Label in [_style, _note]:
+		label.add_theme_font_size_override(&"font_size", 22 if portrait else 17)
+	for button: Button in _move_buttons.values():
+		button.custom_minimum_size.y = 76.0 if portrait else 62.0
 
 
 func _shade_over_menu() -> float:
@@ -81,6 +103,7 @@ func _input(event: InputEvent) -> void:
 
 func _show(index: int) -> void:
 	_shown = index
+	(_pages[0] as ScrollContainer).scroll_vertical = 0
 	var data := _match.roster[index]
 	for i in _tiles.size():
 		_tiles[i].marked = i == index
@@ -128,11 +151,10 @@ func _on_device_changed(device: GameInput.Device) -> void:
 func _build_heads() -> Control:
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var grid := GridContainer.new()
-	grid.columns = _COLUMNS
-	grid.add_theme_constant_override(&"h_separation", 8)
-	grid.add_theme_constant_override(&"v_separation", 8)
-	center.add_child(grid)
+	_heads.columns = _COLUMNS
+	_heads.add_theme_constant_override(&"h_separation", 8)
+	_heads.add_theme_constant_override(&"v_separation", 8)
+	center.add_child(_heads)
 	for i in _match.roster.size():
 		var data := _match.roster[i]
 		var tile := ChoiceTile.new(data.head, data.color)
@@ -143,7 +165,7 @@ func _build_heads() -> Control:
 		tile.focus_entered.connect(func() -> void:
 			if _shown != i:
 				_show(i))
-		grid.add_child(tile)
+		_heads.add_child(tile)
 		_tiles.append(tile)
 	return center
 
@@ -194,7 +216,12 @@ func _build_animal() -> Control:
 		var bar := StatBar.new(title)
 		column.add_child(bar)
 		_bars.append(bar)
-	return column
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(column)
+	return scroll
 
 
 func _build_moves() -> Control:

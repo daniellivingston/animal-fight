@@ -25,13 +25,16 @@ var _built: Array = []
 
 var _content := VBoxContainer.new()
 var _hint: Label
+var _choice_rows: Array[BoxContainer] = []
+var _entries: Array[BoxContainer] = []
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 30
 	visible = false
-	_content.custom_minimum_size.x = _WIDTH
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	_content.add_theme_constant_override(&"separation", 14)
 	MenuPanel.add_to(self).add_child(_content)
 
@@ -118,6 +121,8 @@ func _build() -> void:
 	for child in _content.get_children():
 		child.queue_free()
 	_hint = null
+	_choice_rows.clear()
+	_entries.clear()
 	match _online.status:
 		OnlineSession.Status.OFFLINE:
 			match _page:
@@ -135,6 +140,7 @@ func _build() -> void:
 			_build_match()
 		_:
 			_build_progress()
+	_layout()
 
 
 func _build_home() -> void:
@@ -326,7 +332,11 @@ func _add_choice(title: String, picture: Texture2D, text: String, page: SelectSc
 	var label := Look.body(title, 19, _HINT)
 	label.custom_minimum_size.x = 120.0
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(label)
+	var description := BoxContainer.new()
+	description.add_theme_constant_override(&"separation", 6)
+	description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_choice_rows.append(description)
+	description.add_child(label)
 	var tint := _match.roster[_fighter()].color if page == SelectScreen.Page.FIGHTERS else Color.WHITE
 	var tile := TilePicture.new(picture, tint, 12.0)
 	tile.custom_minimum_size = Vector2(72.0 * picture.get_width() / picture.get_height(), 72.0)
@@ -337,14 +347,17 @@ func _add_choice(title: String, picture: Texture2D, text: String, page: SelectSc
 	var chosen := Look.title(text, 24)
 	chosen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chosen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(chosen)
+	chosen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_child(chosen)
+	row.add_child(description)
 	row.add_child(Look.button("Change", _match.open_online_select.bind(page)))
 	_content.add_child(row)
 
 
 ## A row of buttons from [text, action] pairs. Returns the first.
 func _add_buttons(buttons: Array[Array]) -> Button:
-	var row := HBoxContainer.new()
+	var row := BoxContainer.new()
+	_entries.append(row)
 	row.add_theme_constant_override(&"separation", 12)
 	_content.add_child(row)
 	for entry in buttons:
@@ -367,7 +380,8 @@ func _add_entry(title: String, placeholder: String, action: Callable, button_tex
 	if WebPage.is_web() and GameInput.device == GameInput.Device.TOUCH:
 		_add_buttons([["%s…" % button_text, ask]])
 		return null
-	var row := HBoxContainer.new()
+	var row := BoxContainer.new()
+	_entries.append(row)
 	row.add_theme_constant_override(&"separation", 12)
 	_content.add_child(row)
 	var label := Label.new()
@@ -393,6 +407,21 @@ func _add_entry(title: String, placeholder: String, action: Callable, button_tex
 				ask.call())
 	row.add_child(button)
 	return field
+
+
+func _layout() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var portrait := screen.y > screen.x
+	_content.custom_minimum_size.x = 536.0 if portrait else _WIDTH
+	for row in _choice_rows:
+		row.vertical = portrait
+	for row in _entries:
+		row.vertical = portrait
+	for row in _content.get_children():
+		if row is BoxContainer:
+			for child in row.get_children():
+				if child is Button:
+					child.custom_minimum_size.y = 72.0 if portrait else 54.0
 
 
 func _focus(button: Button) -> void:

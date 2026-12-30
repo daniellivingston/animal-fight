@@ -21,6 +21,7 @@ const _POEMS: Array[Array] = [
 ]
 const _FONT_LICENSE := "res://ui/theme/fonts/lilita_one_LICENSE.txt"
 
+var _sheet := _panel(24.0)
 var _roll := ScrollContainer.new()
 var _licenses := ScrollContainer.new()
 var _licenses_button: Button
@@ -35,14 +36,12 @@ func _build() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The animal of the main menu keeps its place on the left.
 	row.add_child(Look.gap(0.5))
-	var panel := _panel(24.0)
-	panel.custom_minimum_size.x = _WIDTH
-	row.add_child(panel)
+	row.add_child(_sheet)
 	row.add_child(Look.gap(0.12))
 	_body.add_child(row)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 14)
-	panel.add_child(column)
+	_sheet.add_child(column)
 	for scroll: ScrollContainer in [_roll, _licenses]:
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -53,6 +52,16 @@ func _build() -> void:
 	_licenses.visible = false
 	_licenses_button = Look.button("Licences", _show_licenses, false, 20)
 	column.add_child(_licenses_button)
+
+
+func _layout_page(portrait: bool) -> void:
+	_sheet.custom_minimum_size.x = 0.0 if portrait else _WIDTH
+	_sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+	var row := _sheet.get_parent()
+	for sibling in row.get_children():
+		if sibling != _sheet:
+			(sibling as Control).visible = not portrait
+	_licenses_button.custom_minimum_size.y = 72.0 if portrait else 54.0
 
 
 func go_back() -> void:
@@ -189,6 +198,7 @@ static func _part(roll: Control, title: String) -> void:
 
 static func _line(roll: Control, text: String, size: int = 30, color: Color = Look.CREAM) -> void:
 	var label := Look.title(text, size, color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	roll.add_child(label)
 

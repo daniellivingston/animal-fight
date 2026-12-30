@@ -27,7 +27,6 @@ func _init(title: String, note: String, opens: bool = false) -> void:
 	row.add_child(words)
 	words.add_child(Look.title(title, 26))
 	var small := Look.body(note, 16, Look.SAND)
-	small.autowrap_mode = TextServer.AUTOWRAP_OFF
 	words.add_child(small)
 	_value = Look.title("", 24, Look.AMBER)
 	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

@@ -66,9 +66,23 @@ func open(match_node: Match, over_menu: bool) -> void:
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rows.add_child(_body)
 	_build()
+	get_viewport().size_changed.connect(_fit_page)
+	_fit_page()
 	_wake()
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, ^"modulate:a", 1.0, FADE)
+
+
+func _fit_page() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var portrait := screen.y > screen.x
+	_back.custom_minimum_size.y = 72.0 if portrait else 54.0
+	_layout_page(portrait)
+
+
+## Pages can reflow existing controls here, keeping the current focus and view.
+func _layout_page(_portrait: bool) -> void:
+	pass
 
 
 ## Leaves the page. Pages with more than one view override it to go back to the first.

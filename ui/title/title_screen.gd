@@ -86,7 +86,7 @@ func _ready() -> void:
 	_letters["two"].material.set_shader_parameter(&"stroke", load(_ART % "two_stroke.png"))
 	_prompt = Look.title("", 26, Look.CREAM, 10)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position = Vector2(0.0, 645.0)
+	_prompt.pivot_offset.x = _SHEET.x * 0.5
 	_prompt.size.x = _SHEET.x
 	_sheet.add_child(_prompt)
 	_add_notice()
@@ -204,8 +204,8 @@ func _process(delta: float) -> void:
 	# They breathe, each at its own pace.
 	_tiger.scale = Vector2.ONE * (1.0 + 0.006 * sin(_time * 1.15))
 	_eagle.scale = Vector2.ONE * (1.0 + 0.006 * sin(_time * 0.95 + 2.0))
-	_tiger.position = _TIGER.position + Vector2(sin(_time * 0.31) * 5.0, sin(_time * 1.15) * 2.0)
-	_eagle.position = _EAGLE.position + Vector2(sin(_time * 0.27 + 1.0) * 5.0, sin(_time * 0.95 + 2.0) * 2.0)
+	_tiger.position += Vector2(sin(_time * 0.31) * 5.0, sin(_time * 1.15) * 2.0)
+	_eagle.position += Vector2(sin(_time * 0.27 + 1.0) * 5.0, sin(_time * 0.95 + 2.0) * 2.0)
 	_prompt.modulate.a = 0.8 + 0.2 * sin(_time * 3.2)
 	if not _playing:
 		_sheen = fposmod(_sheen + delta, _SHEEN_EVERY)
@@ -214,7 +214,21 @@ func _process(delta: float) -> void:
 
 
 func _place() -> void:
-	_sheet.position = ((_root.size - _SHEET) / 2.0 + Vector2(sin(_time * 83.0), cos(_time * 67.0)) * _shake).round()
+	# Keep the letters on one sheet so rotation never interrupts their flight.
+	var portrait := _root.size.y > _root.size.x
+	var unit := clampf(_root.size.x / 960.0, 0.1, 1.0) if portrait else 1.0
+	var shake := Vector2(sin(_time * 83.0), cos(_time * 67.0)) * _shake
+	_sheet.scale = Vector2.ONE * unit
+	_sheet.position = ((_root.size - _SHEET * unit) * 0.5 + shake).round()
+	_tiger.position = _TIGER.position
+	_eagle.position = _EAGLE.position
+	if portrait:
+		# Lift the faces into the space above the logo, keeping both eyes in frame.
+		var lift := minf(200.0, _root.size.y * 0.09 / unit)
+		_tiger.position += Vector2(36.0, -lift)
+		_eagle.position += Vector2(-136.0, -lift * 0.52)
+	_prompt.scale = Vector2.ONE * (1.3 / unit if portrait else 1.0)
+	_prompt.position.y = _SHEET.y * 0.5 + _root.size.y * 0.29 / unit if portrait else 645.0
 	_backdrop.material.set_shader_parameter(&"size", _root.size)
 
 
