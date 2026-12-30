@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://stages/outback/flood_hazard.gd" id="r20"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r21"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r22"]
+[ext_resource type="PackedScene" path="res://stages/outback/ambience/ambience.tscn" id="r23"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -104,7 +105,7 @@ shader = ExtResource("r17")
 shader_parameter/tint = Color(1, 0.8784, 0.6902, 1)
 
 [sub_resource type="PlaneMesh" id="Plane_River"]
-size = Vector2(240, 100)
+size = Vector2(480, 260)
 
 [sub_resource type="ShaderMaterial" id="Material_River"]
 shader = ExtResource("r18")
@@ -293,7 +294,7 @@ material_override = SubResource("Material_motes")
 cast_shadow = 0
 
 [node name="River" type="MeshInstance3D" parent="."]
-position = Vector3(0, -7.8, -44)
+position = Vector3(0, -7.8, -124)
 cast_shadow = 0
 mesh = SubResource("Plane_River")
 material_override = SubResource("Material_River")
@@ -336,5 +337,7 @@ rotation = Vector3(0, 0, 3.142)
 layers = 2
 mesh = SubResource("Mesh_SmugglersShelf")
 material_override = SubResource("Material_SmugglersShelf")
+
+[node name="Ambience" parent="." instance=ExtResource("r23")]
 
 [editable path="Set"]

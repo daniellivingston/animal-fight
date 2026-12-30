@@ -21,6 +21,8 @@
 [ext_resource type="Script" path="res://stages/arctic/ice_hazard.gd" id="r19"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r20"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r21"]
+[ext_resource type="Shader" path="res://stages/shared/water_section.gdshader" id="r22"]
+[ext_resource type="PackedScene" path="res://stages/arctic/ambience/ambience.tscn" id="r23"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -97,7 +99,7 @@ shader_parameter/tint = Color(0.9333, 0.9412, 1, 1)
 shader_parameter/fall = Vector3(-0.5, -1.1, 0)
 
 [sub_resource type="PlaneMesh" id="Plane_Sea"]
-size = Vector2(240, 100)
+size = Vector2(480, 260)
 
 [sub_resource type="ShaderMaterial" id="Material_Sea"]
 shader = ExtResource("r16")
@@ -203,6 +205,28 @@ shader_parameter/growth = 1.5
 shader_parameter/color_a = Color(0.9451, 1, 1, 1)
 shader_parameter/color_b = Color(0.3961, 0.7882, 1, 1)
 shader_parameter/opacity = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Material_SeaCutawayBack"]
+shading_mode = 0
+albedo_color = Color(0.1098, 0.1255, 0.3255, 1)
+
+[sub_resource type="QuadMesh" id="Quad_SeaCutawayBack"]
+size = Vector2(480, 40)
+
+[sub_resource type="ShaderMaterial" id="Material_SeaCutawayFront"]
+shader = ExtResource("r22")
+shader_parameter/near_color = Color(0.1412, 0.1882, 0.4784, 1)
+shader_parameter/deep_color = Color(0.1098, 0.1255, 0.3255, 1)
+shader_parameter/glint = Color(0.3255, 0.3608, 0.5961, 1)
+shader_parameter/surface = -5.2
+shader_parameter/reach = 7.0
+shader_parameter/line = 0.09
+shader_parameter/opacity = 0.52
+shader_parameter/deep_opacity = 0.65
+shader_parameter/speed = 0.6
+
+[sub_resource type="QuadMesh" id="Quad_SeaCutawayFront"]
+size = Vector2(480, 40)
 
 [node name="Arctic" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
 script = ExtResource("r1")
@@ -320,7 +344,7 @@ material_override = SubResource("Material_snow")
 cast_shadow = 0
 
 [node name="Sea" type="MeshInstance3D" parent="."]
-position = Vector3(0, -5.2, -44)
+position = Vector3(0, -5.2, -124)
 cast_shadow = 0
 mesh = SubResource("Plane_Sea")
 material_override = SubResource("Material_Sea")
@@ -408,5 +432,19 @@ position = Vector3(0, 0.1, 0.3)
 material_override = SubResource("Spray_FrostMist")
 script = ExtResource("r21")
 count = 48
+
+[node name="SeaCutawayBack" type="MeshInstance3D" parent="."]
+position = Vector3(0, -25.2, -10)
+material_override = SubResource("Material_SeaCutawayBack")
+cast_shadow = 0
+mesh = SubResource("Quad_SeaCutawayBack")
+
+[node name="SeaCutawayFront" type="MeshInstance3D" parent="."]
+position = Vector3(0, -25.2, 6)
+material_override = SubResource("Material_SeaCutawayFront")
+cast_shadow = 0
+mesh = SubResource("Quad_SeaCutawayFront")
+
+[node name="Ambience" parent="." instance=ExtResource("r23")]
 
 [editable path="Set"]

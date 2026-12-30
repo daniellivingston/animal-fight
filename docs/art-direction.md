@@ -68,6 +68,8 @@ The numbers behind the hazards are in [physics.md](physics.md#stage-hazards).
 
 Angkor's stone faces and the Himalayan prayer flags are scenery only: never platforms, targets or breakable.
 
+The stages' small wildlife and moving scenery follow the same rule. These details live in separate `ambience` scenes. Their loops are independent of the fight and still play when stage hazards are off.
+
 ## How it's built
 
 - **Hurtboxes.** Long animals lie down: `FighterStats.body_length` turns the capsule sideways.

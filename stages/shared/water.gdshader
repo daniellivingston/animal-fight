@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-// A wide sheet of water: its color fades into the haze with distance, with
-// glints drifting over it.
+// A wide sheet of water: broad color washes underneath broken, horizontal
+// strokes of reflected light. The small marks dissolve into the far color.
 
 uniform vec3 near_color : source_color = vec3(0.12, 0.5, 0.55);
 uniform vec3 far_color : source_color = vec3(0.4, 0.7, 0.7);
+uniform vec4 horizon : source_color = vec4(0.0);
 uniform vec3 glint : source_color = vec3(1.0);
 uniform float glints = 0.5;
 uniform float speed = 1.0;
@@ -17,16 +18,24 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float wave(vec2 p, float t) {
-	return sin(p.x * 0.9 + 1.3 * sin(p.y * 1.7 + t) + t * 0.6) * sin(p.y * 3.1 + 0.8 * sin(p.x * 0.7 - t * 0.7));
-}
-
 void fragment() {
-	float away = clamp((6.0 - world.z) / reach, 0.0, 1.0);
+	float depth_fraction = (6.0 - world.z) / reach;
+	float away = clamp(depth_fraction, 0.0, 1.0);
 	float t = TIME * speed;
-	vec2 p = world.xz * vec2(0.5, 1.0) / (1.0 + away * 3.0);
-	float w = wave(p, t) + 0.5 * wave(p * 2.3 + 4.0, t * 1.4);
-	vec3 c = mix(near_color, far_color, sqrt(away)) * (1.0 + 0.10 * w);
-	c = mix(c, glint, glints * smoothstep(0.95, 1.3, w) * (1.0 - away * 0.6));
-	ALBEDO = c;
+	vec2 p = world.xz;
+	float wash = sin(p.y * 0.95 + 0.9 * sin(p.x * 0.19 + t * 0.27) - t * 0.55);
+	float light = sin(p.x * 0.29 + p.y * 0.42 + 0.7 * wash + t * 0.31);
+	float grain_phase = p.y * 5.9 + 0.65 * wash + 0.45 * sin(p.x * 0.42) - t * 0.72;
+	float grain = sin(grain_phase);
+	// Fade the fine strokes before they become narrower than a screen pixel.
+	float detail = 1.0 - smoothstep(0.23, 1.25, fwidth(grain_phase));
+	float break_up = sin(p.x * 1.2 - p.y * 0.73 + t * 0.52);
+	float strokes = smoothstep(0.66, 0.97, grain) * smoothstep(-0.04, 0.84, break_up);
+	float clarity = 1.0 - away;
+	float wash_gain = 1.0 + (0.055 * wash + 0.035 * light) * clarity;
+	vec3 c = mix(near_color, far_color, sqrt(away)) * wash_gain;
+	float reflection = 0.16 + 0.37 * smoothstep(-0.3, 1.0, light);
+	c = mix(c, horizon.rgb, horizon.a * smoothstep(1.0, 4.0, depth_fraction));
+	// The source_color uniforms already match the renderer's working color space.
+	ALBEDO = mix(c, glint, glints * strokes * detail * reflection * clarity);
 }

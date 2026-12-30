@@ -17,6 +17,7 @@
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r15"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r16"]
 [ext_resource type="Shader" path="res://stages/yellowstone/aftersteam.gdshader" id="r17"]
+[ext_resource type="PackedScene" path="res://stages/yellowstone/ambience/ambience.tscn" id="r18"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -24,6 +25,7 @@ shader_parameter/picture = ExtResource("r5")
 shader_parameter/across = 50.0
 shader_parameter/bottom = -20.0
 shader_parameter/top = 10.0
+shader_parameter/lower_haze = Color(0.7529, 0.8078, 0.7961, 1)
 
 [sub_resource type="Sky" id="Sky_1"]
 sky_material = SubResource("Material_sky")
@@ -307,5 +309,7 @@ position = Vector3(0, 3.6, -0.25)
 material_override = SubResource("Material_aftersteam")
 cast_shadow = 0
 mesh = SubResource("Quad_Aftersteam")
+
+[node name="Ambience" parent="." instance=ExtResource("r18")]
 
 [editable path="Set"]

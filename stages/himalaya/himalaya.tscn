@@ -17,6 +17,7 @@
 [ext_resource type="Shader" path="res://stages/himalaya/claim_frost.gdshader" id="r15"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r16"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r17"]
+[ext_resource type="PackedScene" path="res://stages/himalaya/ambience/ambience.tscn" id="r18"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -334,5 +335,7 @@ position = Vector3(0, 0, 0)
 material_override = SubResource("Spray_Landing")
 script = ExtResource("r17")
 count = 28
+
+[node name="Ambience" parent="." instance=ExtResource("r18")]
 
 [editable path="Set"]

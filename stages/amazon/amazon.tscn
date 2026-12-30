@@ -18,6 +18,7 @@
 [ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="motes"]
 [ext_resource type="Shader" path="res://stages/amazon/falling_leaves.gdshader" id="falling"]
 [ext_resource type="PackedScene" path="res://stages/amazon/art/root_loop.glb" id="root_loop"]
+[ext_resource type="PackedScene" path="res://stages/amazon/ambience/ambience.tscn" id="ambience"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("sky")
@@ -257,6 +258,8 @@ raft = NodePath("../PlatformRight")
 boa_material = SubResource("Material_boa")
 
 [node name="Body" parent="Boa" instance=ExtResource("boa")]
+
+[node name="Ambience" parent="." instance=ExtResource("ambience")]
 
 [editable path="RootLoop/Art"]
 [editable path="Set"]

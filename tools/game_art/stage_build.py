@@ -114,7 +114,9 @@ def scene(name, S):
             sc.node(n, None, 'Set', layers=2, material_override=lit[b], **props)
         else:
             q = dict(looks.get(n, {})); shader = q.pop('shader', 'foliage'); sc.node(n, None, 'Set', material_override=paint(sc, 'Material_'+n, shader, **q), cast_shadow=0, **props)
-    S['hazard'](sc); sc.write(f'{ROOT}/stages/{name}/{name}.tscn', '\n[editable path="Set"]\n')
+    S['hazard'](sc)
+    sc.node('Ambience', instance=sc.res(f'stages/{name}/ambience/ambience.tscn', 'PackedScene'))
+    sc.write(f'{ROOT}/stages/{name}/{name}.tscn', '\n[editable path="Set"]\n')
     open(f'{ROOT}/stages/{name}/{name}.tres', 'w').write(f'''[gd_resource type="Resource" script_class="StageData" format=3]
 
 [ext_resource type="Script" path="res://stages/stage_data.gd" id="script"]

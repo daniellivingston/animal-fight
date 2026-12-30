@@ -26,6 +26,7 @@
 [ext_resource type="Shader" path="res://stages/tokyo/arc.gdshader" id="r24"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r25"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r26"]
+[ext_resource type="PackedScene" path="res://stages/tokyo/ambience/ambience.tscn" id="r27"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -410,5 +411,7 @@ layers = 2
 cast_shadow = 0
 mesh = SubResource("DockStripe")
 material_override = SubResource("DockPaint")
+
+[node name="Ambience" parent="." instance=ExtResource("r27")]
 
 [editable path="Set"]

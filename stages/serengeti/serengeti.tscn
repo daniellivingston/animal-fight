@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://stages/serengeti/stampede_hazard.gd" id="r18"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r19"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r20"]
+[ext_resource type="PackedScene" path="res://stages/serengeti/ambience/ambience.tscn" id="r21"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -446,5 +447,7 @@ position = Vector3(0, 0.1, 0.28)
 material_override = SubResource("Spray_DustTrailingPack")
 script = ExtResource("r20")
 count = 48
+
+[node name="Ambience" parent="." instance=ExtResource("r21")]
 
 [editable path="Set"]

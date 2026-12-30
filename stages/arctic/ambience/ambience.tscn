@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stages/arctic/ambience/ice_field.gd" id="1_ice_field"]
+[ext_resource type="Shader" path="res://stages/arctic/ambience/aurora_fold.gdshader" id="2_aurora"]
+[ext_resource type="Script" path="res://stages/arctic/ambience/snow_fox.gd" id="3_fox"]
+[ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="4_paint"]
+
+[sub_resource type="ShaderMaterial" id="Material_ice"]
+shader = ExtResource("4_paint")
+shader_parameter/sway = 0.0
+
+[sub_resource type="ShaderMaterial" id="Material_aurora"]
+shader = ExtResource("2_aurora")
+
+[node name="ArcticAmbience" type="Node3D"]
+script = ExtResource("1_ice_field")
+ice_paint = SubResource("Material_ice")
+aurora_paint = SubResource("Material_aurora")
+
+[node name="SnowFox" type="Node3D" parent="."]
+position = Vector3(-10.25, 0.40, -12.45)
+rotation = Vector3(0, -0.17, 0)
+script = ExtResource("3_fox")
+paint = SubResource("Material_ice")

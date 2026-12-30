@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stages/tokyo/ambience/ambience.gd" id="1_ambience"]
+
+[node name="Ambience" type="Node3D"]
+script = ExtResource("1_ambience")

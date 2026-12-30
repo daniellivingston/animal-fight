@@ -2,8 +2,11 @@
 import numpy as np
 from stage_build import *
 def item(n, pos, k, yaw=0, **q): return dict(file=f'mesh/{n}.npz', pos=list(pos), scale=k, yaw=yaw, **q)
-def water(sc, name, y, near, far, glint='#ffffff', glints=.5, speed=1., reach=60., z=-44.):
-    sc.node(name, 'MeshInstance3D', position=vec(0, y, z), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+name, size=vec(240, 100)), material_override=paint(sc, 'Material_'+name, 'water', near_color=rgbv(near), far_color=rgbv(far), glint=rgbv(glint), glints=glints, speed=speed, reach=reach))
+def water(sc, name, y, near, far, glint='#ffffff', glints=.5, speed=1., reach=60., horizon=None):
+    # Let the far color reach the horizon, keeping the front edge at z = 6
+    # so a fighter recovering below the surface still shows in cutaway.
+    fog = {} if horizon is None else dict(horizon=rgbv(horizon))
+    sc.node(name, 'MeshInstance3D', position=vec(0, y, -124), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+name, size=vec(480, 260)), material_override=paint(sc, 'Material_'+name, 'water', near_color=rgbv(near), far_color=rgbv(far), glint=rgbv(glint), glints=glints, speed=speed, reach=reach, **fog))
 def section(sc, name, at, size, front, back, near, deep, glint, **p):
     """The water under a sheet, cut open: a face to look through at z = front, and the dark behind it at z = back. `at` is the middle of its surface (x, y)."""
     (x, y), (w, h) = at, size
@@ -62,7 +65,8 @@ SPECS['serengeti'] = dict(title='Serengeti kopje', danger='Stampede', glimpse=0.
 #region Arctic
 AR_BRAKES = [(-3.9, -.06, 2.3, .12), (1.6, -.06, 2.3, .12)]
 def ar_hazard(sc):
-    water(sc, 'Sea', -5.2, '#24307a', '#9a84d0', '#d8d0ff', .5, .6); water_in = paint(sc, 'Material_pool', 'water', near_color=rgbv('#0f2a6a'), far_color=rgbv('#0f2a6a'), glint=rgbv('#a8d8ff'), glints=.7, speed=1.5)
+    water(sc, 'Sea', -5.2, '#24307a', '#9a84d0', '#d8d0ff', .5, .6)
+    water_in = paint(sc, 'Material_pool', 'water', near_color=rgbv('#0f2a6a'), far_color=rgbv('#0f2a6a'), glint=rgbv('#a8d8ff'), glints=.7, speed=1.5)
     sc.node('Pool', 'MeshInstance3D', position=vec(0,-.55,0), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_Pool', size=vec(3.02,3.1)), material_override=water_in)
     sheet(sc, 'Cracks', (0,.012,0), (3.6,3.0), paint(sc, 'Material_cracks', 'crack'), orientation=1)
     snow = 'stages/arctic/packed_snow.gdshader'
@@ -81,6 +85,8 @@ def ar_hazard(sc):
     spray(sc, 'Chips', (0,.05,.3), 50, soft=0., box=vec(1.6,.05,1), throw=vec(0,2.6,0), spread=vec(1.4,1.2,.5), size=.16, life=.7, color_a=rgbv('#ffffff'), color_b=rgbv('#a0c8f4'))
     spray(sc, 'FrostMist', (0,.10,.3), 48, box=vec(1.45,.04,1), throw=vec(0,1.5,0), spread=vec(.45,.5,.4),
         size=.44, life=.8, growth=1.5, gravity=.6, opacity=.8, color_a=rgbv('#f1ffff'), color_b=rgbv('#65c9ff'))
+    section(sc, 'SeaCutaway', (0,-5.2), (480,40), 6., -10., '#24307a', '#1c2053', '#535c98',
+            reach=7., line=.09, opacity=.52, deep_opacity=.65, speed=.6)
 SPECS['arctic'] = dict(title='Arctic ice shelf', danger='Cracking ice', glimpse=0.3, swap=dict(ar_deck='g_ar_deck'), skip=('ar_sea','ar_floe'), hero=dict(g_ar_deck=(5000,2048), g_ar_plug=(500,512), ar_floe2=(1400,1024)), extra=[item('g_ar_plug',(0,0,0),6), dict(file='/mesh/ar_floe2.npz', pos=[-12.7,-.9,0], scale=6, yaw=0), dict(file='/mesh/ar_floe2.npz', pos=[12.7,.5,0], scale=5.6, yaw=180)],
     far=dict(ar_berg=('back',1100,0), ar_mt=('back',None,0)), ambient=('#8f8fd0', .85), sun=.95, rim=1.0, tint=[.80,.80,.82], cut=('ar_berg',), shine=.5, rough=.55, sky=dict(aurora=.55), more=(lambda l: specks('snow', 420, (-20,-8,-10), (20,14,5), .03,.10),),
     looks=dict(snow=dict(shader='weather', tint=rgbv('#eef0ff'), fall=vec(-.5,-1.1,0))),
@@ -150,6 +156,7 @@ def ye_hazard(sc):
     spray(sc, 'Steam', (0,1.5,-.8), 50, box=vec(.8,1.2,.4), throw=vec(.3,2.2,0), spread=vec(.8,1,.3), size=1.3, growth=2.2, life=1.6, gravity=-.5, opacity=.4, color_a=rgbv('#ffffff'), color_b=rgbv('#dfe4f2'))
     sheet(sc, 'Aftersteam', (0,3.6,-.25), (3.12,7.2), paint(sc, 'Material_aftersteam', 'stages/yellowstone/aftersteam.gdshader'), 'Hazard')
 SPECS['yellowstone'] = dict(title='Yellowstone geysers', danger='Geyser', glimpse=0.5, swap=dict(ye_deck='g_ye_deck'), hero=dict(g_ye_deck=(5000,2048), ye_pl=(1300,1024)), far=dict(ye_steam=('clouds',2600,.8), ye_pine=('back',420,0), ye_mt=('back',None,0), ye_low=('back',None,0)), ambient=('#98a4c8', .9), sun=1.15, rim=.8,
+    sky=dict(lower_haze=rgbv('#c0cecb')),
     play=dict(blast=(24,-15,22), camera=(16,-8,13.5), solid=ye_ground(), ledges=pair(7.8), spawns=[(-4.5,0),(4.5,0)], pieces=[('West','soft',-4.6,2.4,4.0,.3,None), ('East','soft',4.6,2.4,4.0,.3,None), ('Top','soft',0,4.9,3.7,.3,None)], respawn=8.5), hazard=ye_hazard)
 #endregion
 #region Angkor
@@ -185,7 +192,8 @@ def an_hazard(sc):
         sc.node(name, 'StaticBody3D', paths=('visual',), position=vec(x, y-.15, 0),
                 script=sc.res('stages/soft_platform.gd', 'Script'), visual=path(f'../GateParts/{name}'))
         sc.node('Shape', 'CollisionShape3D', name, shape=sc.make('BoxShape3D', f'Box_{name}', size=vec(width,.3,3)))
-    water(sc, 'Water', -3.2, '#1a5450', '#5fb39c', '#d8fff0', .45, .5, 50.); pool = paint(sc, 'Material_pool', 'water', near_color=rgbv('#2a7468'), far_color=rgbv('#2a7468'), glint=rgbv('#bff0dc'), glints=.6)
+    water(sc, 'Water', -3.2, '#1a5450', '#5fb39c', '#d8fff0', .45, .5, 50., horizon='#408985')
+    pool = paint(sc, 'Material_pool', 'water', near_color=rgbv('#2a7468'), far_color=rgbv('#2a7468'), glint=rgbv('#bff0dc'), glints=.6)
     for n, x in (('PoolLeft',-3.84),('PoolRight',3.84)): sc.node(n, 'MeshInstance3D', position=vec(x,-.45,0), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+n, size=vec(2.6,3.0)), material_override=pool)
     section(sc, 'Depths', (0,-3.2), (240,40), 6., -3., '#1a5450', '#0c3036', '#8fd8c0', speed=.5)
     # Just inside the stones' faces, for when one has sunk.

@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://stages/angkor/sinking_hazard.gd" id="r20"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r21"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r22"]
+[ext_resource type="PackedScene" path="res://stages/angkor/ambience/ambience.tscn" id="r23"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -121,7 +122,7 @@ size = Vector3(1.96, 0.3, 3)
 size = Vector3(1.96, 0.3, 3)
 
 [sub_resource type="PlaneMesh" id="Plane_Water"]
-size = Vector2(240, 100)
+size = Vector2(480, 260)
 
 [sub_resource type="ShaderMaterial" id="Material_Water"]
 shader = ExtResource("r17")
@@ -131,6 +132,7 @@ shader_parameter/glint = Color(0.8471, 1, 0.9412, 1)
 shader_parameter/glints = 0.45
 shader_parameter/speed = 0.5
 shader_parameter/reach = 50.0
+shader_parameter/horizon = Color(0.251, 0.5373, 0.5216, 1)
 
 [sub_resource type="ShaderMaterial" id="Material_pool"]
 shader = ExtResource("r17")
@@ -440,7 +442,7 @@ visual = NodePath("../GateParts/CounterweightRight")
 shape = SubResource("Box_CounterweightRight")
 
 [node name="Water" type="MeshInstance3D" parent="."]
-position = Vector3(0, -3.2, -44)
+position = Vector3(0, -3.2, -124)
 cast_shadow = 0
 mesh = SubResource("Plane_Water")
 material_override = SubResource("Material_Water")
@@ -535,5 +537,7 @@ position = Vector3(3.84, 0.05, 1.08)
 material_override = SubResource("Spray_DustRight")
 script = ExtResource("r22")
 count = 44
+
+[node name="Ambience" parent="." instance=ExtResource("r23")]
 
 [editable path="Set"]
