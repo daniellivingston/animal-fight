@@ -15,12 +15,13 @@
 [ext_resource type="Texture2D" path="res://stages/angkor/art/stone_normal.png" id="r13"]
 [ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r14"]
 [ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="r15"]
-[ext_resource type="Shader" path="res://stages/shared/water.gdshader" id="r16"]
-[ext_resource type="Shader" path="res://stages/shared/water_section.gdshader" id="r17"]
-[ext_resource type="Shader" path="res://stages/shared/god_rays.gdshader" id="r18"]
-[ext_resource type="Script" path="res://stages/angkor/sinking_hazard.gd" id="r19"]
-[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r20"]
-[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r21"]
+[ext_resource type="PackedScene" path="res://stages/angkor/art/gate_parts.glb" id="r16"]
+[ext_resource type="Shader" path="res://stages/shared/water.gdshader" id="r17"]
+[ext_resource type="Shader" path="res://stages/shared/water_section.gdshader" id="r18"]
+[ext_resource type="Shader" path="res://stages/shared/god_rays.gdshader" id="r19"]
+[ext_resource type="Script" path="res://stages/angkor/sinking_hazard.gd" id="r20"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r21"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r22"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -65,9 +66,6 @@ size = Vector3(2.56, 0.9, 6)
 [sub_resource type="BoxShape3D" id="Box_StoneRight"]
 size = Vector3(2.56, 0.9, 6)
 
-[sub_resource type="BoxShape3D" id="Box_Lintel"]
-size = Vector3(6.8, 0.3, 3)
-
 [sub_resource type="StandardMaterial3D" id="Material_deck"]
 albedo_color = Color(0.9, 0.9, 0.9, 1)
 albedo_texture = ExtResource("r8")
@@ -104,11 +102,29 @@ shader_parameter/sway = 0.3
 shader = ExtResource("r15")
 shader_parameter/tint = Color(1, 0.8471, 0.3765, 1)
 
+[sub_resource type="StandardMaterial3D" id="Material_stonework"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+metallic_specular = 0.2
+roughness = 0.95
+
+[sub_resource type="BoxShape3D" id="Box_LintelWest"]
+size = Vector3(3, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_LintelEast"]
+size = Vector3(3.3, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_CounterweightLeft"]
+size = Vector3(1.96, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_CounterweightRight"]
+size = Vector3(1.96, 0.3, 3)
+
 [sub_resource type="PlaneMesh" id="Plane_Water"]
 size = Vector2(240, 100)
 
 [sub_resource type="ShaderMaterial" id="Material_Water"]
-shader = ExtResource("r16")
+shader = ExtResource("r17")
 shader_parameter/near_color = Color(0.102, 0.3294, 0.3137, 1)
 shader_parameter/far_color = Color(0.3725, 0.702, 0.6118, 1)
 shader_parameter/glint = Color(0.8471, 1, 0.9412, 1)
@@ -117,7 +133,7 @@ shader_parameter/speed = 0.5
 shader_parameter/reach = 50.0
 
 [sub_resource type="ShaderMaterial" id="Material_pool"]
-shader = ExtResource("r16")
+shader = ExtResource("r17")
 shader_parameter/near_color = Color(0.1647, 0.4549, 0.4078, 1)
 shader_parameter/far_color = Color(0.1647, 0.4549, 0.4078, 1)
 shader_parameter/glint = Color(0.749, 0.9412, 0.8627, 1)
@@ -137,7 +153,7 @@ albedo_color = Color(0.04706, 0.1882, 0.2118, 1)
 size = Vector2(240, 40)
 
 [sub_resource type="ShaderMaterial" id="Material_DepthsFront"]
-shader = ExtResource("r17")
+shader = ExtResource("r18")
 shader_parameter/near_color = Color(0.102, 0.3294, 0.3137, 1)
 shader_parameter/deep_color = Color(0.04706, 0.1882, 0.2118, 1)
 shader_parameter/glint = Color(0.5608, 0.8471, 0.7529, 1)
@@ -155,7 +171,7 @@ albedo_color = Color(0.07059, 0.2471, 0.2431, 1)
 size = Vector2(2.6, 0.5)
 
 [sub_resource type="ShaderMaterial" id="Material_DepthsLeftFront"]
-shader = ExtResource("r17")
+shader = ExtResource("r18")
 shader_parameter/near_color = Color(0.1373, 0.3922, 0.349, 1)
 shader_parameter/deep_color = Color(0.07059, 0.2471, 0.2431, 1)
 shader_parameter/glint = Color(0.749, 0.9412, 0.8627, 1)
@@ -176,7 +192,7 @@ albedo_color = Color(0.07059, 0.2471, 0.2431, 1)
 size = Vector2(2.6, 0.5)
 
 [sub_resource type="ShaderMaterial" id="Material_DepthsRightFront"]
-shader = ExtResource("r17")
+shader = ExtResource("r18")
 shader_parameter/near_color = Color(0.1373, 0.3922, 0.349, 1)
 shader_parameter/deep_color = Color(0.07059, 0.2471, 0.2431, 1)
 shader_parameter/glint = Color(0.749, 0.9412, 0.8627, 1)
@@ -190,7 +206,7 @@ shader_parameter/deep_opacity = 0.8
 size = Vector2(2.6, 0.5)
 
 [sub_resource type="ShaderMaterial" id="Material_rays"]
-shader = ExtResource("r18")
+shader = ExtResource("r19")
 shader_parameter/tint = Color(0.749, 0.9412, 0.8627, 1)
 shader_parameter/strength = 0.2
 shader_parameter/origin = Vector2(0.32, -0.25)
@@ -199,7 +215,7 @@ shader_parameter/origin = Vector2(0.32, -0.25)
 size = Vector2(44, 26)
 
 [sub_resource type="ShaderMaterial" id="Spray_BubblesLeft"]
-shader = ExtResource("r20")
+shader = ExtResource("r21")
 shader_parameter/softness = 1.0
 shader_parameter/life = 0.6
 shader_parameter/box = Vector3(1.25, 0.03, 1)
@@ -213,7 +229,7 @@ shader_parameter/color_b = Color(0.4353, 0.7529, 0.6275, 1)
 shader_parameter/opacity = 1.0
 
 [sub_resource type="ShaderMaterial" id="Spray_BubblesRight"]
-shader = ExtResource("r20")
+shader = ExtResource("r21")
 shader_parameter/softness = 1.0
 shader_parameter/life = 0.6
 shader_parameter/box = Vector3(1.25, 0.03, 1)
@@ -224,6 +240,34 @@ shader_parameter/size = 0.18
 shader_parameter/growth = 1.0
 shader_parameter/color_a = Color(0.8784, 1, 0.9412, 1)
 shader_parameter/color_b = Color(0.4353, 0.7529, 0.6275, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_DustLeft"]
+shader = ExtResource("r21")
+shader_parameter/softness = 0.45
+shader_parameter/life = 0.6
+shader_parameter/box = Vector3(0.84, 0.03, 0.12)
+shader_parameter/throw = Vector3(0, 2, 0)
+shader_parameter/spread = Vector3(0.3, 0.65, 0.3)
+shader_parameter/gravity = 2.4
+shader_parameter/size = 0.13
+shader_parameter/growth = 1.0
+shader_parameter/color_a = Color(1, 0.9412, 0.6706, 1)
+shader_parameter/color_b = Color(0.7686, 0.5765, 0.3216, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_DustRight"]
+shader = ExtResource("r21")
+shader_parameter/softness = 0.45
+shader_parameter/life = 0.6
+shader_parameter/box = Vector3(0.84, 0.03, 0.12)
+shader_parameter/throw = Vector3(0, 2, 0)
+shader_parameter/spread = Vector3(0.3, 0.65, 0.3)
+shader_parameter/gravity = 2.4
+shader_parameter/size = 0.13
+shader_parameter/growth = 1.0
+shader_parameter/color_a = Color(1, 0.9412, 0.6706, 1)
+shader_parameter/color_b = Color(0.7686, 0.5765, 0.3216, 1)
 shader_parameter/opacity = 1.0
 
 [node name="Angkor" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
@@ -303,13 +347,6 @@ visual = NodePath("../Set/stone__2")
 [node name="Shape" type="CollisionShape3D" parent="StoneRight"]
 shape = SubResource("Box_StoneRight")
 
-[node name="Lintel" type="StaticBody3D" parent="."]
-position = Vector3(0, 3.21, 0)
-script = ExtResource("r2")
-
-[node name="Shape" type="CollisionShape3D" parent="Lintel"]
-shape = SubResource("Box_Lintel")
-
 [node name="Spawns" type="Node3D" parent="."]
 
 [node name="P1" type="Marker3D" parent="Spawns"]
@@ -330,6 +367,7 @@ material_override = SubResource("Material_deck")
 [node name="gate" parent="Set"]
 layers = 2
 material_override = SubResource("Material_gate")
+visible = false
 
 [node name="stone" parent="Set"]
 layers = 2
@@ -350,6 +388,56 @@ cast_shadow = 0
 [node name="motes" parent="Set"]
 material_override = SubResource("Material_motes")
 cast_shadow = 0
+
+[node name="GateParts" parent="." instance=ExtResource("r16")]
+
+[node name="LintelWest" parent="GateParts"]
+layers = 2
+material_override = SubResource("Material_stonework")
+
+[node name="LintelWest" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(-2.55, 3.21, 0)
+script = ExtResource("r2")
+visual = NodePath("../GateParts/LintelWest")
+
+[node name="Shape" type="CollisionShape3D" parent="LintelWest"]
+shape = SubResource("Box_LintelWest")
+
+[node name="LintelEast" parent="GateParts"]
+layers = 2
+material_override = SubResource("Material_stonework")
+
+[node name="LintelEast" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(4.03, 1.87, 0)
+script = ExtResource("r2")
+visual = NodePath("../GateParts/LintelEast")
+
+[node name="Shape" type="CollisionShape3D" parent="LintelEast"]
+shape = SubResource("Box_LintelEast")
+
+[node name="CounterweightLeft" parent="GateParts"]
+layers = 2
+material_override = SubResource("Material_stonework")
+
+[node name="CounterweightLeft" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(-3.84, -0.72, 0)
+script = ExtResource("r2")
+visual = NodePath("../GateParts/CounterweightLeft")
+
+[node name="Shape" type="CollisionShape3D" parent="CounterweightLeft"]
+shape = SubResource("Box_CounterweightLeft")
+
+[node name="CounterweightRight" parent="GateParts"]
+layers = 2
+material_override = SubResource("Material_stonework")
+
+[node name="CounterweightRight" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(3.84, -0.72, 0)
+script = ExtResource("r2")
+visual = NodePath("../GateParts/CounterweightRight")
+
+[node name="Shape" type="CollisionShape3D" parent="CounterweightRight"]
+shape = SubResource("Box_CounterweightRight")
 
 [node name="Water" type="MeshInstance3D" parent="."]
 position = Vector3(0, -3.2, -44)
@@ -411,25 +499,41 @@ material_override = SubResource("Material_rays")
 cast_shadow = 0
 mesh = SubResource("Quad_GodRays")
 
-[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("stone_left", "stone_right", "water_left", "water_right", "bubbles_left", "bubbles_right")]
-script = ExtResource("r19")
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("stone_left", "stone_right", "step_left", "step_right", "water_left", "water_right", "bubbles_left", "bubbles_right", "dust_left", "dust_right")]
+script = ExtResource("r20")
 stone_left = NodePath("../StoneLeft")
 stone_right = NodePath("../StoneRight")
+step_left = NodePath("../CounterweightLeft")
+step_right = NodePath("../CounterweightRight")
 water_left = [NodePath("../PoolLeft"), NodePath("../DepthsLeftFront"), NodePath("../DepthsLeftBack")]
 water_right = [NodePath("../PoolRight"), NodePath("../DepthsRightFront"), NodePath("../DepthsRightBack")]
 bubbles_left = NodePath("BubblesLeft")
 bubbles_right = NodePath("BubblesRight")
+dust_left = NodePath("DustLeft")
+dust_right = NodePath("DustRight")
 
 [node name="BubblesLeft" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(-3.84, 0.02, 0.5)
 material_override = SubResource("Spray_BubblesLeft")
-script = ExtResource("r21")
+script = ExtResource("r22")
 count = 50
 
 [node name="BubblesRight" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(3.84, 0.02, 0.5)
 material_override = SubResource("Spray_BubblesRight")
-script = ExtResource("r21")
+script = ExtResource("r22")
 count = 50
+
+[node name="DustLeft" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(-3.84, 0.05, 1.08)
+material_override = SubResource("Spray_DustLeft")
+script = ExtResource("r22")
+count = 44
+
+[node name="DustRight" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(3.84, 0.05, 1.08)
+material_override = SubResource("Spray_DustRight")
+script = ExtResource("r22")
+count = 44
 
 [editable path="Set"]

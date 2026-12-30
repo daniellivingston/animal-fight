@@ -42,6 +42,34 @@ def stone(n):
     s = Sculpt(AN)
     for x in (-W/2, W/2): s.box((x,-T/2,0),(W/2-.004,T/2-.004,.272),k=.006,col='rock' if x < 0 else 'rock2',rd=.014)
     s.box((0,.2,0),(1,.2,.6),k=.004,op='cut',col='top',rd=0); sculpted(n, s, .008, pattern=moss, chisel=.5, chisel_size=.12)
+def gate_fragment(n, west):
+    """One half of Angkor's ruined lintel, with its support behind the fighters."""
+    s = Sculpt(AN)
+    s.box((0,-.042,0),(.28,.042,.145),k=.007,col='top',rd=.014)
+    s.box((.018 if west else -.018,-.092,-.008),(.236,.026,.122),k=.007,col='rock2',rd=.015)
+    x, height, tilt = (.14,.56,3) if west else (.202,.34,-13)
+    s.box((x,-height/2,-.115),(.052,height/2,.061),(0,0,tilt),k=.01,col='rock',rd=.017)
+    s.box((x,-height+.014,-.115),(.078,.028,.086),k=.008,col='rock2',rd=.011)
+    # The inner ends broke across the grain, leaving two different chips in the cap.
+    edge = 1 if west else -1
+    s.box((edge*.288,-.04,.123),(.051,.083,.055),(-9,edge*29,edge*23),k=.004,col='rock',op='cut',rd=.002)
+    s.box((edge*.269,-.112,-.095),(.044,.07,.069),(16,-edge*27,edge*12),k=.004,col='rock',op='cut',rd=.004)
+    s.box((0,.13,0),(.7,.13,.45),k=.001,col='top',op='cut',rd=0)
+    sculpted(n, s, .0065, pattern=moss, chisel=.53, chisel_size=.095)
+
+
+def counterweight(n):
+    """A thin lift slab with a dark band below its separate landing surface."""
+    s = Sculpt({**AN, 'band': '#927a48'})
+    s.box((0,-.039,0),(.164,.039,.153),k=.007,col='top',rd=.016)
+    s.box((0,-.084,-.007),(.145,.022,.134),k=.006,col='rock2',rd=.016)
+    s.box((0,-.045,.151),(.142,.009,.006),k=.002,col='band',rd=.004)
+    for x in (-.11, 0, .11):
+        s.box((x,-.06,.153),(.005,.021,.019),(0,0,-14),k=.002,col='rock2',op='cut',rd=.002)
+    s.box((0,.1,0),(.4,.1,.45),k=.001,col='top',op='cut',rd=0)
+    sculpted(n, s, .0065, pattern=moss, chisel=.42, chisel_size=.085)
+
+
 def plug(n):
     s = Sculpt(AR); s.box((0,-.083,0),(.247,.083,.265),k=.01,col='rock',rd=.02)
     for a, x in ((28,-.10),(-35,.06),(12,.15)): s.box((x,0,0),(.0035,.02,.4),(0,a,0),k=.004,op='cut',col='rock2',rd=0)
@@ -77,6 +105,7 @@ JOBS = dict(
     g_ar_deck=lambda n: deck(n, AR, 1.5, seed=6, cs=.30, taper=.86, depth=.42, under=9, notch=(.25,.167)), g_ar_plug=plug,
     g_hi_deck=lambda n: deck(n, HI, .95, seed=9, cs=.22, taper=.66, depth=.62, under=8),
     g_ou_a=lambda n: deck(n, OU, .62, seed=5, cs=.16, taper=.95, depth=.75, under=0, pat=strata, d=.30), g_ou_b=lambda n: deck(n, OU, .62, seed=8, cs=.16, taper=.95, depth=.75, under=0, pat=strata, d=.30),
-    g_ye_deck=lambda n: deck(n, YE, 1.30, seed=12, cs=.14, taper=.80, depth=.40, under=8, pat=rings), g_an_deck=paving, g_an_stone=stone, g_an_pads=pads)
+    g_ye_deck=lambda n: deck(n, YE, 1.30, seed=12, cs=.14, taper=.80, depth=.40, under=8, pat=rings), g_an_deck=paving, g_an_stone=stone, g_an_pads=pads,
+    g_an_gate_west=lambda n: gate_fragment(n, True), g_an_gate_east=lambda n: gate_fragment(n, False), g_an_step=counterweight)
 if __name__ == '__main__':
     for n in sys.argv[1:]: JOBS[n](n); print(n, 'done')

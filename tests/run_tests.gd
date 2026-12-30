@@ -251,6 +251,9 @@ func _run() -> void:
 		_test_arrival,
 		_test_top_knockouts,
 		_test_water_splashes,
+		_test_angkor_broken_gate,
+		_test_angkor_counterweight_visits,
+		_test_angkor_counterweight_riders,
 		_test_stage_list,
 		_test_boa,
 		_test_stage_hazards,
@@ -2320,6 +2323,106 @@ func _test_water_splashes() -> void:
 		effects.tick()
 		_check(not effects.sprites._bits.any(func(bit: EffectSprites.Bit) -> bool: return bit.place == EffectSprites.TILES[&"drop"]), "a new life doesn't splash")
 		world.free()
+
+
+## The broken lintel has two readable landing surfaces and an open middle.
+func _test_angkor_broken_gate() -> void:
+	var world := _world(_stage_scene("angkor"))
+	var west := world.stage.get_node("LintelWest") as SoftPlatform
+	var east := world.stage.get_node("LintelEast") as SoftPlatform
+	var model := world.ai_world.stage_model
+	var intact := world.stage.get_node_or_null("Set/gate") as Node3D
+	_check(not intact or not intact.visible, "Angkor: the intact arch is absent from the fight")
+	_check(west.get_rect().end.x < 0.0 and east.get_rect().position.x > 0.0,
+			"Angkor: the lintel fragments leave the middle open")
+	for fragment: SoftPlatform in [west, east]:
+		var top := fragment.get_top()
+		var art := fragment.visual as MeshInstance3D
+		_near((art.global_transform * art.get_aabb().end).y, top, 0.01, "Angkor: lintel art meets collision")
+		_near(model.ground_below(Vector2(fragment.get_rect().get_center().x, 60.0)), Units.to_units(top),
+				0.01, "Angkor: CPUs see the lintel fragment")
+	_check(west.get_top() > east.get_top() and west.get_rect().size.x < east.get_rect().size.x,
+			"Angkor: the left fragment is higher and shorter")
+	_near(model.ground_below(Vector2(0.0, 60.0)), 0.0, 0.01, "Angkor: the only surface in the middle is the floor")
+	world.free()
+
+
+## The same visit counters pick both motions, their warnings and their rollback poses.
+func _test_angkor_counterweight_visits() -> void:
+	var world := _world(_stage_scene("angkor"))
+	var hazard := world.stage.hazard as SinkingHazard
+	var steps: Array[SoftPlatform] = [hazard.step_left, hazard.step_right]
+	var stones: Array[StagePiece] = [hazard.stone_left, hazard.stone_right]
+	var bubbles: Array[Spray] = [hazard.bubbles_left, hazard.bubbles_right]
+	var dust: Array[Spray] = [hazard.dust_left, hazard.dust_right]
+	for visit in 3:
+		var strike := TimedHazard.wait_before(visit) + TimedHazard.WARNING
+		var warning := [strike - 60, visit, strike - 60, 0]
+		hazard.load_state(warning)
+		hazard.sync_visuals()
+		for side in 2:
+			var sinks := visit == side or visit == 2
+			_check(bubbles[side].visible == sinks and dust[side].visible != sinks,
+					"Angkor: visit %d warns on side %d with the cue for its motion" % [visit, side])
+			_check(steps[side].gone and steps[side].offset == Vector2.ZERO and stones[side].offset == Vector2.ZERO,
+					"Angkor: neither stone moves during the warning")
+		for i in 100:
+			hazard.step([], 1.0)
+		var active := hazard.save_state()
+		world.ai_world.stage_model.refresh()
+		for side in 2:
+			var sinks := visit == side or visit == 2
+			var platform := steps[side]
+			_check((stones[side].offset.y < 0.0) == sinks and platform.gone == sinks,
+					"Angkor: visit %d sinks a paver or lifts a step on side %d" % [visit, side])
+			var mid := platform.get_rect().get_center().x
+			var expected := -SinkingHazard.DEPTH if sinks else Units.to_units(platform.get_top())
+			_near(world.ai_world.stage_model.ground_below(Vector2(mid, 15.0)), expected, 0.01,
+					"Angkor: CPUs see the new height below the lintel")
+			var art := platform.visual as MeshInstance3D
+			_near((art.global_transform * art.get_aabb().end).y, platform.get_top(), 0.01,
+					"Angkor: counterweight art moves with its collision")
+		var raised := [steps[0].offset, steps[1].offset]
+		hazard.load_state(warning)
+		for i in 100:
+			hazard.step([], 1.0)
+		_check(hazard.save_state() == active and [steps[0].offset, steps[1].offset] == raised,
+				"Angkor: rollback replays the same visit and motion")
+		hazard.enabled = false
+		hazard.step([], 1.0)
+		hazard.sync_visuals()
+		for side in 2:
+			_check(steps[side].gone and steps[side].offset == Vector2.ZERO and stones[side].offset == Vector2.ZERO,
+					"Angkor: turning hazards off restores the harmless pose")
+			_check(not bubbles[side].visible and not dust[side].visible, "Angkor: hazards off hides both cues")
+		hazard.enabled = true
+	world.free()
+
+
+## Grounded fighters stay on the paver while the separate counterweight rises.
+## A fighter can jump through it, land on it and ride it back down.
+func _test_angkor_counterweight_riders() -> void:
+	var dry := await _meet_hazard("angkor", 0, 5, Vector2(3.84, 0.0), 440)
+	_near(dry.highest, 0.0, 0.02, "Angkor: the lift doesn't carry a fighter off the dry paver")
+	_check(dry.grounded == 440, "Angkor: the dry paver stays safe through the whole visit")
+	var world := _world(_stage_scene("angkor"))
+	var hazard := world.stage.hazard as SinkingHazard
+	var strike := TimedHazard.wait_before(1) + TimedHazard.WARNING
+	hazard.load_state([strike + 80, 1, strike + 80, 0])
+	var rider := _add_fighter(world, CAT, Vector3(-3.84, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.jump = f == 5
+		return input)
+	await _frames(100)
+	_check(rider.grounded, "Angkor: the fighter landed after jumping through the step")
+	_near(rider.global_position.y, hazard.step_left.get_top(), 0.02, "Angkor: the fighter lands on the raised step")
+	await _frames(180)
+	_check(rider.grounded and hazard.step_left.get_top() > 0.12, "Angkor: the step still carries its rider on the way down")
+	_near(rider.global_position.y, hazard.step_left.get_top(), 0.02, "Angkor: the rider descends with the step")
+	await _frames(75)
+	_check(hazard.step_left.gone and rider.grounded, "Angkor: the step retracts and leaves the fighter on the paver")
+	_near(rider.global_position.y, 0.0, 0.02, "Angkor: the rider returns safely to the floor")
+	world.free()
 
 
 func _test_ko_and_respawn() -> void:

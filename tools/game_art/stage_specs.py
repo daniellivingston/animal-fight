@@ -97,19 +97,56 @@ SPECS['yellowstone'] = dict(title='Yellowstone geysers', danger='Geyser', glimps
     play=dict(blast=(24,-15,22), camera=(16,-8,13.5), solid=slab(7.8, 0, 1.9), ledges=pair(7.8), spawns=[(-4.5,0),(4.5,0)], pieces=[('West','soft',-4.6,2.4,4.0,.3,None), ('East','soft',4.6,2.4,4.0,.3,None), ('Top','soft',0,4.9,3.7,.3,None)], respawn=8.5), hazard=ye_hazard)
 #endregion
 #region Angkor
+# Name, sculpt, top centre (x, y, z), and collision width. The last two slabs
+# start below the pavers so they don't form a step when the lift is at rest.
+AN_GATE_PARTS = [
+    ('LintelWest', 'g_an_gate_west', (-2.55, 3.36, -.25), 3.0),
+    ('LintelEast', 'g_an_gate_east', (4.03, 2.02, -.35), 3.30),
+    ('CounterweightLeft', 'g_an_step', (-3.84, -.57, .1), 1.96),
+    ('CounterweightRight', 'g_an_step', (3.84, -.57, .1), 1.96),
+]
+
+
+def an_gate_parts(out):
+    """Ship the new stonework separately. Sculpt g_an_gate_west, g_an_gate_east and g_an_step first."""
+    meshes = []
+    for name, sculpt, (x, y, z), width in AN_GATE_PARTS:
+        V, N, F, C = lowres(sculpt, 950 if 'Lintel' in name else 540)
+        scale = np.array([width / np.ptp(V[:, 0]), 6., 6.])
+        origin = np.array([(V[:, 0].min() + V[:, 0].max()) * .5, V[:, 1].max(), 0.])
+        meshes.append(dict(name=name, P=(V - origin) * scale + [x, y, z], N=B.nz(N / scale), F=F, C=rgba(srgb(C))))
+    glbout.write(f'{out}/gate_parts.glb', meshes)
+
+
 def an_hazard(sc):
+    # New stonework has the same world-space mesh origins as the pavers,
+    # for StagePiece.place().
+    sc.node('GateParts', instance=sc.res('stages/angkor/art/gate_parts.glb', 'PackedScene'))
+    stonework = sc.make('StandardMaterial3D', 'Material_stonework', vertex_color_use_as_albedo='true', vertex_color_is_srgb='true',
+                        metallic_specular=.2, roughness=.95)
+    for name, _, (x, y, _), width in AN_GATE_PARTS:
+        sc.node(name, None, 'GateParts', layers=2, material_override=stonework)
+        sc.node(name, 'StaticBody3D', paths=('visual',), position=vec(x, y-.15, 0),
+                script=sc.res('stages/soft_platform.gd', 'Script'), visual=path(f'../GateParts/{name}'))
+        sc.node('Shape', 'CollisionShape3D', name, shape=sc.make('BoxShape3D', f'Box_{name}', size=vec(width,.3,3)))
     water(sc, 'Water', -3.2, '#1a5450', '#5fb39c', '#d8fff0', .45, .5, 50.); pool = paint(sc, 'Material_pool', 'water', near_color=rgbv('#2a7468'), far_color=rgbv('#2a7468'), glint=rgbv('#bff0dc'), glints=.6)
     for n, x in (('PoolLeft',-3.84),('PoolRight',3.84)): sc.node(n, 'MeshInstance3D', position=vec(x,-.45,0), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+n, size=vec(2.6,3.0)), material_override=pool)
     section(sc, 'Depths', (0,-3.2), (240,40), 6., -3., '#1a5450', '#0c3036', '#8fd8c0', speed=.5)
     # Just inside the stones' faces, for when one has sunk.
     for n, x in (('DepthsLeft',-3.84),('DepthsRight',3.84)): section(sc, n, (x,-.45), (2.6,.5), 1.5, -1.5, '#236459', '#123f3e', '#bff0dc', reach=.6, line=.035, opacity=.66, deep_opacity=.8)
     sheet(sc, 'GodRays', (0,4,-5), (44,26), sc.make('ShaderMaterial', 'Material_rays', shader=sc.res(SH+'god_rays.gdshader', 'Shader'), shader_parameter__tint=rgbv('#bff0dc'), shader_parameter__strength=.2, shader_parameter__origin=vec(.32,-.25)))
-    hazard(sc, 'stages/angkor/sinking_hazard.gd', dict(stone_left='../StoneLeft', stone_right='../StoneRight', water_left=['../PoolLeft', '../DepthsLeftFront', '../DepthsLeftBack'], water_right=['../PoolRight', '../DepthsRightFront', '../DepthsRightBack'], bubbles_left='BubblesLeft', bubbles_right='BubblesRight'))
+    hazard(sc, 'stages/angkor/sinking_hazard.gd', dict(stone_left='../StoneLeft', stone_right='../StoneRight',
+        step_left='../CounterweightLeft', step_right='../CounterweightRight',
+        water_left=['../PoolLeft', '../DepthsLeftFront', '../DepthsLeftBack'], water_right=['../PoolRight', '../DepthsRightFront', '../DepthsRightBack'],
+        bubbles_left='BubblesLeft', bubbles_right='BubblesRight', dust_left='DustLeft', dust_right='DustRight'))
     for n, x in (('BubblesLeft',-3.84),('BubblesRight',3.84)): spray(sc, n, (x,.02,.5), 50, box=vec(1.25,.03,1.0), throw=vec(0,1.3,0), spread=vec(.3,.6,.3), size=.18, life=.6, gravity=6., color_a=rgbv('#e0fff0'), color_b=rgbv('#6fc0a0'))
-SPECS['angkor'] = dict(title='Flooded Angkor', danger='Sinking stones', glimpse=0.42, swap=dict(an_deck='g_an_deck', an_lily='g_an_pads'), skip=('an_water',), hero=dict(g_an_deck=(6500,2048), g_an_stone=(500,512), an_gate=(1800,1024)), extra=[item('g_an_stone',(-3.84,0,0),6), item('g_an_stone',(3.84,0,0),6)],
-    far=dict(an_tower=('back',3000,0), am_tree=('back',700,0), an_can=('leaves',(.55,1.35),.8), g_an_pads=('back',None,0)), ambient=('#6fa8a4', .95), sun=1.15, rim=.7, more=(lambda l: specks('motes', 110, (-14,-2,-8), (14,9,3), .04,.11),), looks=dict(motes=dict(shader='motes', tint=rgbv('#ffd860'))),
+    for n, x in (('DustLeft',-3.84),('DustRight',3.84)):
+        spray(sc, n, (x,.05,1.08), 44, soft=.45, box=vec(.84,.03,.12), throw=vec(0,2.0,0),
+              spread=vec(.3,.65,.3), size=.13, life=.6, gravity=2.4, color_a=rgbv('#fff0ab'), color_b=rgbv('#c49352'))
+SPECS['angkor'] = dict(title='Flooded Angkor', danger='Sinking stones', glimpse=0.42, swap=dict(an_deck='g_an_deck', an_lily='g_an_pads'), skip=('an_water', 'an_gate'), hide=('gate',), hero=dict(g_an_deck=(6500,2048), g_an_stone=(500,512)), extra=[item('g_an_stone',(-3.84,0,0),6), item('g_an_stone',(3.84,0,0),6)],
+    far=dict(an_tower=('back',3000,0), am_tree=('back',700,0), an_can=('leaves',(.55,1.35),.8), g_an_pads=('back',None,0)), ambient=('#6fa8a4', .95), sun=1.15, rim=.7, more=(lambda l: specks('motes', 110, (-14,-2,-8), (14,9,3), .04,.11),), looks=dict(motes=dict(shader='motes', tint=rgbv('#ffd860'))), files=(an_gate_parts,),
     play=dict(blast=(24,-15,22), camera=(16,-8,13), water=-3.2, solid=[(-7.68,-5.12,-2.6,0), (-2.56,2.56,-2.6,0), (5.12,7.68,-2.6,0), (-5.12,-2.56,-2.6,-.9), (2.56,5.12,-2.6,-.9), (-7.4,7.4,-3.8,-2.6)], ledges=pair(7.68), spawns=[(-6.2,0),(6.2,0)],
-        pieces=[('StoneLeft','solid',-3.84,0,2.56,.9,'stone'), ('StoneRight','solid',3.84,0,2.56,.9,'stone__2'), ('Lintel','soft',0,3.36,6.8,.3,None)]), hazard=an_hazard)
+        pieces=[('StoneLeft','solid',-3.84,0,2.56,.9,'stone'), ('StoneRight','solid',3.84,0,2.56,.9,'stone__2')]), hazard=an_hazard)
 #endregion
 #region Tokyo
 def neon(text, color, size):
