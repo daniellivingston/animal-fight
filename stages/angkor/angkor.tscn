@@ -232,6 +232,7 @@ blast_zone = Rect2(-24, -15, 48, 37)
 camera_bounds = Rect2(-16, -8, 32, 21)
 spawn_points = [NodePath("Spawns/P1"), NodePath("Spawns/P2")]
 respawn_marker = NodePath("Respawn")
+water_level = -3.2
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_1")

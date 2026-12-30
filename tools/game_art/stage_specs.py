@@ -86,7 +86,7 @@ def an_hazard(sc):
     for n, x in (('BubblesLeft',-3.84),('BubblesRight',3.84)): spray(sc, n, (x,.02,.5), 50, box=vec(1.25,.03,1.0), throw=vec(0,1.3,0), spread=vec(.3,.6,.3), size=.18, life=.6, gravity=6., color_a=rgbv('#e0fff0'), color_b=rgbv('#6fc0a0'))
 SPECS['angkor'] = dict(title='Flooded Angkor', danger='Sinking stones', glimpse=0.42, swap=dict(an_deck='g_an_deck', an_lily='g_an_pads'), skip=('an_water',), hero=dict(g_an_deck=(6500,2048), g_an_stone=(500,512), an_gate=(1800,1024)), extra=[item('g_an_stone',(-3.84,0,0),6), item('g_an_stone',(3.84,0,0),6)],
     far=dict(an_tower=('back',3000,0), am_tree=('back',700,0), an_can=('leaves',(.55,1.35),.8), g_an_pads=('back',None,0)), ambient=('#6fa8a4', .95), sun=1.15, rim=.7, more=(lambda l: specks('motes', 110, (-14,-2,-8), (14,9,3), .04,.11),), looks=dict(motes=dict(shader='motes', tint=rgbv('#ffd860'))),
-    play=dict(blast=(24,-15,22), camera=(16,-8,13), solid=[(-7.68,-5.12,-2.6,0), (-2.56,2.56,-2.6,0), (5.12,7.68,-2.6,0), (-5.12,-2.56,-2.6,-.9), (2.56,5.12,-2.6,-.9), (-7.4,7.4,-3.8,-2.6)], ledges=pair(7.68), spawns=[(-6.2,0),(6.2,0)],
+    play=dict(blast=(24,-15,22), camera=(16,-8,13), water=-3.2, solid=[(-7.68,-5.12,-2.6,0), (-2.56,2.56,-2.6,0), (5.12,7.68,-2.6,0), (-5.12,-2.56,-2.6,-.9), (2.56,5.12,-2.6,-.9), (-7.4,7.4,-3.8,-2.6)], ledges=pair(7.68), spawns=[(-6.2,0),(6.2,0)],
         pieces=[('StoneLeft','solid',-3.84,0,2.56,.9,'stone'), ('StoneRight','solid',3.84,0,2.56,.9,'stone__2'), ('Lintel','soft',0,3.36,6.8,.3,None)]), hazard=an_hazard)
 #endregion
 #region Tokyo

@@ -46,6 +46,11 @@ func sync_visuals() -> void:
 	pass
 
 
+## Height of the water it lets in at [param _x], in meters, or -INF. See [method Stage.water_at].
+func water_at(_x: float) -> float:
+	return -INF
+
+
 ## Where it can hit, in units (position is the bottom-left corner).
 func danger_zone() -> Rect2:
 	return Rect2()

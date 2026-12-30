@@ -44,6 +44,7 @@ tick, so a rewind corrects it by itself.
 | Down | flat out, eyes closed | a thud of dust, a halo |
 | Shield | the bubble dents where it was hit and wobbles | sparks and chips; sweat when little is left |
 | Shield broken | up it goes, then dizzy and hardly able to keep its eyes open | shards, a halo of its favourite things |
+| Into the water and out again (Angkor) | | drops, mist and rings by speed and size, ripples around whoever wades (`Stage.water_at()`) |
 | Knocked out, sides and below | | a fan of light, everything it held dear |
 | Knocked out over the top | takes turns: off into the sky until there's a twinkle, or splat against the screen, holding on, sliding down (`KnockoutDouble`) | cracks in the glass |
 | Next life | sits up in a crate that comes down on balloons | bursts when it leaves |

@@ -24,6 +24,8 @@ const INNER_HEIGHT := 10.0
 @export var respawn_marker: Marker3D
 ## How well feet hold here: multiplies every fighter's traction.
 @export_range(0.05, 1.0) var grip := 1.0
+## Height of the water around the ground, in meters, for the splashes. None by default.
+@export var water_level := -INF
 
 var soft_platforms: Array[SoftPlatform] = []
 var ledges: Array[StageLedge] = []
@@ -57,6 +59,12 @@ func inner_zone() -> Rect2:
 	low -= INNER_MARGIN
 	high += Vector2(INNER_MARGIN.x, INNER_HEIGHT)
 	return Rect2(low, high - low)
+
+
+## Height of the water's surface at [param x], in meters, or -INF where there is none.
+## Only for what is seen: water doesn't change how anybody moves.
+func water_at(x: float) -> float:
+	return maxf(water_level, hazard.water_at(x)) if hazard else water_level
 
 
 func spawn_point(index: int) -> Vector3:

@@ -54,6 +54,15 @@ func pose(riders: Array[Fighter]) -> void:
 	stone_right.place(Vector2(0.0, -depth() if takes(1) else 0.0), false, riders)
 
 
+func water_at(x: float) -> float:
+	for side: int in [-1, 1]:
+		var piece := stone_left if side < 0 else stone_right
+		var rect := piece.get_rect()
+		if piece.offset.y < 0.0 and x * Units.PER_METER >= rect.position.x and x * Units.PER_METER <= rect.end.x:
+			return (water_left if side < 0 else water_right)[0].global_position.y
+	return -INF
+
+
 func danger_zone() -> Rect2:
 	var zone := (stone_left if takes(-1) else stone_right).get_rect()
 	if takes(-1) and takes(1):

@@ -250,6 +250,7 @@ func _run() -> void:
 		_test_contact_point,
 		_test_arrival,
 		_test_top_knockouts,
+		_test_water_splashes,
 		_test_stage_list,
 		_test_boa,
 		_test_stage_hazards,
@@ -2283,6 +2284,37 @@ func _test_top_knockouts() -> void:
 	effects.clear()
 	_check(effects.sprites.count() == 0, "clearing takes everything off the screen")
 	simulation.stage.free()
+
+
+## Whoever falls into Angkor's lake or a flooded stone's pool splashes; new lives don't.
+func _test_water_splashes() -> void:
+	var tiger := load(ROSTER_DIR + "tiger/tiger.tres") as FighterData
+	# Where it falls from (m), whether the stones are down, and whether there's water below.
+	for case: Array in [[Vector2(10.0, -2.0), false, true], [Vector2(-3.84, 1.0), true, true], [Vector2(-3.84, 1.0), false, false], [Vector2(0.0, 1.0), true, false]]:
+		var world := _world(_stage_scene("angkor"))
+		var hazard := world.stage.hazard as SinkingHazard
+		if case[1]:
+			hazard.visit = 2
+			hazard.frame = TimedHazard.wait_before(2) + TimedHazard.WARNING + 60
+		var at: Vector2 = case[0]
+		var fighter := _add_fighter(world, tiger, Vector3(at.x, at.y, 0.0), func(_f: int) -> InputFrame: return null)
+		var effects := FightEffects.new()
+		world.add_child(effects)
+		await _frames(2)
+		effects.setup([fighter] as Array[Fighter], world.stage, null)
+		var drops := 0
+		for i in 60:
+			await physics_frame
+			effects.tick()
+			drops = maxi(drops, effects.sprites._bits.filter(func(bit: EffectSprites.Bit) -> bool: return bit.place == EffectSprites.TILES[&"drop"]).size())
+		_check((drops > 0) == case[2], "from %s, stones %s: %d drops" % [at, "down" if case[1] else "up", drops])
+		fighter.change_state(KOState.new(fighter))
+		effects.tick()
+		effects.sprites.clear()
+		fighter.spawn(Vector3(0.0, 7.0, 0.0))
+		effects.tick()
+		_check(not effects.sprites._bits.any(func(bit: EffectSprites.Bit) -> bool: return bit.place == EffectSprites.TILES[&"drop"]), "a new life doesn't splash")
+		world.free()
 
 
 func _test_ko_and_respawn() -> void:

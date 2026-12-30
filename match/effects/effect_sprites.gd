@@ -66,6 +66,8 @@ class Bit:
 	var spin := 0.0
 	## Points where it flies.
 	var along := false
+	## Added to that direction, for pictures that don't point right.
+	var tilt := 0.0
 	## Width and height in meters.
 	var size := Vector2.ONE
 	## Seconds of life, and how far in it is. Below 0 it's still waiting.
@@ -185,7 +187,7 @@ func _process(delta: float) -> void:
 		bit.angle += bit.spin * delta
 		if shown >= CAPACITY:
 			continue
-		var angle := atan2(bit.velocity.y, bit.velocity.x) if bit.along else bit.angle
+		var angle := atan2(bit.velocity.y, bit.velocity.x) + bit.tilt if bit.along else bit.angle
 		var color := bit.color
 		if bit.fades:
 			color.a *= clampf((bit.life - bit.age) / maxf(bit.life * bit.fall, 0.001), 0.0, 1.0)
