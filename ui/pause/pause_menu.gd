@@ -73,6 +73,7 @@ func close() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and not _match.is_above_pause_menu() and (event.is_action_pressed(InputActions.PAUSE) or event.is_action_pressed(&"ui_cancel")):
+		Sounds.back()
 		close()
 		get_viewport().set_input_as_handled()
 

@@ -18,6 +18,10 @@ boot_splash/bg_color=Color(0.008, 0.008, 0.011, 1)
 boot_splash/image="res://ui/title/art/splash.png"
 config/icon="res://icon.svg"
 
+[audio]
+
+driver/output_latency.web=250
+
 [autoload]
 
 GameInput="*res://input/game_input.gd"

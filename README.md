@@ -3,7 +3,7 @@
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
 > Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, matches with stocks, a clock and sudden death, a field guide to the animals, CPU opponents at levels 1-9, online matches between two devices, training, and desktop, gamepad and touch controls.
-> Not there yet: side and down specials for the guests, and sound.
+> Not there yet: side and down specials for the guests, and music ([audio/music/README.md](audio/music/README.md) says what goes where).
 
 | Fighters | Stages (hazard) |
 |---|---|
@@ -104,6 +104,7 @@ Folders are grouped by feature. Each scene sits next to its script.
 ai/              CpuController (computer players), AiWorld (what CPUs see), MoveBook/MoveProfile,
                  StageModel, Predict, RecoveryPlanner, InputPlan, difficulty curves, profiles
   situations/    The CPU's routines: recover, ledge, defend, punish, edgeguard, neutral, ...
+audio/           Sounds (plays every effect and the music), sfx/ (made by tools/audio), music/, SOURCES.md (origins, all CC0)
 camera/          FightCamera: frames every fighter, clamped to the stage's camera bounds
 combat/          SmashFormulas (all ported constants and formulas), HitboxData, MoveData,
                  HitResolver (hit detection), StaleMoveQueue, HitInfo
@@ -125,7 +126,8 @@ input/           GameInput autoload (device tracking), InputTracker (buffer, fli
 match/           Match: owns the simulation loop, fighters, camera and UI, and goes from the title and the main menu
                  to the select screen, the fight and the results; FightSimulation (a fight, frame by frame: countdown, end, sudden
                  death); MatchRules (stocks, minutes); PlayerSlot (who plays each fighter)
-  effects/       FightEffects: impacts, dust, crates and knockouts, painted sprites in one draw call
+  effects/       FightEffects: impacts, dust, crates and knockouts, painted sprites in one draw call;
+                 FightSounds: what a fight sounds like
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
                  room and invite codes, NetConfig (brokers, STUN servers, protocol version)
 stages/          Stage base, SoftPlatform, StageLedge, StagePiece (ground that moves), StageHazard,
@@ -135,6 +137,7 @@ stages/          Stage base, SoftPlatform, StageLedge, StagePiece (ground that m
 tests/           Headless test suite (run_tests.gd), menu tests (menu_tests.tscn), CPU ladder, balance run and benchmark (ai_ladder.gd)
   fixtures/      Fighters and a plain stage that only the tests use
 tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-Web builds
+  audio/         build_sfx.py: cuts and mixes the sound effects from CC0 sources
   concept_art/   Generators of the images in concepts/
   game_art/      Sculpt to game model: low-poly, baked paint, rig, moves, stage geometry
 ui/              Training overlay, pause and online menus

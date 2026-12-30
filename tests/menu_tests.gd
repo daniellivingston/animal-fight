@@ -15,7 +15,7 @@ var _failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Match.settings_path = _settings
-	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
+	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_sounds, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
 			_test_touch, _test_online_choices, _test_settings, _test_portrait]
 	var shard := _shard()
 	for i in tests.size():
@@ -28,7 +28,7 @@ func _ready() -> void:
 		await _frames(3)
 		print("%s" % test.get_method())
 		if test != _test_title and test != _test_portrait:
-			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits"])
+			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits", "_test_sounds"])
 		await test.call()
 		_match.queue_free()
 		get_tree().paused = false
@@ -184,6 +184,50 @@ func _test_guide() -> void:
 	_check(not is_instance_valid(guide), "and the page is gone")
 
 
+## Menus are heard: one sound for each thing done, and the music belongs to the screen.
+func _test_sounds() -> void:
+	var sounds := Sounds._instance
+	var heard: Array[StringName] = []
+	sounds.played.connect(func(sound: StringName) -> void: heard.append(sound))
+	_check(sounds._track == Sounds.Track.MENU, "the menu has its music")
+	_match._menu.open(MainMenu.Entry.FIGHT)
+	await _frames(10)
+	_check(heard.is_empty(), "a menu that opens is quiet (%s)" % [heard])
+	await _press(&"p1_right")
+	await _frames(10)
+	_check(heard == [&"menu_move"], "a step (%s)" % [heard])
+	await _press(&"p1_left")
+	await _frames(10)
+	heard.clear()
+	await _enter()
+	await _until(_match._select.is_active, 2.0)
+	await _frames(10)
+	_check(heard == [&"menu_confirm"], "going in (%s)" % [heard])
+	heard.clear()
+	await _press(&"p1_right")
+	await _frames(10)
+	_check(heard == [&"menu_move"], "a step through the animals (%s)" % [heard])
+	heard.clear()
+	await _press(&"p1_attack")
+	await _frames(10)
+	var voice := StringName(Sounds.VOICE + _match.roster[_match.slots[0].character].resource_path.get_file().get_basename())
+	_check(heard == [voice], "the chosen one answers (%s)" % [heard])
+	heard.clear()
+	await _press(&"p1_special")
+	await _frames(10)
+	_check(heard == [&"menu_confirm"], "back (%s)" % [heard])
+	_check(sounds._track == Sounds.Track.MENU, "still the same music")
+	_match.training = false
+	heard.clear()
+	await _start()
+	_check(sounds._track == Sounds.Track.FIGHT and sounds._turn == 1, "a fight has its own, and it was never heard on the way (%d)" % sounds._turn)
+	await _until(func() -> bool: return _match.simulation.phase == FightSimulation.Phase.FIGHT, 5.0)
+	await _frames(3)
+	_check(heard.count(&"countdown") == 3 and heard.count(&"go") == 1, "3, 2, 1, go (%s)" % [heard])
+	await _press(&"pause")
+	_check(sounds._track == Sounds.Track.FIGHT and get_tree().paused and sounds.can_process(), "a pause doesn't change it")
+
+
 func _test_options() -> void:
 	_match._menu.open(MainMenu.Entry.OPTIONS)
 	await _frames(2)
@@ -192,6 +236,12 @@ func _test_options() -> void:
 	_check(_focused() == options._shake and GameOptions.screen_shake, "the first option is chosen")
 	await _press(&"p1_attack")
 	_check(not GameOptions.screen_shake and options._shake._value.text == "Off", "a press changes it")
+	await _press(&"p1_down")
+	await _press(&"p1_left")
+	_check(is_equal_approx(GameOptions.music_volume, 0.6) and options._music._value.text == "60%", "the music is turned down")
+	await _press(&"p1_down")
+	await _press(&"p1_attack")
+	_check(options._effects._value.text == "Off" and AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Effects")), "and the effects off")
 	await _press(&"p1_down")
 	GameInput.tap_jump = GameInput.TapJump.AUTO
 	await _press(&"p1_left")

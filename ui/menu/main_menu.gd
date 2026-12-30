@@ -205,6 +205,7 @@ func go_in() -> void:
 	if _state != _State.BROWSING:
 		return
 	_stop()
+	Sounds.confirm()
 	_entered = _ENTRANCE
 	_state = _State.OPENING
 	_slices[entry].flash = 0.5
@@ -261,6 +262,7 @@ func _input(event: InputEvent) -> void:
 		MenuInput.Press.CHOOSE:
 			go_in()
 		MenuInput.Press.BACK:
+			Sounds.back()
 			left.emit()
 
 
@@ -311,6 +313,7 @@ func _choose(which: Entry) -> void:
 	if which == entry:
 		return
 	entry = which
+	Sounds.move()
 	_slices[entry].flash = 0.32
 
 #endregion

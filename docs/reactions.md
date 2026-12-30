@@ -21,6 +21,10 @@ flowchart LR
   ST --> KM[KeyframedFighterModel]
   ST --> SB[ShieldBubble]
   HT --> HUD[DamageMeter]
+  HT --> FS[FightSounds]
+  KO --> FS
+  ST --> FS
+  FS --> SO["Sounds<br/>(audio/)"]
   FX --> SP[EffectSprites]
   FX --> IL[ImpactLines]
   FX --> KD[KnockoutDouble]
@@ -69,3 +73,20 @@ off when it's chosen, and notices being poked.
 - One draw call for all sprites: 256 at most, the oldest make room. The atlas is `match/effects/effect_atlas.webp`, made by
   `tools/concept_art/effects.py`, which also prints the table for `EffectSprites.TILES`.
 - "Screen shake" in the options turns off shaking and the camera's jump. The rest stays.
+
+## Sounds
+
+`FightSounds` listens the way `FightEffects` looks: hits and knockouts from the signals, the rest by comparing with the
+last tick. A correction online can move something by a few frames, so the same sound of the same fighter within 6 ticks counts as one
+(`_test_fight_sounds` plays a match with and without replays and compares what was heard).
+
+| Heard | When |
+| --- | --- |
+| `hit_light`, `hit_heavy` | a hit; heavy if it tumbles, deeper still from 135 knockback; quieter for little damage |
+| the victim's voice | knocked out, always; launched from 135 knockback; about every third tumble; at most every 100 ticks |
+| `shield_hit`, `shield_break` | louder for more damage |
+| `swing`, `special` | 2 frames before each part of a move can hit, deeper for slow moves; a special as it starts |
+| `jump`, `land`, `dodge`, `slam` | a jump in the air is higher; `land` also for catching a ledge; `slam` for lying down hard and for the crate |
+| `countdown`, `go` | with the numbers of the `Announcer`; `go` is deeper at the end |
+| `hazard_warning`, `hazard_strike` | the stage's hazard, and the warning for the closing walls |
+| the winner's voice | 24 frames after the end |

@@ -19,6 +19,8 @@ const _TIPS: Array[Array] = [
 var _view := _View.LIST
 var _views: Array[Control] = [null, null, null]
 var _shake := OptionRow.new("Screen shake", "When somebody is hit hard, or knocked out")
+var _music := OptionRow.new("Music", "In the menus and in fights")
+var _effects := OptionRow.new("Sound effects", "Hits, buttons and animals")
 var _tap_jump := OptionRow.new("Tap jump", "Flicking the stick up jumps. Auto: not on keyboards")
 var _fullscreen := OptionRow.new("Fullscreen", "Nothing but animals")
 var _touch := OptionRow.new("Touch buttons", "How big they are, and where", true)
@@ -71,6 +73,7 @@ func _adjust(focused: Control, direction: Vector2i) -> bool:
 	if direction.x == 0 or not row or row == _touch or row == _controls:
 		return false
 	row.stepped.emit(direction.x)
+	Sounds.move()
 	return true
 
 
@@ -86,12 +89,22 @@ func _show_view(view: _View) -> void:
 
 func _refresh() -> void:
 	_shake.show_value("On" if GameOptions.screen_shake else "Off", GameOptions.screen_shake)
+	_music.show_value(_percent(GameOptions.music_volume), GameOptions.music_volume > 0.0)
+	_effects.show_value(_percent(GameOptions.effects_volume), GameOptions.effects_volume > 0.0)
 	_tap_jump.show_value(_TAP_JUMP[GameInput.tap_jump], GameInput.tap_jump != GameInput.TapJump.OFF)
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	_fullscreen.show_value("On" if full else "Off", full)
 	_touch.show_value("Arrange")
 	_controls.show_value("Show")
 	_size.show_value("%d%%" % roundi(GameOptions.touch_scale * 100.0))
+
+
+static func _percent(volume: float) -> String:
+	return "%d%%" % roundi(volume * 100.0) if volume > 0.0 else "Off"
+
+
+func _rows() -> Array[OptionRow]:
+	return [_shake, _music, _effects, _tap_jump, _fullscreen, _touch, _controls]
 
 
 func _notification(what: int) -> void:
@@ -111,15 +124,23 @@ func _build_list() -> Control:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override(&"separation", 12)
+	column.add_theme_constant_override(&"separation", 10)
 	row.add_child(column)
-	for option: OptionRow in [_shake, _tap_jump, _fullscreen, _touch, _controls]:
+	for option: OptionRow in _rows():
 		column.add_child(option)
 	# A phone's app always fills the screen.
 	_fullscreen.visible = not OS.has_feature("mobile")
 	_touch.visible = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or GameInput.device == GameInput.Device.TOUCH
 	_shake.stepped.connect(func(_by: int) -> void:
 		GameOptions.screen_shake = not GameOptions.screen_shake
+		_refresh())
+	_music.stepped.connect(func(by: int) -> void:
+		GameOptions.music_volume = GameOptions.step_volume(GameOptions.music_volume, by)
+		Sounds.apply_volumes()
+		_refresh())
+	_effects.stepped.connect(func(by: int) -> void:
+		GameOptions.effects_volume = GameOptions.step_volume(GameOptions.effects_volume, by)
+		Sounds.apply_volumes()
 		_refresh())
 	_tap_jump.stepped.connect(func(by: int) -> void:
 		GameInput.tap_jump = posmod(GameInput.tap_jump + by, _TAP_JUMP.size()) as GameInput.TapJump
@@ -188,8 +209,8 @@ func _build_controls() -> Control:
 
 func _layout_page(portrait: bool) -> void:
 	_list_gap.visible = not portrait
-	for row: OptionRow in [_shake, _tap_jump, _fullscreen, _touch, _controls]:
-		row.custom_minimum_size.y = 108.0 if portrait else 82.0
+	for row: OptionRow in _rows():
+		row.custom_minimum_size.y = 108.0 if portrait else 72.0
 	_device.visible = portrait
 	_tips.columns = 1 if portrait else 2
 	_show_device(_device.selected)

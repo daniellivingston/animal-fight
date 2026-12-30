@@ -247,6 +247,9 @@ func _run() -> void:
 		_test_reaction_data,
 		_test_reactions_change_nothing,
 		_test_reactions_once,
+		_test_fight_sounds,
+		_test_sound_files,
+		_test_volume_settings,
 		_test_contact_point,
 		_test_arrival,
 		_test_top_knockouts,
@@ -2193,6 +2196,90 @@ func _test_reactions_once() -> void:
 		simulation.stage.free()
 	_check(counts[0][0] >= 4 and counts[0][1] >= 4, "there were hits and knockouts (%s)" % [counts[0]])
 	_check(counts[0] == counts[1], "each is announced once, replayed or not (%s, %s)" % counts)
+
+
+## The sounds of a whole match: they leave it alone, what's to be heard is heard, and
+## frames that are replayed (as online) don't say anything twice.
+func _test_fight_sounds() -> void:
+	var ends: Array[Array] = []
+	var heard: Array[Dictionary] = []
+	for run in 3:
+		var count := {}
+		var sounds: Sounds = null
+		if run > 0:
+			sounds = Sounds.new()
+			root.add_child(sounds)
+			sounds.played.connect(func(sound: StringName) -> void: count[sound] = count.get(sound, 0) + 1)
+		var simulation := _simulation(CAT, BEAR, true)
+		await physics_frame
+		simulation.begin(MatchRules.new(2, 0))
+		var listener := FightSounds.new()
+		root.add_child(listener)
+		listener.setup(simulation)
+		var a := _random_inputs(31, 2400)
+		var b := _random_inputs(35, 2400, 1)
+		var states: Array[Array] = []
+		for frame in 2400:
+			states.append(simulation.save_state())
+			_step(simulation, a[frame], b[frame])
+			if run == 2 and frame % 6 == 5:
+				simulation.load_state(states[frame - 5])
+				for again in range(frame - 5, frame + 1):
+					_step(simulation, a[again], b[again])
+			if sounds:
+				listener.tick()
+				# Its clock is that of drawn frames.
+				sounds._frame += 1
+			# Right after a replay, or it would take it back.
+			if frame in [899, 1499]:
+				simulation.fighters[0].global_position.x = 90.0
+		ends.append(simulation.save_state())
+		heard.append(count)
+		listener.free()
+		if sounds:
+			sounds.free()
+		simulation.stage.free()
+	_check(ends[0] == ends[1], "listening leaves the fight alone (%s)" % _first_difference(ends[0], ends[1]))
+	_check(heard[1].get(&"countdown", 0) == 3 and heard[1].get(&"go", 0) == 2, "three counts, one go and one end (%s)" % heard[1])
+	_check(heard[1].get(&"knockout", 0) == 2, "each knockout is heard")
+	for sound: StringName in [&"swing", &"hit_light", &"jump", &"land", &"special"]:
+		_check(heard[1].get(sound, 0) > 0, "%s is heard" % sound)
+	_check(heard[1] == heard[2], "and the same when frames are replayed (%s, %s)" % [heard[1], heard[2]])
+
+
+## Every sound has a file, every file is used, and every animal has a voice.
+func _test_sound_files() -> void:
+	var files: Array[StringName] = []
+	for file in ResourceLoader.list_directory("res://audio/sfx/"):
+		files.append(StringName(file.get_basename()))
+	files.sort()
+	var levels: Array[StringName] = Sounds._LEVELS.keys()
+	levels.sort()
+	_check(files == levels, "the files are the sounds the game knows")
+	for data in _load_roster():
+		_check(StringName(Sounds.VOICE + data.resource_path.get_file().get_basename()) in files, "%s has a voice" % data.display_name)
+	for bus: StringName in [&"Music", &"Effects"]:
+		_check(AudioServer.get_bus_index(bus) > 0, "there's a bus for %s" % bus)
+
+
+func _test_volume_settings() -> void:
+	GameOptions.reset()
+	GameOptions.music_volume = GameOptions.step_volume(0.0, 3)
+	GameOptions.effects_volume = GameOptions.step_volume(1.0, 1)
+	_check(is_equal_approx(GameOptions.music_volume, 0.3) and GameOptions.effects_volume == 0.0, "after the loudest comes silence")
+	_check(GameOptions.step_volume(0.0, -1) == 1.0, "and the other way round")
+	Sounds.apply_volumes()
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Effects")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")), "the buses follow")
+	var config := ConfigFile.new()
+	GameOptions.save(config)
+	GameOptions.load_from(config)
+	_check(is_equal_approx(GameOptions.music_volume, 0.3) and GameOptions.effects_volume == 0.0, "the volumes are remembered")
+	config.set_value("options", "music_volume", "loud")
+	config.set_value("options", "effects_volume", 7.0)
+	GameOptions.load_from(config)
+	_check(GameOptions.music_volume == GameOptions._MUSIC_VOLUME and GameOptions.effects_volume == 1.0, "nonsense isn't")
+	GameOptions.reset()
+	Sounds.apply_volumes()
 
 
 ## A hit says where it landed: that's where the effects go off.
