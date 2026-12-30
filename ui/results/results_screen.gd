@@ -117,7 +117,7 @@ func _refresh_status() -> void:
 		_status.text = "The other player wants another round"
 	else:
 		_status.text = ""
-	_status.visible = _area.size.y <= _area.size.x or not _status.text.is_empty()
+	_status.visible = not _area.is_portrait() or not _status.text.is_empty()
 
 
 func _fill_table(simulation: FightSimulation, tags: Array[String]) -> void:
@@ -222,7 +222,7 @@ func _configure() -> void:
 	var screen := _area.size
 	if screen.x < 80.0:
 		return
-	var portrait := screen.y > screen.x
+	var portrait := _area.is_portrait()
 	for label: Label in [_name, _quip, _fight]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
@@ -246,7 +246,7 @@ func _hero_left() -> float:
 ## Let the table and any wrapped text set their height, then give the winner the rest.
 func _lay_out() -> void:
 	var screen := _area.size
-	if screen.y > screen.x:
+	if _area.is_portrait():
 		var width := screen.x - 40.0
 		_side.size = Vector2(width, _side.get_combined_minimum_size().y)
 		_side.position = Vector2(20.0, screen.y - 18.0 - _side.size.y)

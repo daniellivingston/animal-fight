@@ -10,6 +10,13 @@ func _ready() -> void:
 	_apply_safe_area()
 
 
+## A cutout can make a nearly square portrait window's usable area wider
+## than it is tall. Match the canvas orientation used by the camera and input.
+func is_portrait() -> bool:
+	var screen := get_viewport_rect().size
+	return screen.y > screen.x
+
+
 func _apply_safe_area() -> void:
 	if OS.has_feature("web"):
 		_apply_web_insets()

@@ -167,7 +167,10 @@ func _lay_out() -> void:
 		_write(_name, _shown.display_name, 42 if _portrait else _NAME_SIZE)
 	if _portrait:
 		# Stack the live animal between the player controls and its stats.
-		_words.zoom = clampf((size.x - 8.0) / _WORDS, 0.1, 1.0)
+		# On short screens leave space for the animal even with both browser bars.
+		var fit_width := (size.x - 8.0) / _WORDS
+		var fit_height := (size.y - 60.0) / 320.0
+		_words.zoom = clampf(minf(fit_width, fit_height), 0.1, 1.0)
 		_place_words(0.0)
 		_place_stand()
 		return

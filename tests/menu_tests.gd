@@ -543,7 +543,7 @@ func _test_portrait() -> void:
 	var wide_fov := _match._camera.fov
 	window.size = Vector2i(390, 844)
 	await _frames(4)
-	_check(window.content_scale_size == Vector2i(640, 960), "portrait uses the phone canvas")
+	_check(window.content_scale_size == Vector2i(640, 1024), "portrait uses the phone canvas")
 	_check(get_viewport().get_visible_rect().encloses(_match._title._notice.get_global_rect()), "the notice fits")
 	await _start_game(false)
 	var menu := _match._menu

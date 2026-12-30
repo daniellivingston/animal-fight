@@ -96,7 +96,7 @@ func _fit_window() -> void:
 	var pixels := window.size
 	if pixels.x <= 0 or pixels.y <= 0:
 		return
-	var design := Vector2i(640, 960) if pixels.y > pixels.x else Vector2i(1280, 720)
+	var design := Vector2i(640, 1024) if pixels.y > pixels.x else Vector2i(1280, 720)
 	# Changing the design size itself signals another resize.
 	if window.content_scale_size != design:
 		window.content_scale_size = design

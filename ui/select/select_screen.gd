@@ -528,7 +528,7 @@ func _place_scenery() -> void:
 	for picture: TextureRect in [_scenery, _scenery_before]:
 		if screen.y > screen.x:
 			# Keep the stage in view above the rules instead of cropping it to a sliver.
-			picture.size = Vector2(screen.x * 1.02, _stage_words.position.y + 104.0)
+			picture.size = Vector2(screen.x * 1.02, _area.position.y + _stage_words.position.y + 104.0)
 			picture.position = Vector2(screen.x * 0.01 * (sin(_time * 0.21) - 1.0), 0.0)
 			continue
 		picture.size = screen * 1.02
@@ -707,7 +707,7 @@ func _step_out() -> void:
 
 func _lay_out() -> void:
 	var screen := _area.size
-	var portrait := screen.y > screen.x
+	var portrait := _area.is_portrait()
 	var columns := _PHONE_COLUMNS if portrait else _COLUMNS
 	for grid: LeanGrid in [_fighter_grid, _stage_grid]:
 		grid.columns = columns
@@ -793,7 +793,7 @@ func _fit_stage_words() -> void:
 	var top := _stage_grid.position.y
 	if screen.x <= 2.0 * _MARGIN:
 		return
-	if screen.y > screen.x:
+	if _area.is_portrait():
 		var width := screen.x - 2.0 * _MARGIN
 		var needed := _stage_words.needed() / _stage_words.zoom
 		_stage_words.zoom = minf(1.1, width / maxf(needed.x, 1.0))
