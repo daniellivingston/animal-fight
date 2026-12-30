@@ -44,6 +44,7 @@ home = "Forests and tundra of the far north"
 wild_note = "The largest weasel on land. The Latin name means glutton, twice. Frost brushes right off its fur, which is why parkas were trimmed with it."
 color = Color(0.86, 0.52, 0.2, 1)
 win_line = "Went off without a hitch."
+trinket = &"wolverine"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

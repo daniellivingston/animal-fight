@@ -1,5 +1,5 @@
 """Writes a fighter's folder in fighters/roster/ from its moves, stats and baked model.   python export.py gorilla tiger"""
-import sys, os, shutil, importlib, numpy as np
+import sys, os, shutil, pickle, importlib, numpy as np
 ROOT = os.environ.get('GAME', os.path.abspath('../..'))
 from cast import FIGHTERS
 import visuals
@@ -60,6 +60,15 @@ detect_3d/compress_to=0
 STATIC = IMPORT.replace('meshes/create_shadow_meshes=true', 'meshes/create_shadow_meshes=false').replace('animation/import=true', 'animation/import=false')
 PAINT = 'res://fighters/effects/painted_prop.tres'; gd = lambda v: f'Color({", ".join(f"{c:g}" for c in v)})' if len(v) == 4 else f'Color({", ".join(f"{c:g}" for c in v)}, 1)'
 def scene(ext, sub, nodes): return '[gd_scene format=3]\n\n'+''.join(f'[ext_resource type="{t}" path="{p}" id="{i}"]\n' for i, (t, p) in ext.items())+''.join(sub)+''.join('\n'+q for q in nodes)
+LIDS = dict(gnocci=(.17,.16,.19)) # where white and black fur meet at the eye, an average would be grey
+def face(n):
+    """Where the eyes sit on the head bone in meters, and the colours of the fur around each (from above, turning to its side), for FighterEyes."""
+    m = pickle.load(open(f'mesh/{n}.pkl', 'rb')); r = pickle.load(open(f'mesh/{n}_rig.pkl', 'rb')); V, C = np.asarray(m['V']), np.asarray(m['C'])[:, :3]; out = []; fur = []
+    for e in m['eyes']:
+        c = np.array(e['c']); look = np.array(e['look'], float); look /= np.linalg.norm(look); up = np.array([0,1.,0])-look*look[1]; up /= np.linalg.norm(up); side = np.cross(up, look); out += [*((c-np.array(r['J'][e['bone']]))*r['k']), e['r']*r['k'], *e['look']]
+        for a in np.arange(8)*np.pi/4: near = C[np.argsort(np.linalg.norm(V-c-e['r']*(1.8*(np.cos(a)*up+np.sin(a)*side)+.3*look), axis=1))[:40]]; fur.append(np.median(near, 0))
+    if n in LIDS: fur = [LIDS[n]]*len(fur)
+    return f'eyes = PackedFloat32Array({", ".join(f"{v:.4g}" for v in out)})\nlids = PackedColorArray({", ".join(f"{v:.3g}" for c in fur for v in (*c, 1))})\n'
 def model(n, f, w):
     """The fighter's scene: its rigged body, then a node for everything visuals.py lists. Writes the scenes of its projectiles and copies the props, too."""
     P = f'res://fighters/roster/{n}/'; D = f'{ROOT}/fighters/roster/{n}'; vis, shots = visuals.of(n)
@@ -69,7 +78,7 @@ def model(n, f, w):
         s = dict(s); name = s.pop('name'); g = s.pop('glb', None); shade, quad, pars = s.pop('shader', None), s.pop('quad', None), s.pop('set', {}); more = ''.join(f'{k} = {f"Vector3{v}" if k == "tumble" else gd(v) if k == "drop_color" else val(v)}\n' for k, v in s.items())
         if shade: w(f'{name}.tscn', scene(dict(script=('Script','res://combat/projectile_model.gd'), paint=('Shader',f'res://fighters/effects/{shade}.gdshader')), [f'\n[sub_resource type="ShaderMaterial" id="paint"]\nshader = ExtResource("paint")\n'+''.join(f'shader_parameter/{k} = {gd(q) if isinstance(q, tuple) else q}\n' for k, q in pars.items()), f'\n[sub_resource type="QuadMesh" id="quad"]\nsize = Vector2({quad[0]}, {quad[1]})\n'], [f'[node name="{name.title()}" type="Node3D"]\nscript = ExtResource("script")\n'+more, '[node name="Model" type="MeshInstance3D" parent="."]\nmesh = SubResource("quad")\nmaterial_override = SubResource("paint")\n'])); continue
         w(f'{name}.tscn', scene(dict(script=('Script','res://combat/projectile_model.gd'), model=prop(g), paint=('Material',PAINT)), [], [f'[node name="{name.title()}" type="Node3D"]\nscript = ExtResource("script")\nmaterial = ExtResource("paint")\n'+more, f'[node name="Model" parent="." instance=ExtResource("model")]\n']))
-    ext = dict(script=('Script','res://fighters/keyframed_fighter_model.gd'), model=('PackedScene',f'{P}{n}.glb'), material=('Material',f'{P}{n}_material.tres')); sub = []; extra = ''.join(f'{k} = {v}\n' for k, v in f.get('model', {}).items())
+    ext = dict(script=('Script','res://fighters/keyframed_fighter_model.gd'), model=('PackedScene',f'{P}{n}.glb'), material=('Material',f'{P}{n}_material.tres')); sub = []; extra = ''.join(f'{k} = {v}\n' for k, v in f.get('model', {}).items())+face(n)
     nodes = [f'[node name="{n.title()}Model" type="Node3D"]\nscript = ExtResource("script")\nmaterial = ExtResource("material")\n'+extra, '[node name="Pivot" type="Node3D" parent="."]\nunique_name_in_owner = true\n', f'[node name="{n}" parent="Pivot" instance=ExtResource("model")]\n']
     if vis: ext['visual'] = ('Script','res://fighters/move_visual.gd')
     for v in vis:
@@ -94,7 +103,7 @@ def body(n, d, w, P, f):
 def data(n, f, w):
     """The fighter's own file. Its pictures come from tools/concept_art/portraits.py."""
     P = f'res://fighters/roster/{n}/{n}'
-    w(f'{n}.tres', f'[gd_resource type="Resource" script_class="FighterData" format=3]\n\n[ext_resource type="PackedScene" path="{P}_model.tscn" id="model"]\n[ext_resource type="Resource" path="{P}_moveset.tres" id="moveset"]\n[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]\n[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]\n[ext_resource type="Resource" path="res://ai/profiles/{f["cpu"]}.tres" id="cpu_profile"]\n[ext_resource type="Texture2D" path="{P}_head.webp" id="head"]\n[ext_resource type="Texture2D" path="{P}_hero.webp" id="hero"]\n\n[sub_resource type="Resource" id="fighter_stats"]\nscript = ExtResource("stats")\n'+props(f['stats']).replace('Vector2(','Vector2i(')+f'\n[resource]\nscript = ExtResource("data")\ndisplay_name = "{f["name"]}"\nspecies = "{f["species"]}"\ndescription = "{f["about"]}"\nlatin_name = "{f["latin"]}"\nhome = "{f["home"]}"\nwild_note = "{f["wild"]}"\ncolor = Color({", ".join(f"{c:g}" for c in f["color"])}, 1)\nwin_line = "{f["win"]}"\nhead = ExtResource("head")\nhero = ExtResource("hero")\n{"" if f.get("mirrors", True) else "hero_mirrors = false"+chr(10)}model_scene = ExtResource("model")\nstats = SubResource("fighter_stats")\nmoveset = ExtResource("moveset")\ncpu_profile = ExtResource("cpu_profile")\n')
+    w(f'{n}.tres', f'[gd_resource type="Resource" script_class="FighterData" format=3]\n\n[ext_resource type="PackedScene" path="{P}_model.tscn" id="model"]\n[ext_resource type="Resource" path="{P}_moveset.tres" id="moveset"]\n[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="data"]\n[ext_resource type="Script" path="res://fighters/fighter_stats.gd" id="stats"]\n[ext_resource type="Resource" path="res://ai/profiles/{f["cpu"]}.tres" id="cpu_profile"]\n[ext_resource type="Texture2D" path="{P}_head.webp" id="head"]\n[ext_resource type="Texture2D" path="{P}_hero.webp" id="hero"]\n\n[sub_resource type="Resource" id="fighter_stats"]\nscript = ExtResource("stats")\n'+props(f['stats']).replace('Vector2(','Vector2i(')+f'\n[resource]\nscript = ExtResource("data")\ndisplay_name = "{f["name"]}"\nspecies = "{f["species"]}"\ndescription = "{f["about"]}"\nlatin_name = "{f["latin"]}"\nhome = "{f["home"]}"\nwild_note = "{f["wild"]}"\ncolor = Color({", ".join(f"{c:g}" for c in f["color"])}, 1)\nwin_line = "{f["win"]}"\ntrinket = &"{f["trinket"]}"\nhead = ExtResource("head")\nhero = ExtResource("hero")\n{"" if f.get("mirrors", True) else "hero_mirrors = false"+chr(10)}model_scene = ExtResource("model")\nstats = SubResource("fighter_stats")\nmoveset = ExtResource("moveset")\ncpu_profile = ExtResource("cpu_profile")\n')
 if __name__ == '__main__' and sys.argv[1] == 'data':
     for n in sys.argv[2:] or FIGHTERS: data(n, FIGHTERS[n], lambda name, t: open(f'{ROOT}/fighters/roster/{n}/{name}', 'w').write(t))
     sys.exit()

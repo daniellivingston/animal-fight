@@ -7,6 +7,8 @@ var move_name := ""
 ## The attacker's move (see [Moveset]), or "" when it wasn't one of its own.
 var slot := &""
 var damage := 0.0
+## Where it touched, in units, for the effects. Infinite when nobody knows.
+var at := Vector2.INF
 var knockback := 0.0
 ## Launch angle before DI, in degrees.
 var angle := 0.0

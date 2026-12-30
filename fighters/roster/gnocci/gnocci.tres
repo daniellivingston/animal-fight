@@ -43,6 +43,7 @@ home = "Any café that opens late"
 wild_note = "Cats can't taste sugar: the gene for it is broken. So the espresso comes without. For the monocle, science has no explanation."
 color = Color(0.35, 0.52, 0.86, 1)
 win_line = "Grounds for dismissal."
+trinket = &"gnocci"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

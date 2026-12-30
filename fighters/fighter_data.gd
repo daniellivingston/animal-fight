@@ -15,6 +15,8 @@ extends Resource
 @export var color := Color.WHITE
 ## What the results screen says when it has won.
 @export var win_line := ""
+## What it sees when it's dizzy, and drops when it's knocked out: a tile of [constant EffectSprites.TILES].
+@export var trinket := &""
 ## A close-up of the head, for lists.
 @export var head: Texture2D
 ## The whole animal, looking right, for the select and results screens.

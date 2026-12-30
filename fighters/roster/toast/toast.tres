@@ -43,6 +43,7 @@ home = "Just above the breakfast table"
 wild_note = "Cats land on their feet, and toast lands on its buttered side. Tie one to the other and neither can land. This is known as the buttered cat paradox."
 color = Color(0.98, 0.78, 0.3, 1)
 win_line = "You're toast. I'm Toast."
+trinket = &"toast"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

@@ -47,6 +47,7 @@ home = "Coasts and rivers from India to Australia"
 wild_note = "The largest living reptile, with the hardest bite ever measured. The muscles that open the jaws, though, are so weak that a person can hold them shut."
 color = Color(0.52, 0.62, 0.28, 1)
 win_line = "Case closed."
+trinket = &"croc"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

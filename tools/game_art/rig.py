@@ -12,6 +12,7 @@ FOLD = np.array([[.93,0,.36],[.36,0,-.93],[0,1,0]], float); WING = dict(arm=(123
 
 class Rig:
     """limbs: name -> dict(chain=[upper, lower, (hock,) end], pole=vector, kind)"""
+    mid = 8.                                                                                      # height of the body's middle in units; the modules know better
     def __init__(s, n, limbs, base, spin_center, tail=()):
         d = pickle.load(open(f'mesh/{n}_rig.pkl', 'rb')); s.n, s.names, s.parent, s.k = n, d['names'], d['parent'], d['k']; s.J = {a: np.array(b, float) for a, b in d['J'].items()}; s.limbs, s.base, s.c, s.tail = limbs, base, np.array(spin_center, float), tail; s.anims = {}
         s.limb_bones = {b for l in limbs.values() for b in l['chain']}; s.late = set()
@@ -78,10 +79,23 @@ class Rig:
         s.b0 = s.norm(s.base)
         if callable(src): poses = [{**s.b0, **s.norm(src(i/length))} for i in range(length+1)]
         else: ks = [(f, e, {**s.b0, **s.norm(p)}) for f, e, p in src]; poses = [s.key(ks, i) for i in range(length+1)]
+        if name in ('hurt1','hurt2') and not callable(src): poses = s.recoil(poses, src[1][0])
         sol = [s.solve(p) for p in poses]
         if s.tail and tail: s.follow(sol, loop, tail, poses)
         for b, hang, stiff in s.flops: s.flop(sol, loop, b, np.array(hang, float), stiff)
         s.anims[name] = sol
+    def recoil(s, poses, hit):
+        """A blow, made of rubber: it whips past the pose of frame hit and wobbles back, the head last."""
+        lag = dict(hips=0, spine=0, chest=.5, neck=1.2, neck2=1.8, head=2.6, jaw=1., heado=1., six=2., seven=2.); peak, rest, n, out = poses[hit], poses[-1], len(poses)-1, []
+        for i, p in enumerate(poses):
+            q = dict(p)
+            for c in peak:
+                b = c.partition('.')[0]; d = peak[c]-s.dflt(c)
+                if (b not in lag and c != 'root.0') or not d or c[-1] == 'a': continue
+                big = 1. if b == 'jaw' else 1.35 if d > 0 or s.mid > 5. else 1.05; t = max(i-hit-lag.get(b, 0), 0)
+                q[c] = s.dflt(c)+(p.get(c, s.dflt(c))-s.dflt(c))*big if i <= hit else s.dflt(c)+d*big*np.exp(-t/6.5)*np.cos(t*.60)*(1-i/n)
+            out.append(q)
+        return out
     def follow(s, sol, loop, amt, poses):
         """The tail lags behind the hips and settles like a damped spring."""
         T = s.tail; n = len(sol); rest = [s.J[b]-s.J[a] for a, b in zip(T, T[1:])] or [np.array([-.12,-.05,0])]; rest.append(rest[-1]); st = None
@@ -106,6 +120,7 @@ class Rig:
     def tip(s, name, frame_, bone, off=(0,0,0)): R, X = s.anims[name][min(frame_, len(s.anims[name])-1)]; return (X[bone]+R[bone] @ np.array(off))*s.k
     # --- export
     def glb(s, path, fps=60):
+        import moods; moods.add(s)
         m = np.load(f'mesh/{s.n}_game.npz'); buf = bytearray(); views, acc = [], []
         def add(a, typ, comp, target=None, mm=False):
             while len(buf) % 4: buf.append(0)

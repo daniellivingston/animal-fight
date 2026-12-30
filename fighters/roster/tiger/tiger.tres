@@ -44,6 +44,7 @@ home = "Forests and grasslands of Asia"
 wild_note = "No two wear the same stripes, and the pattern is on the skin as well as the fur. Unlike most cats, it likes water and swims well."
 color = Color(0.96, 0.52, 0.12, 1)
 win_line = "Fearful, wasn't it?"
+trinket = &"tiger"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

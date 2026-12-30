@@ -244,6 +244,12 @@ func _run() -> void:
 		_test_special_motions,
 		_test_aimed_motion,
 		_test_ko_and_respawn,
+		_test_reaction_data,
+		_test_reactions_change_nothing,
+		_test_reactions_once,
+		_test_contact_point,
+		_test_arrival,
+		_test_top_knockouts,
 		_test_stage_list,
 		_test_boa,
 		_test_stage_hazards,
@@ -629,17 +635,25 @@ func _test_model_spins_in_place(data: FighterData) -> void:
 	var special := data.moveset.up_special
 	for facing: int in [1, -1]:
 		var worst := 0.0
-		var turned := 0.0
-		fighter.spawn(Vector3(0.0, 20.0, 0.0))
-		fighter.facing = facing
-		fighter.velocity_knockback = Vector2(facing * -2.0, 1.0)
-		fighter.change_state(HitstunState.new(fighter, 40, true))
-		for i in 40:
-			await _frames(1)
+		for flight: String in KeyframedFighterModel.Flight:
+			var turned := 0.0
+			fighter.spawn(Vector3(0.0, 20.0, 0.0))
+			fighter.facing = facing
 			fighter.sync_visuals()
-			worst = maxf(worst, (pivot.transform * middle).distance_to(middle))
-			turned = maxf(turned, absf(pivot.rotation.z))
-		_check(turned > 1.0 and worst < 0.01, "%s tumbles in place facing %d (turned %.1f, off by %.2f m)" % [data.display_name, facing, turned, worst])
+			var upright := pivot.basis.get_rotation_quaternion()
+			fighter.velocity_knockback = Vector2(facing * -2.0, 1.0)
+			# The frame decides how it flies.
+			fighter.frame_count = 400 + KeyframedFighterModel.Flight[flight]
+			fighter.change_state(HitstunState.new(fighter, 40, true))
+			worst = 0.0
+			for i in 40:
+				await _frames(1)
+				fighter.sync_visuals()
+				worst = maxf(worst, (pivot.transform * middle).distance_to(middle))
+				_check(i > 0 or (fighter.model as KeyframedFighterModel)._flight == KeyframedFighterModel.Flight[flight], "%s takes off as %s" % [data.display_name, flight])
+				turned = maxf(turned, upright.angle_to(pivot.basis.get_rotation_quaternion()))
+			var enough := turned < 2.0 if flight == "RUNNING" else turned > 2.0
+			_check(enough and worst < 0.01, "%s in a %s stays in place facing %d (turned %.1f, off by %.2f m)" % [data.display_name, flight, facing, turned, worst])
 		if special and special.motion_aim_speed > 0.0:
 			fighter.spawn(Vector3(0.0, 20.0, 0.0))
 			fighter.facing = facing
@@ -2091,6 +2105,172 @@ func _test_aimed_motion() -> void:
 		world.free()
 
 #endregion
+
+
+## Everybody has something to lose, and eyes to close.
+func _test_reaction_data() -> void:
+	for data in _load_roster():
+		var name := data.display_name
+		_check(EffectSprites.TILES.has(data.trinket), "%s drops something that's in the atlas (%s)" % [name, data.trinket])
+		var model := data.model_scene.instantiate() as KeyframedFighterModel
+		_check(model.eyes.size() >= 2 * FighterEyes.VALUES and model.lids.size() * FighterEyes.VALUES == model.eyes.size() * FighterEyes.COLORS, "%s has two eyes" % name)
+		model.free()
+
+
+## The effects watch a fight and never touch it: with them, without them, and with
+## the display updated or not, the simulation ends up in the same state.
+func _test_reactions_change_nothing() -> void:
+	var roster := _load_roster()
+	for run in 4:
+		var ends: Array[Array] = []
+		var most := 0
+		for watched: bool in [false, true]:
+			var simulation := _simulation(roster[run * 5 % roster.size()], roster[(run * 3 + 1) % roster.size()], true)
+			await physics_frame
+			simulation.begin(MatchRules.new(3, 7))
+			var effects := FightEffects.new()
+			var camera := FightCamera.new()
+			if watched:
+				simulation.stage.add_child(camera)
+				simulation.stage.add_child(effects)
+				camera.setup(simulation.stage, simulation.fighters)
+				effects.setup(simulation.fighters, simulation.stage, camera)
+			var a := _random_inputs(700 + run, 1500, 1)
+			var b := _random_inputs(800 + run, 1500, 2)
+			for frame in 1500:
+				_step(simulation, a[frame], b[frame])
+				if watched:
+					for fighter in simulation.fighters:
+						fighter.sync_visuals()
+					effects.tick()
+					most = maxi(most, effects.sprites.count())
+				if frame % 300 == 299:
+					simulation.fighters[frame % 2].global_position.x = 90.0
+			ends.append(simulation.save_state())
+			if not watched:
+				effects.free()
+				camera.free()
+			simulation.stage.free()
+		_check(ends[0] == ends[1], "effects leave the fight alone (%s)" % _first_difference(ends[0], ends[1]))
+		_check(most > 8 and most <= EffectSprites.CAPACITY, "and there was something to see (%d sprites)" % most)
+
+
+## Replayed frames repeat neither a hit nor a knockout on the screen.
+func _test_reactions_once() -> void:
+	var counts: Array[Array] = []
+	for rolling: bool in [false, true]:
+		var simulation := _simulation(CAT, BEAR, true)
+		await physics_frame
+		var seen := [0, 0]
+		for fighter in simulation.fighters:
+			fighter.hit_taken.connect(func(_info: HitInfo) -> void: seen[0] += 1)
+			fighter.knocked_out.connect(func(_fighter: Fighter) -> void: seen[1] += 1)
+		var a := _random_inputs(31, 1800, 1)
+		var b := _random_inputs(32, 1800, 2)
+		var states: Array[Array] = []
+		for frame in 1800:
+			states.append(simulation.save_state())
+			_step(simulation, a[frame], b[frame])
+			if rolling and frame % 6 == 5:
+				simulation.load_state(states[frame - 5])
+				for again in range(frame - 5, frame + 1):
+					_step(simulation, a[again], b[again])
+			if frame % 400 == 399:
+				simulation.fighters[0].global_position.x = 90.0
+		counts.append(seen)
+		simulation.stage.free()
+	_check(counts[0][0] >= 4 and counts[0][1] >= 4, "there were hits and knockouts (%s)" % [counts[0]])
+	_check(counts[0] == counts[1], "each is announced once, replayed or not (%s, %s)" % counts)
+
+
+## A hit says where it landed: that's where the effects go off.
+func _test_contact_point() -> void:
+	for facing: int in [1, -1]:
+		var world := _world()
+		var attacker := _add_fighter(world, BEAR, Vector3(-0.9 * facing, 0.0, 0.0), func(f: int) -> InputFrame:
+			var input := _input()
+			input.smash = f == 5
+			return input)
+		var victim := _add_fighter(world, CAT, Vector3(0.5 * facing, 0.0, 0.0), func(_f: int) -> InputFrame: return _input())
+		attacker.facing = facing
+		var hits: Array[HitInfo] = []
+		victim.hit_taken.connect(func(info: HitInfo) -> void: hits.append(info))
+		await _frames(60)
+		_check(hits.size() == 1 and hits[0].at.is_finite(), "the hit has a place")
+		if not hits.is_empty():
+			var at := hits[0].at
+			var body := Units.to_units(0.5) * facing
+			_check(absf(at.x - body) <= victim.stats.radius + 6.0 and at.y >= -1.0 and at.y <= victim.stats.height + 1.0,
+					"on the victim's body, facing %d (%s, body at %.1f)" % [facing, at, body])
+			_check((at.x - body) * facing <= 0.5, "on the side that was hit")
+		world.free()
+
+
+## The crates come with the countdown and leave with it, and a rewind puts everybody
+## back into theirs. The winner is told apart from the loser.
+func _test_arrival() -> void:
+	var simulation := _simulation(CAT, BEAR)
+	await physics_frame
+	simulation.begin(MatchRules.new(1, 7))
+	var first := simulation.fighters[0]
+	_check(first.arriving == 0 and Delivery.out_for(first) == -Delivery.OPEN, "the fight begins in a crate")
+	var early: Array
+	for i in FightSimulation.COUNTDOWN_FRAMES + 1:
+		if i == 30:
+			early = simulation.save_state()
+		_step(simulation, 0, 0)
+		if i < FightSimulation.COUNTDOWN_FRAMES - 1 and simulation.fighters[0].arriving < 0:
+			_check(false, "still arriving on frame %d of the countdown" % i)
+	_check(Delivery.OPEN + 60 < FightSimulation.COUNTDOWN_FRAMES, "everybody is out in time")
+	_check(first.arriving == -1 and Delivery.out_for(first) > 1000, "and nobody arrives during the fight")
+	var fighting := simulation.save_state()
+	simulation.load_state(early)
+	_check(first.arriving == simulation.phase_frame and first.arriving > 0, "rewinding shows the crates again")
+	simulation.load_state(fighting)
+	_check(first.arriving == -1, "and going on puts them away")
+	simulation.fighters[1].global_position.x = 90.0
+	for i in 5:
+		_step(simulation, 0, 0)
+	_check(simulation.phase == FightSimulation.Phase.OVER and first.cheering >= 0 and simulation.fighters[1].cheering == -1, "only the winner cheers")
+	simulation.stage.free()
+
+
+## Over the top, a double takes the bow: it's seen for less time than the real one is gone.
+func _test_top_knockouts() -> void:
+	var tiger := load(ROSTER_DIR + "tiger/tiger.tres") as FighterData
+	var simulation := _simulation(tiger, tiger)
+	await physics_frame
+	simulation.begin(MatchRules.endless())
+	var camera := FightCamera.new()
+	var effects := FightEffects.new()
+	simulation.stage.add_child(camera)
+	simulation.stage.add_child(effects)
+	camera.setup(simulation.stage, simulation.fighters)
+	effects.setup(simulation.fighters, simulation.stage, camera)
+	var victim := simulation.fighters[1]
+	var double := effects._doubles[1]
+	for falls in 2:
+		victim.falls = falls
+		victim.change_state(HitstunState.new(victim, 40, true))
+		victim.global_position = Vector3(1.0, 90.0, 0.0)
+		var shown := 0
+		var gone := 0
+		var finite := true
+		for i in 90:
+			_step(simulation, 0, 0)
+			victim.sync_visuals()
+			effects.tick()
+			await process_frame
+			gone += int(victim.state is KOState)
+			shown += int(double.visible)
+			finite = finite and double.global_transform.is_finite()
+		_check(shown > 20 and shown <= gone and finite, "knockout %d over the top: seen for %d frames, gone for %d" % [falls + 1, shown, gone])
+		_check(not double.visible, "and it leaves before the crate opens")
+		_step(simulation, 0, 0)
+		victim.spawn(Vector3.ZERO)
+	effects.clear()
+	_check(effects.sprites.count() == 0, "clearing takes everything off the screen")
+	simulation.stage.free()
 
 
 func _test_ko_and_respawn() -> void:

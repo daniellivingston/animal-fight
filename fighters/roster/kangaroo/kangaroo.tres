@@ -45,6 +45,7 @@ home = "Australia's dry inland"
 wild_note = "The largest marsupial. Hopping faster costs it hardly any more energy, because its tendons work as springs. At a walk, the tail serves as a fifth leg."
 color = Color(0.86, 0.42, 0.18, 1)
 win_line = "By leaps and pounds."
+trinket = &"kangaroo"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

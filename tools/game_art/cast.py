@@ -53,3 +53,5 @@ WILD = dict(
     gnocci=("Felis catus", "Any café that opens late", "Cats can't taste sugar: the gene for it is broken. So the espresso comes without. For the monocle, science has no explanation."),
     huss=("Rattus norvegicus", "Between six and seven", "Rats laugh when they're tickled, but so high that people can't hear it. So nobody can say whether this one laughs at its own joke."))
 for name, (latin, home, wild) in WILD.items(): FIGHTERS[name].update(latin=latin, home=home, wild=wild)
+# What goes round its head when it's dizzy: its picture from tools/concept_art/effects.py.
+for name in FIGHTERS: FIGHTERS[name]["trinket"] = name

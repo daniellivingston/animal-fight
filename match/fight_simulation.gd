@@ -58,6 +58,7 @@ func begin(p_rules: MatchRules) -> void:
 		fighter.reset_totals()
 	_place_fighters()
 	_enter(Phase.FIGHT if rules.is_endless() else Phase.COUNTDOWN)
+	_direct()
 
 
 ## Whether the result is in. Fighters no longer listen to their controllers.
@@ -103,6 +104,15 @@ func step() -> void:
 			fighter.leave_stage()
 	if phase == Phase.FIGHT:
 		_judge()
+	_direct()
+
+
+## Tells the models what the fighters are doing outside of the fight itself: they
+## arrive during the countdown, and the winner cheers. Follows from the phase, so it isn't saved.
+func _direct() -> void:
+	for i in fighters.size():
+		fighters[i].arriving = phase_frame if phase == Phase.COUNTDOWN and not sudden_death else -1
+		fighters[i].cheering = phase_frame if phase == Phase.OVER and i == winner else -1
 
 
 #region Phases
@@ -205,6 +215,7 @@ func load_state(state: Array) -> void:
 	sudden_death = progress[3] != 0
 	winner = progress[4]
 	_pose_blast_zone()
+	_direct()
 
 
 ## A number that two copies of a match agree on while their snapshots do.

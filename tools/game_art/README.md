@@ -19,6 +19,7 @@ python stage_sculpts.py g_ar_deck g_ar_plug          # the ground that fighters 
 
 - `<fighter>_moves.py`: every clip's poses plus the move data (frames, hitboxes, knockback). Frame `f` of a move is frame `f` of its clip, so the pose and the hitbox are written side by side.
 - `rig.py`: poses, two-bone IK, looping. `glbout.py`: static and skinned meshes to GLB. `cast.py` holds each fighter's stats, name, colour, CPU profile and `power` (scales the damage of all its moves).
+- `moods.py`: what each fighter does while it waits (`fidget`) and how it shows off (`flourish`); see [docs/reactions.md](../../docs/reactions.md).
 - `visuals.py` lists what a move shows besides the fighter (props, effects, another body), with a path for every frame. `props.py ball pat drop toaster pot stream venom shed fish nut` makes the props. `mog_moves.py` and `joey_moves.py` are the clips of bodies that only one move shows.
 - `scenes.py` reads a concept scene as data (what stands where, haze, lights, sky), so the stage in the game is the picture that was approved. `stage_specs.py` adds what the picture can't say: ledges, platforms, moving pieces, blast zone, camera, hazard, light levels. `stage_build.py` bakes light and haze into the scenery's vertex colours, textures the ground and writes the scene. `ship_stages.sh scene arctic` rewrites only the scene, which takes a second.
 - Those seven stages' `.tscn` and `.tres` files are generated too: change `stage_specs.py`, not the scenes.

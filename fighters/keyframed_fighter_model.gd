@@ -22,11 +22,18 @@ const RECOIL_FRAMES := 6.0
 ## Rising slower than this (units/frame) starts the falling clip.
 const FALL_SPEED := 0.3
 const TUMBLE_RATE := 0.26
+## How animals fly when they're launched. One of these is picked per flight.
+enum Flight { CARTWHEEL, HELICOPTER, SOMERSAULT, RUNNING }
+## Launched harder than this share of the hardest hit, nobody runs in the air anymore.
+const _RUN_AWAY := 0.62
+## Standing still for this long gets boring, and then again after as many frames.
+const FIDGET_AFTER := 420
+const _FIDGET_EVERY := 640
 ## Clips every model has, besides one per move slot.
 const STATE_CLIPS: Array[StringName] = [
 	&"idle", &"walk", &"run", &"brake", &"jumpsquat", &"jump", &"air_jump", &"fall", &"helpless", &"land",
 	&"crouch", &"shield", &"roll", &"spot_dodge", &"air_dodge", &"hurt1", &"hurt2", &"tumble", &"ko", &"getup",
-	&"dizzy", &"ledge_hang", &"ledge_climb", &"hold", &"held",
+	&"dizzy", &"ledge_hang", &"ledge_climb", &"hold", &"held", &"fidget", &"flourish",
 ]
 const _LOOPS: Array[StringName] = [
 	&"idle", &"walk", &"run", &"fall", &"helpless", &"crouch", &"shield", &"tumble", &"dizzy", &"ledge_hang",
@@ -45,6 +52,9 @@ const FADE_RATE := 0.08
 ## Bones that always show the camera their front, like the numerals of a fighter
 ## who wants to be read from both sides. They keep the lean the clip gives them.
 @export var bones_facing_camera: Array[StringName] = []
+## Where the eyes are, and the fur around them (see [FighterEyes]).
+@export var eyes: PackedFloat32Array = []
+@export var lids: PackedColorArray = []
 
 var _player: AnimationPlayer
 var _state_script: Script
@@ -60,6 +70,12 @@ var _waits: Dictionary[StringName, StringName] = {}
 var _skeleton: Skeleton3D
 var _presence := 1.0
 var _ghost: StandardMaterial3D
+var _face: FighterEyes
+var _head := -1
+## Middle between the eyes, from the joint of the head.
+var _eye_level := Vector3(0.0, 0.2, 0.0)
+var _flight := Flight.CARTWHEEL
+var _flying := false
 
 
 func _ready() -> void:
@@ -84,6 +100,71 @@ func _ready() -> void:
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			_waits[StringName(clip.trim_suffix(_WAIT))] = StringName(clip)
 	_player.play(&"idle")
+	_head = _skeleton.find_bone(&"head")
+	if not eyes.is_empty() and _head >= 0:
+		_face = FighterEyes.new(eyes, lids)
+		_face.bone_name = &"head"
+		_skeleton.add_child(_face)
+		_eye_level = Vector3(eyes[0], eyes[1], 0.0)
+
+
+func head_position() -> Vector3:
+	if _head < 0:
+		return super()
+	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(_head) * _eye_level)
+
+
+## Acts without a fight: shows [param frame] of [param clip], turned by [param yaw]
+## from facing right. Once per picture. A new clip fades in over [param blend] seconds.
+func perform(clip: StringName, frame: float, lids_closed := 0.0, yaw := 0.0, blend := 0.0) -> void:
+	if not _player.has_animation(clip):
+		clip = &"idle"
+	for visual in _visuals:
+		visual.visible = false
+	var fresh := _player.assigned_animation != clip
+	if _player.get_animation(clip).loop_mode == Animation.LOOP_LINEAR:
+		frame = fposmod(frame, _frames(clip))
+	_place(clip, frame, blend, fresh)
+	_pivot.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+	for bone in bones_facing_camera:
+		_face_camera(bone)
+	if _face:
+		_face.close(lids_closed)
+
+
+## Length of [param clip] in frames, or 0 if there's none.
+func length_of(clip: StringName) -> float:
+	return _frames(clip) if _player.has_animation(clip) else 0.0
+
+
+## Turns the head to look [param forward] with its crown [param up], both in the
+## space of this node. After [method perform].
+func look_along(forward: Vector3, up: Vector3) -> void:
+	var index := _skeleton.find_bone(&"head")
+	var here := global_basis.orthonormalized().inverse() * _skeleton.global_basis.orthonormalized()
+	var parent := here * _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(index)).basis.orthonormalized()
+	# At rest it looks along x.
+	var wanted := Basis(forward, up, forward.cross(up)) * here * _skeleton.get_bone_global_rest(index).basis.orthonormalized()
+	_skeleton.set_bone_pose_rotation(index, (parent.inverse() * wanted).get_rotation_quaternion())
+
+
+## The box around its joints as it stands now, in the space of this node.
+func bounds() -> AABB:
+	var here := _skeleton.transform
+	var node := _skeleton.get_parent_node_3d()
+	while node and node != self:
+		here = node.transform * here
+		node = node.get_parent_node_3d()
+	var box := AABB(here * _skeleton.get_bone_global_pose(0).origin, Vector3.ZERO)
+	for i in _skeleton.get_bone_count():
+		box = box.expand(here * _skeleton.get_bone_global_pose(i).origin)
+	return box
+
+
+## For a double that isn't really there.
+func stop_shadows() -> void:
+	for mesh in _meshes:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _pose(fighter: Fighter) -> void:
@@ -95,6 +176,7 @@ func _pose(fighter: Fighter) -> void:
 	if entered and state is HitstunState:
 		_hurt_clip = &"hurt2" if _hurt_clip == &"hurt1" else &"hurt1"
 	_track_jump(fighter, entered)
+	_take_off(fighter)
 
 	if state is AttackState:
 		if not _wait(fighter, state as AttackState):
@@ -144,7 +226,10 @@ func _pose(fighter: Fighter) -> void:
 	elif state is HitstunState and not fighter.is_tumbling():
 		_place(_hurt_clip, _hurt_frame(state as HitstunState), 0.0, entered)
 	elif fighter.is_tumbling():
-		_loop(fighter, &"tumble", 1.0, 0.03)
+		if _flight == Flight.RUNNING and _flying:
+			_loop(fighter, &"run", 2.4, 0.03)
+		else:
+			_loop(fighter, &"tumble", 1.0, 0.03)
 	elif state is AirState:
 		if (state as AirState).helpless:
 			_loop(fighter, &"helpless", 1.0, FALL_BLEND)
@@ -152,23 +237,34 @@ func _pose(fighter: Fighter) -> void:
 			_place(_jump_clip, fighter.frame_count - _jump_frame, 0.03, _jump_frame == fighter.frame_count)
 		else:
 			_loop(fighter, &"fall", 1.0, FALL_BLEND)
-	elif not _finish_recovery(fighter):
+	elif not _finish_recovery(fighter) and not _show_off(fighter):
 		_loop(fighter, &"idle", 1.0, 0.14)
 
 	# Tumbling spins about the middle of the body, not the feet. So does an aimed
 	# dash: its clip flies forward, and the body turns to where the stick pointed.
-	var spin := _tumble_angle(fighter)
+	var spin := _tumble_angle(fighter) if _flight != Flight.HELICOPTER else 0.0
 	var attack := state as AttackState
 	var aim := attack.aimed() if attack else Vector2.ZERO
 	if aim != Vector2.ZERO:
 		_yaw = _yaw_toward(fighter.facing if is_zero_approx(aim.x) else signi(roundi(signf(aim.x))))
 		spin = atan2(aim.y, absf(aim.x))
 	var middle := Vector3(0.0, Units.to_meters(fighter.stats.height) * 0.5, 0.0)
-	_pivot.rotation = Vector3(0.0, _yaw, spin)
-	_pivot.position = middle - _pivot.basis * middle + _hitlag_shake(fighter)
+	# Setting the rotation alone would keep the last frame's stretch.
+	_pivot.basis = Basis.from_euler(Vector3(0.0, _yaw, spin))
+	if _flying and _flight == Flight.HELICOPTER:
+		# Lies in the air and whirls about its own middle.
+		_pivot.basis = Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, _yaw + _tumble_angle(fighter) * 1.25)
+	_pivot.position = middle - _pivot.basis * middle
 	if state is GrabbedState:
 		_lie_in_grip(fighter, (state as GrabbedState).grabber, middle)
 	_pivot.visible = true
+	_come_out(fighter)
+	var stretch := BodySquash.measure(fighter)
+	if stretch.z != 0.0:
+		_pivot.transform = BodySquash.about(Vector3.ZERO if fighter.grounded else middle, stretch) * _pivot.transform
+	_pivot.position += _hitlag_shake(fighter)
+	if _face:
+		_face.close(_lids_closed(fighter))
 	for visual in _visuals:
 		if visual.sync(fighter, attack, _yaw):
 			_pivot.visible = false
@@ -301,13 +397,96 @@ func _loop(fighter: Fighter, clip: StringName, speed: float = 1.0, blend: float 
 	_player.advance(FRAME * speed if fighter.hitlag_frames == 0 else 0.0)
 
 
-func _tumble_angle(fighter: Fighter) -> float:
-	if fighter.is_tumbling() and not fighter.grounded:
-		if fighter.hitlag_frames == 0:
-			_spin += TUMBLE_RATE
-	else:
+## Chooses how to fly when a flight begins.
+func _take_off(fighter: Fighter) -> void:
+	var flying := fighter.is_tumbling() and not fighter.grounded
+	if flying and not _flying:
 		_spin = 0.0
-	return _spin
+		_flight = (fighter.state_entered % Flight.size()) as Flight
+		if _flight == Flight.RUNNING and BodySquash.force(fighter.last_hit) > _RUN_AWAY:
+			_flight = Flight.CARTWHEEL
+	_flying = flying
+
+
+## The faster it flies, the faster it turns.
+func _tumble_angle(fighter: Fighter) -> float:
+	if not _flying:
+		_spin = 0.0
+	elif fighter.hitlag_frames == 0:
+		var speed := fighter.velocity_self + fighter.velocity_knockback
+		var rate := TUMBLE_RATE * clampf(0.55 + speed.length() * 0.16, 0.6, 1.7)
+		# Heels over head, away from the hit. Somersaults go the other way round.
+		var way := -signf(speed.x) if absf(speed.x) > 0.3 else 1.0
+		if _flight == Flight.RUNNING:
+			return -way * 0.25 * signf(cos(_yaw))
+		_spin += rate * (-way if _flight == Flight.SOMERSAULT else way)
+	# Turned round, a body spins the other way on the screen.
+	return _spin * signf(cos(_yaw)) if _flight != Flight.HELICOPTER else _spin
+
+
+## Out of the crate with a hop, stretched like a cork from a bottle (see [Delivery]).
+func _come_out(fighter: Fighter) -> void:
+	var out := Delivery.out_for(fighter)
+	if out > 200:
+		return
+	if out < 0:
+		_pivot.visible = false
+		return
+	var tall := Units.to_meters(fighter.stats.height)
+	var hop := 0.0
+	if fighter.state is RespawnState:
+		hop = Delivery.height(fighter)
+		if fighter.stats.body_length > 0.0:
+			# The long ones sit up in their crate.
+			var ahead := 0.26 * Units.to_meters(fighter.stats.body_length) * fighter.facing
+			_pivot.transform = Transform3D(Basis(Vector3.BACK, 0.62 * fighter.facing), Vector3(ahead, 0.0, 0.0)) * _pivot.transform
+	var t := out / 16.0
+	hop += tall * 0.55 * 4.0 * t * (1.0 - t) if t < 1.0 else 0.0
+	_pivot.position.y += hop
+	var pop := 0.55 * exp(-out / 7.0) * cos(out * 0.55)
+	_pivot.transform = BodySquash.about(Vector3(0.0, hop, 0.0), Vector3(0.0, 1.0, pop)) * _pivot.transform
+
+
+## What there's time for while nothing happens: a bow on arrival, a victory lap
+## on the spot, and something to pass the time. Returns whether it does any of it.
+func _show_off(fighter: Fighter) -> bool:
+	if not fighter.state is IdleState and not fighter.state is RespawnState:
+		return false
+	var clip := &"flourish"
+	var at := -1.0
+	if fighter.cheering >= 0:
+		at = fmod(maxf(fighter.cheering - 12.0, 0.0), _frames(clip) + 26.0)
+	elif fighter.arriving >= 0 or fighter.state is RespawnState:
+		at = Delivery.out_for(fighter) - 6.0
+	elif fighter.state is IdleState and fighter.state.frame >= FIDGET_AFTER:
+		clip = &"fidget"
+		at = (fighter.state.frame - FIDGET_AFTER) % _FIDGET_EVERY
+	if at < 0.0 or at >= _frames(clip):
+		return false
+	_place(clip, at, 0.12, at < 1.0)
+	return true
+
+
+## How far its eyes are closed: it winces, blinks, and can hardly stay awake when it's dizzy.
+func _lids_closed(fighter: Fighter) -> float:
+	var state := fighter.state
+	if state is HitstunState:
+		return 1.0 if fighter.hitlag_frames > 0 or state.frame < 14 else 0.0
+	if state is KnockdownState or state is GrabReleaseState or state.state_name() == &"ShieldStun":
+		return 1.0
+	if state is ShieldBreakState and fighter.grounded:
+		return 0.6 + 0.4 * sin(state.frame * 0.09)
+	if state is GrabbedState:
+		return 1.0 if fighter.hitlag_frames > 0 else 0.0
+	if state is IdleState or state is CrouchState or state is RespawnState:
+		return 1.0 if blinks(fighter.frame_count + fighter.player_slot * 71) else 0.0
+	return 0.0
+
+
+## Whether an animal at ease has its eyes closed on this frame. Now and then it blinks twice.
+static func blinks(frame: int) -> bool:
+	var at := frame % 460
+	return at < 7 or at >= 170 and at < 177 or at >= 186 and at < 192 or at >= 330 and at < 338
 
 
 ## Length of a clip in frames.

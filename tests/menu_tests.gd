@@ -297,8 +297,10 @@ func _test_one_player() -> void:
 	await _press(&"p1_down")
 	_check(select._cards[0]._shown == _match.roster[6], "the card shows the fighter under the cursor")
 	_check(_match.slots[0].character == 0, "which isn't chosen yet")
+	await _test_living_animals(select)
 	await _press(&"p1_attack")
 	_check(_match.slots[0].character == 6, "attack chooses it")
+	_check(select._cards[0]._animal_view._act == LivingAnimal._Act.CHEER, "and it's pleased")
 	await _press(&"p1_left")
 	_check(select._cards[0]._shown == _match.roster[6] and select._cards[1]._shown == _match.roster[5], "then it's player 2's turn")
 	await _press(&"ui_accept")
@@ -333,6 +335,27 @@ func _test_one_player() -> void:
 	_match.open_select()
 	await _frames(2)
 	_check(select.visible and get_tree().paused and not _match._hud.visible, "quitting leads back to the select screen")
+
+
+## The animals on the cards are the models of the fight, and don't stand still.
+func _test_living_animals(select: SelectScreen) -> void:
+	for card in select._cards:
+		var animal := card._animal_view
+		_check(animal._model != null and animal._model.scene_file_path == card._shown.model_scene.resource_path, "%s stands there in person" % card._shown.display_name)
+	var animal: LivingAnimal = select._cards[0]._animal_view
+	await _frames(30)
+	_check(animal.modulate.a == 1.0 and animal._landed and absf(animal._model.position.y) < 0.001, "it has hopped in")
+	_check(animal.get_global_rect().grow(1.0).encloses(select._cards[0]._stand.get_global_rect()), "with room for a jump")
+	var before := animal._at
+	await _frames(10)
+	_check(animal._act == LivingAnimal._Act.IDLE and animal._at > before, "it breathes")
+	animal._next = 0.0
+	await _frames(3)
+	_check(animal._act == LivingAnimal._Act.FIDGET, "gets restless")
+	await _until(func() -> bool: return animal._act == LivingAnimal._Act.IDLE, 6.0)
+	_check(animal._act == LivingAnimal._Act.IDLE and animal._next > animal._clock, "and calms down again")
+	var models := animal._world.find_children("*", "KeyframedFighterModel", false, false).size()
+	_check(models == 1, "whoever was there before has left (%d there)" % models)
 
 
 func _test_rules() -> void:
@@ -447,6 +470,8 @@ func _test_touch() -> void:
 	await _tap(select._fighter_tiles[15])
 	_check(_match.slots[0].character == 9 and _match.slots[1].character == 15, "two taps choose both fighters")
 	await _tap(select._cards[0]._stand)
+	var poked := select._cards[0]._animal_view
+	_check(poked._poked > 0.0 and poked._lids_closed() == 1.0, "which notices the finger")
 	await _tap(select._fighter_tiles[2])
 	_check(_match.slots[0].character == 2 and _match.slots[1].character == 15, "tapping a fighter's card changes that one")
 	await _tap(select._cards[1]._level.get_child(2) as Control)

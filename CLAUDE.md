@@ -2,7 +2,7 @@
 
 Godot 4.7.2 + GDScript, Smash Bros-style platform fighter, desktop + mobile + web (touch is first-class).
 Architecture and layout are in README.md; ported mechanics in docs/physics.md; stats in docs/fighter-stats.md;
-CPU players in docs/ai.md; online play in docs/netcode.md.
+CPU players in docs/ai.md; online play in docs/netcode.md; how hits, shields and knockouts look in docs/reactions.md.
 
 ## Commands
 - Godot binary: `/Applications/Godot.app/Contents/MacOS/Godot`
@@ -61,6 +61,9 @@ CPU players in docs/ai.md; online play in docs/netcode.md.
 - Tests measure with the fighters in `tests/fixtures/` (Cat has Mario's stats), so tuning the roster doesn't break them. Don't use those in the game.
 - Unshaded painted shaders must write `OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2))` to `ALBEDO`: vertex colours are sRGB.
 - Models are visual only. `KeyframedFighterModel` places one-shot clips by state frame (move frame f = clip frame f). Never read animation state in gameplay. Props and effects of a move are `MoveVisual` nodes beside the model, listed in `tools/game_art/visuals.py`: placed by state frame too, no timers or tweens.
+- Reactions (`match/effects/`, `BodySquash`, `FighterEyes`, `ShieldBubble`, HUD) never touch the simulation. What happens once comes from `Fighter.hit_taken`/`knocked_out`, never from comparing percent or falls; what lasts is derived from the state each tick. `Fighter.arriving`/`cheering` are set from the phase for the models and not saved.
+- New sprites go into `tools/concept_art/effects.py` (`ship`), then into `EffectSprites.TILES`. Don't add particle nodes: everything goes through `EffectSprites`, one draw call. Every animal has a trinket in it, and a `fidget` and a `flourish` in `moods.py`. No comic lettering and no symbols for eyes: reactions are acted by the bodies.
+- An animal on a menu is a `LivingAnimal`, or a real `Fighter` if it has to do moves (`GuideStage`); both light it with `AnimalWorld`.
 - Static typing everywhere; tabs; `##` doc comments on public API. Avoid naming enums after
   native classes (e.g. `Button`): GDScript rejects it.
 - Commit `*.uid` files; `.godot/` and `build/` are ignored.

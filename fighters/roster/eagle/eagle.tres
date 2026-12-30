@@ -47,6 +47,7 @@ home = "Mountains across the northern half of the world"
 wild_note = "Dives at more than 240 kilometres an hour. Pairs come back to the same nests for years and keep adding to them; one in Scotland grew over four metres deep."
 color = Color(0.88, 0.68, 0.24, 1)
 win_line = "No contest. Pure talon."
+trinket = &"eagle"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

@@ -55,6 +55,7 @@ home = "Rainforests of Central Africa"
 wild_note = "Beats its chest with cupped hands, not fists, and the sound carries about a kilometre. Builds itself a fresh bed of leaves nearly every evening."
 color = Color(0.42, 0.62, 0.72, 1)
 win_line = "Every cloud had it coming."
+trinket = &"gorilla"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

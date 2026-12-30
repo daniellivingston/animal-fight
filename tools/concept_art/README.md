@@ -19,6 +19,11 @@ python title.py render        # the tiger and the eagle of the title screen
 python title.py ship ../..    # puts all of it into the game
 ```
 
+```sh
+python effects.py render star ring   # tiles for the fight's effects: puffs, planks, balloons, everyone's trinket
+python effects.py ship ../..         # packs them into match/effects/effect_atlas.webp and prints EffectSprites.TILES
+```
+
 - `logo.py` prints where each part of the logo is; `ui/title/title_screen.gd` has the same numbers in `_PARTS`.
 - `sculpt.py`: signed-distance sculpting, brush-dab painting. `kit.py`: foliage, mountains, haze, skies, compositing.
 - `render.py` runs inside Blender. `paintfx.py` is the painterly filter.

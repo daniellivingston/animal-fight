@@ -56,6 +56,7 @@ home = "Savannah and scrub of eastern and southern Africa"
 wild_note = "Not black at all but grey, like the white rhino, which isn't white. The pointed upper lip picks leaves like a finger. The horn is keratin, the stuff of fingernails."
 color = Color(0.58, 0.6, 0.66, 1)
 win_line = "Point taken."
+trinket = &"rhino"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

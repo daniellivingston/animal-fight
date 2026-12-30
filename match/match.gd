@@ -56,6 +56,7 @@ var ai_world: AiWorld
 ## Whoever plays online uses the controls of player 1, on either side.
 var _local_controls := PlayerController.new(1)
 var _projectiles := ProjectileViews.new()
+var _effects := FightEffects.new()
 # The entry of [member stages] that [member stage] was made from.
 var _stage_data: StageData
 ## Null, unless it's what the player sees.
@@ -86,7 +87,7 @@ var _borrowed_select: Array[int] = []
 func _ready() -> void:
 	_default_slots()
 	load_settings()
-	for node: Node in [_projectiles, _closing_walls, _select, _results, _versus, _menu]:
+	for node: Node in [_projectiles, _effects, _closing_walls, _select, _results, _versus, _menu]:
 		add_child(node)
 	var ai_debug := AiDebugDraw.new()
 	add_child(ai_debug)
@@ -202,10 +203,10 @@ func _create_fighters(players: Array[PlayerSlot]) -> void:
 		fighter.name = "P%d" % (i + 1)
 		_fighters_root.add_child(fighter)
 		fighters.append(fighter)
-		fighter.knocked_out.connect(_burst)
 		fighter.hit_taken.connect(_camera.feel_hit)
 	_hud.setup(simulation, players, training and not is_online())
 	_closing_walls.setup(simulation)
+	_effects.setup(fighters, stage, _camera)
 
 
 ## Starts over on the same stage, with new choices by the CPUs.
@@ -221,6 +222,7 @@ func _begin(by: MatchRules) -> void:
 	simulation.begin(by)
 	for fighter in fighters:
 		fighter.sync_visuals()
+	_effects.reset()
 
 
 ## Gives each fighter the controller its slot asks for. Humans take the Input
@@ -294,6 +296,7 @@ func _physics_process(_delta: float) -> void:
 	for fighter in fighters:
 		fighter.sync_visuals()
 	_projectiles.sync(fighters)
+	_effects.tick()
 	if stage.hazard:
 		stage.hazard.sync_visuals()
 	ai_world.capture()
@@ -552,6 +555,8 @@ func _tick_online() -> void:
 		if advanced or corrections[i] != Vector3.ZERO:
 			fighters[i].sync_visuals()
 	_projectiles.sync(fighters)
+	if advanced:
+		_effects.tick()
 	if stage.hazard and advanced:
 		stage.hazard.sync_visuals()
 	_watch_end()
@@ -612,11 +617,3 @@ static func toggle_fullscreen() -> void:
 	var fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fullscreen else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
-
-func _burst(fighter: Fighter) -> void:
-	var bounds := stage.camera_bounds
-	var p := fighter.global_position
-	var at := Vector3(clampf(p.x, bounds.position.x, bounds.end.x),
-			clampf(p.y, bounds.position.y, bounds.end.y), 0.0)
-	KOBurst.spawn(self, at, fighter.data.color)
-	_camera.shake(FightCamera.KNOCKOUT_SHAKE)

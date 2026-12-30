@@ -43,6 +43,7 @@ home = "Rainforests of New Guinea and northeastern Australia"
 wild_note = "The inner toe carries a dagger up to twelve centimetres long. The call is so deep that it's felt more than heard. The father raises the chicks alone."
 color = Color(0.16, 0.52, 0.86, 1)
 win_line = "You're beat."
+trinket = &"cassowary"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

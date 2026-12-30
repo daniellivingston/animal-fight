@@ -43,6 +43,7 @@ home = "Forests from India to Southeast Asia"
 wild_note = "Not one of the true cobras, and it mostly eats other snakes. It can raise a third of its body and look a person in the eye. No other snake is known to build a nest."
 color = Color(0.8, 0.74, 0.26, 1)
 win_line = "Fangs for coming."
+trinket = &"cobra"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

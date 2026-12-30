@@ -90,6 +90,8 @@ func open(p_mode: Mode, p_page: Page = Page.FIGHTERS, p_can_go_back: bool = fals
 		_match.slots[1].kind = PlayerSlot.Kind.CPU
 	_backdrop.paint(_ground(0), _ground(1), _split(), 0.0)
 	_show_page(p_page)
+	for card in _cards:
+		card.greet()
 
 
 func close() -> void:
@@ -223,6 +225,7 @@ func _pick(side: int, index: int) -> void:
 		_go_on_from_grid()
 	_repaint()
 	_refresh()
+	_cards[side].cheer()
 
 
 ## Both are chosen: a keyboard or gamepad continues with the button that goes on.
@@ -490,6 +493,7 @@ func _build() -> void:
 func _build_top() -> Control:
 	var bar := HBoxContainer.new()
 	bar.custom_minimum_size.y = 58.0
+	bar.z_index = 1
 	_heading = Look.title("", 38, Look.CREAM, 12)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -1,7 +1,7 @@
 class_name FighterCard
 extends VBoxContainer
 ## One side of the select screen: who plays (human, CPU, dummy, and how strong),
-## and the chosen fighter, large, with its name and how it plays.
+## and the chosen fighter, large and alive, with its name and how it plays.
 
 ## Clicked or tapped: this side wants to choose.
 signal picked
@@ -18,14 +18,13 @@ var active := false:
 var _tag := Button.new()
 var _kind: Button
 var _level := Stepper.new(50.0, 50.0)
-var _hero := TextureRect.new()
+var _animal_view := LivingAnimal.new()
 var _stand := Control.new()
 var _name: Label
 var _animal: Label
 var _style: Label
 var _shown: FighterData
 var _player_name := ""
-var _tween: Tween
 
 
 func _init(p_side: int) -> void:
@@ -36,6 +35,8 @@ func _init(p_side: int) -> void:
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 6)
+	# Whoever jumps, jumps behind it.
+	row.z_index = 1
 	add_child(row)
 	_tag.add_theme_font_size_override(&"font_size", 24)
 	_tag.custom_minimum_size = Vector2(58.0, 54.0)
@@ -53,12 +54,9 @@ func _init(p_side: int) -> void:
 	_stand.mouse_filter = Control.MOUSE_FILTER_STOP
 	_stand.gui_input.connect(_on_stand_input)
 	add_child(_stand)
-	_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stand.add_child(_hero)
-	_stand.resized.connect(func() -> void: _hero.size = _stand.size)
+	_animal_view.to_left = side == 1
+	_stand.add_child(_animal_view)
+	_stand.resized.connect(func() -> void: _animal_view.stand_in(Rect2(Vector2.ZERO, _stand.size)))
 
 	var align := HORIZONTAL_ALIGNMENT_LEFT if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 	_name = Look.title("", 46, Look.CREAM, 12)
@@ -73,7 +71,7 @@ func _init(p_side: int) -> void:
 	resized.connect(_fit_text)
 
 
-## Shows [param data]. A new fighter walks in from the side.
+## Shows [param data]. A new fighter hops in.
 func show_fighter(data: FighterData) -> void:
 	if data == _shown:
 		return
@@ -81,13 +79,17 @@ func show_fighter(data: FighterData) -> void:
 	_name.text = data.display_name
 	_animal.text = data.kind()
 	_style.text = data.style()
-	_hero.texture = data.hero
-	_hero.flip_h = side == 1 and data.hero_mirrors
-	if _tween:
-		_tween.kill()
-	_tween = create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	_tween.tween_property(_hero, ^"position:x", 0.0, 0.22).from(-90.0 if side == 0 else 90.0)
-	_tween.tween_property(_hero, ^"modulate:a", 1.0, 0.16).from(0.0)
+	_animal_view.show_animal(data)
+
+
+## The one shown was chosen, and it's flattered.
+func cheer() -> void:
+	_animal_view.cheer()
+
+
+## Lets the one shown hop in once more, when the screen opens.
+func greet() -> void:
+	_animal_view.hop_in()
 
 
 ## Who plays this side: "Human", "CPU" or "Dummy", and the CPU's level (0 hides it).
@@ -120,4 +122,5 @@ func _refresh_tag() -> void:
 func _on_stand_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		_animal_view.poke()
 		picked.emit()

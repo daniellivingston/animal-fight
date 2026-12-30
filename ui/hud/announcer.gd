@@ -7,6 +7,9 @@ extends Control
 const _COUNT := 45
 const _GO_FRAMES := 50
 const _WARNING_FRAMES := 110
+const _MIDDLE := 0.42
+## Above the winner, who has something to celebrate.
+const _ABOVE := 0.17
 
 var simulation: FightSimulation
 
@@ -14,6 +17,8 @@ var _text := ""
 var _color := Look.CREAM
 var _age := 0
 var _size := 150
+## Its middle, from the top to the bottom of the screen: 0 to 1.
+var _height := _MIDDLE
 
 
 func _init() -> void:
@@ -29,6 +34,7 @@ func _process(_delta: float) -> void:
 
 func _read() -> void:
 	_text = ""
+	_height = _MIDDLE
 	if not simulation:
 		return
 	var frame := simulation.phase_frame
@@ -54,7 +60,8 @@ func _read() -> void:
 			else:
 				_say("Sudden death", Look.ALERT, 120, frame - half)
 		FightSimulation.Phase.OVER:
-			_say("Time!" if simulation.time_left() == 0 and not simulation.sudden_death else "Game!", Look.AMBER, 210, frame)
+			_say("Time!" if simulation.time_left() == 0 and not simulation.sudden_death else "Game!", Look.AMBER, 130, frame)
+			_height = _ABOVE
 
 
 func _say(text: String, color: Color, font_size: int, age: int) -> void:
@@ -70,7 +77,7 @@ func _draw() -> void:
 	# Lands from large to normal in a few frames.
 	var scale := 1.0 + 0.9 * pow(1.0 - clampf(_age / 9.0, 0.0, 1.0), 2.0)
 	var width := Look.FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size).x
-	draw_set_transform(Vector2(size.x * 0.5, size.y * 0.42), deg_to_rad(-3.0), Vector2.ONE * scale)
+	draw_set_transform(Vector2(size.x * 0.5, size.y * _height), deg_to_rad(-3.0), Vector2.ONE * scale)
 	var at := Vector2(-width * 0.5, _size * 0.3)
 	draw_string_outline(Look.FONT, at, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, _size / 5, Look.INK)
 	draw_string(Look.FONT, at, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, _color)

@@ -52,6 +52,11 @@ func flash() -> void:
 	_flash_frames = 4
 
 
+## Where the head is in the world, for whatever goes around it.
+func head_position() -> Vector3:
+	return _pivot.global_position + Vector3(0.0, 1.5, 0.0)
+
+
 ## Poses the model for the fighter's current frame. Called once per simulation frame.
 func sync(fighter: Fighter) -> void:
 	_yaw = lerp_angle(_yaw, _yaw_toward(fighter.facing), TURN_RATE)
@@ -106,11 +111,15 @@ func _tumble_spin(fighter: Fighter) -> float:
 	return _spin
 
 
-## Small random shake while [param fighter] is frozen in hitlag after being hit.
+## Rattles to and fro along the hit while [param fighter] is frozen by it, less and less.
 func _hitlag_shake(fighter: Fighter) -> Vector3:
-	if fighter.hitlag_frames > 0 and fighter.state is HitstunState:
-		return Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * HITLAG_SHAKE
-	return Vector3.ZERO
+	var info := fighter.last_hit
+	if fighter.hitlag_frames <= 0 or not info or not (fighter.state is HitstunState or info.shielded and fighter.is_shielding()):
+		return Vector3.ZERO
+	var way := Vector2.RIGHT if info.shielded else Vector2.from_angle(deg_to_rad(info.angle))
+	var left := clampf(float(fighter.hitlag_frames) / maxi(info.hitlag, 1), 0.0, 1.0)
+	var side := 1.0 if fighter.hitlag_frames % 4 < 2 else -1.0
+	return Vector3(way.x, way.y, 0.0) * side * left * HITLAG_SHAKE * (0.7 + 2.0 * BodySquash.force(info))
 
 
 func _apply_overlay(fighter: Fighter) -> void:

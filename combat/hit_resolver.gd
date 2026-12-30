@@ -37,7 +37,7 @@ static func resolve(fighters: Array[Fighter], damage_multiplier: float) -> void:
 					hits.append(hit)
 
 	for hit in hits:
-		_apply(hit["attacker"], hit["attack"], hit["victim"], hit["hitbox"], hit["shield"], damage_multiplier)
+		_apply(hit["attacker"], hit["attack"], hit["victim"], hit["hitbox"], hit["shield"], hit["at"], damage_multiplier)
 	for shot in shots:
 		_apply_projectile(shot["owner"], shot["projectile"], shot["victim"], shot["shield"], damage_multiplier)
 	for grab in grabs:
@@ -71,6 +71,7 @@ static func hit_by_stage(hitbox: ActiveHitbox, facing: int, hazard_name: String,
 	info.attacker_name = hazard_name
 	info.move_name = "hazard"
 	info.damage = data.damage * damage_multiplier
+	info.at = hit["at"]
 	if hit["shield"]:
 		info.shielded = true
 		info.hitlag = SmashFormulas.hitlag_frames(data.damage, data.hitlag_multiplier, false, true)
@@ -187,19 +188,25 @@ static func _first_contact(hitboxes: Array[ActiveHitbox], victim: Fighter) -> Di
 		if hitbox.data.grab:
 			reach *= 1.0 if victim.grounded else SmashFormulas.GRAB_AIRBORNE_SCALE
 			if victim.can_be_grabbed() and _segment_distance(hitbox.from, hitbox.to, hurt[0], hurt[1]) <= reach + hurt_radius:
-				return {"hitbox": hitbox.data, "shield": false}
+				return {"hitbox": hitbox.data, "shield": false, "at": hitbox.to}
 			continue
 		if shield.z > 0.0 and _segment_point_distance(hitbox.from, hitbox.to, Vector2(shield.x, shield.y)) <= reach + shield.z:
-			return {"hitbox": hitbox.data, "shield": true}
+			return {"hitbox": hitbox.data, "shield": true, "at": _touching(hitbox, Vector2(shield.x, shield.y), Vector2(shield.x, shield.y), shield.z)}
 		if _segment_distance(hitbox.from, hitbox.to, hurt[0], hurt[1]) <= reach + hurt_radius:
-			return {"hitbox": hitbox.data, "shield": false}
+			return {"hitbox": hitbox.data, "shield": false, "at": _touching(hitbox, hurt[0], hurt[1], hurt_radius)}
 	return {}
+
+
+## Where [param hitbox] meets the skin of the pill from [param a] to [param b]. Only for show.
+static func _touching(hitbox: ActiveHitbox, a: Vector2, b: Vector2, radius: float) -> Vector2:
+	var axis := Geometry2D.get_closest_point_to_segment(hitbox.to, a, b)
+	return axis + (hitbox.to - axis).limit_length(radius * 0.8)
 
 
 # The attack is captured at detection time: in a trade, the attacker may already
 # be in hitstun from the other hit when this one is applied.
 static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitbox: HitboxData,
-		on_shield: bool, damage_multiplier: float) -> void:
+		on_shield: bool, at: Vector2, damage_multiplier: float) -> void:
 	attack.mark_hit(victim, hitbox.group)
 	var stale := attack.use_staleness(on_shield)
 	var base_damage := attack.damage_of(hitbox) * attack.use_boost() * attacker.power() * victim.frailty()
@@ -209,6 +216,7 @@ static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitb
 	info.attacker_name = attacker.data.display_name
 	info.move_name = attack.move.display_name
 	info.slot = attack.slot
+	info.at = at
 	info.stale_multiplier = stale
 	info.damage = base_damage if hitbox.exact_damage else base_damage * stale * damage_multiplier
 
@@ -244,6 +252,7 @@ static func _apply_projectile(owner: Fighter, shot: Projectile, victim: Fighter,
 	info.attacker_name = owner.data.display_name
 	info.move_name = shot.maker.moveset.get_move(shot.slot).display_name
 	info.slot = shot.slot if own else &""
+	info.at = shot.position
 	info.stale_multiplier = stale
 	info.damage = base_damage if data.exact_damage else base_damage * stale * damage_multiplier
 	if on_shield:

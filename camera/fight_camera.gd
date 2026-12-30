@@ -26,6 +26,7 @@ var _center := Vector2(0.0, 2.0)
 var _distance := 18.0
 var _shake := 0.0
 var _shake_time := 0.0
+var _punch := 0.0
 
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func setup(stage: Stage, targets: Array[Fighter]) -> void:
 	_center = Vector2(goal.x, goal.y)
 	_distance = goal.z
 	_shake = 0.0
+	_punch = 0.0
 	_apply()
 
 
@@ -47,6 +49,21 @@ func setup(stage: Stage, targets: Array[Fighter]) -> void:
 func shake(strength: float) -> void:
 	if GameOptions.screen_shake:
 		_shake = maxf(_shake, strength)
+
+
+## Jumps closer by the share [param strength] for a moment. Counts as shaking.
+func punch(strength: float) -> void:
+	if GameOptions.screen_shake:
+		_punch = maxf(_punch, strength)
+
+
+## What it sees at the depth [param z], in meters.
+func view_at(z: float) -> Rect2:
+	var half := tan(deg_to_rad(fov) / 2.0) * (_distance - z)
+	var picture := get_viewport().get_visible_rect().size
+	var size := Vector2(half * 2.0 * picture.x / maxf(picture.y, 1.0), half * 2.0)
+	# It looks down a little, so what's farther away is lower.
+	return Rect2(Vector2(_center.x, _center.y + tan(deg_to_rad(pitch_degrees)) * z) - size / 2.0, size)
 
 
 ## Shakes with a hard hit. For [signal Fighter.hit_taken].
@@ -63,6 +80,7 @@ func _process(delta: float) -> void:
 	_center = _center.lerp(Vector2(goal.x, goal.y), t)
 	_distance = lerpf(_distance, goal.z, t)
 	_shake *= exp(-_SHAKE_FADE * delta)
+	_punch *= exp(-_SHAKE_FADE * delta)
 	_shake_time += delta
 	_apply()
 
@@ -102,7 +120,8 @@ func _goal() -> Vector3:
 func _apply() -> void:
 	var pitch := deg_to_rad(pitch_degrees)
 	var jolt := Vector2(sin(_shake_time * 83.0), cos(_shake_time * 67.0)) * _shake
-	position = Vector3(_center.x + jolt.x, _center.y + jolt.y + sin(pitch) * _distance, cos(pitch) * _distance)
+	var distance := _distance * (1.0 - _punch)
+	position = Vector3(_center.x + jolt.x, _center.y + jolt.y + sin(pitch) * distance, cos(pitch) * distance)
 	rotation = Vector3(-pitch, 0.0, 0.0)
 
 

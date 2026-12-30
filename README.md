@@ -35,6 +35,7 @@ A fight has:
 - **Rules.** 1-9 stocks or none, 1-9 minutes or no clock, but never neither. Three stocks and seven minutes to begin with. Without stocks, or when time runs out, the fewest falls win.
 - **Sudden death.** A tie is settled with one more life each, at 300%. After 15 seconds the blast zone closes in on the stage, so somebody has to go.
 - **Choosing.** The fighting controls work in the menus: stick or movement keys to move, attack to choose, special to go back. One person can use any device and picks both fighters, one after the other. Two humans on one device each have a cursor of their own (tap the button next to "P2" to switch between CPU and human; on a touch screen, player 2 needs a gamepad).
+- **Arrivals.** Animals are delivered in crates, and after a knockout by balloon. How they take hits, blocks and knockouts is in [docs/reactions.md](docs/reactions.md).
 - **Afterwards**, the results show who did what: falls, knockouts, self-destructs, damage and the move that did the most of it. Then a rematch, new fighters or another stage.
 
 ## Controls
@@ -109,10 +110,12 @@ combat/          SmashFormulas (all ported constants and formulas), HitboxData, 
 core/            Units (Smash units <-> meters), PhysicsLayers, DebugSettings, GameOptions (the options, saved with
                  the other choices)
 docs/            physics.md (what's ported and how), fighter-stats.md (every stat, ranges),
-                 ai.md (how the CPUs work, their levels and tuning), netcode.md (online play)
+                 ai.md (how the CPUs work, their levels and tuning), netcode.md (online play),
+                 reactions.md (how hits, shields and knockouts look)
 fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
                  FighterModel (poses simple meshes), KeyframedFighterModel (one clip per move,
-                 frame-exact: the whole roster), MoveVisual (props and effects of one move)
+                 frame-exact: the whole roster), MoveVisual (props and effects of one move),
+                 BodySquash, FighterEyes and ShieldBubble (how it takes a hit)
   effects/       The effects' shaders and the props' paint
   states/        One FighterState per Smash action (idle, dash, jumpsquat, hitstun, ledge, ...)
   roster/        One folder per fighter, written by tools/game_art: <name>.tres (stats), model, textures, moveset
@@ -122,6 +125,7 @@ input/           GameInput autoload (device tracking), InputTracker (buffer, fli
 match/           Match: owns the simulation loop, fighters, camera and UI, and goes from the title and the main menu
                  to the select screen, the fight and the results; FightSimulation (a fight, frame by frame: countdown, end, sudden
                  death); MatchRules (stocks, minutes); PlayerSlot (who plays each fighter)
+  effects/       FightEffects: impacts, dust, crates and knockouts, painted sprites in one draw call
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
                  room and invite codes, NetConfig (brokers, STUN servers, protocol version)
 stages/          Stage base, SoftPlatform, StageLedge, StagePiece (ground that moves), StageHazard,
@@ -135,7 +139,8 @@ tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-We
   game_art/      Sculpt to game model: low-poly, baked paint, rig, moves, stage geometry
 ui/              Training overlay, pause and online menus
   common/        Look (colours, display font, building blocks), MenuInput (fighting controls in menus),
-                 MenuPage (base of the main menu's pages), painted backdrops, SafeArea
+                 MenuPage (base of the main menu's pages), LivingAnimal (a fighter's model on a menu), AnimalWorld
+                 (light and camera for one), painted backdrops, SafeArea
   credits/       CreditsScreen
   guide/         GuideScreen (the field guide), GuideStage (one real fighter in a world of its own)
   hud/           Damage meters with stocks, clock, Announcer (3, 2, 1, go wild)

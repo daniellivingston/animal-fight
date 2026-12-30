@@ -44,6 +44,7 @@ home = "The Americas, from Canada to Patagonia"
 wild_note = "Cougar, mountain lion, catamount, panther: few animals have so many names. It can't roar. It purrs, and on some nights it screams."
 color = Color(0.8, 0.6, 0.34, 1)
 win_line = "You never heard a thing."
+trinket = &"puma"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

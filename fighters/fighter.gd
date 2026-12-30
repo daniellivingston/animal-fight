@@ -108,6 +108,10 @@ var model: FighterModel
 ## How far (meters) the model is drawn from where the fighter is. Online, a
 ## corrected prediction moves the fighter at once and the model catches up.
 var visual_offset := Vector3.ZERO
+## What it's busy with before or after a fight, for the model alone: how many
+## frames ago it arrived for the countdown or won, or -1.
+var arriving := -1
+var cheering := -1
 
 var _hitlag_victim := false
 var _has_pending_launch := false
@@ -133,8 +137,7 @@ var _ko_announced := -1
 
 @onready var _collision: CollisionShape3D = %CollisionShape
 @onready var _model_root: Node3D = %Model
-@onready var _shield_bubble: MeshInstance3D = %ShieldBubble
-@onready var _respawn_platform: MeshInstance3D = %RespawnPlatform
+@onready var _shield_bubble: ShieldBubble = %ShieldBubble
 @onready var _debug_draw: FighterDebugDraw = %DebugDraw
 
 
@@ -156,9 +159,7 @@ func _ready() -> void:
 	if data.model_scene:
 		model = data.model_scene.instantiate() as FighterModel
 		_model_root.add_child(model)
-	var shield_material := _shield_bubble.material_override.duplicate() as StandardMaterial3D
-	shield_material.albedo_color = Color(data.color, shield_material.albedo_color.a)
-	_shield_bubble.material_override = shield_material
+	_shield_bubble.setup(self)
 	_debug_draw.setup(self)
 
 	reset_totals()
@@ -206,13 +207,7 @@ func tick() -> void:
 func sync_visuals() -> void:
 	visual_offset = visual_offset * VISUAL_CATCH_UP if visual_offset.length_squared() > 0.0001 else Vector3.ZERO
 	_model_root.position = visual_offset
-	var shielding := is_shielding()
-	_shield_bubble.visible = shielding
-	if shielding:
-		var radius := Units.to_meters(stats.shield_radius * SmashFormulas.shield_scale(shield_hp))
-		_shield_bubble.scale = Vector3.ONE * radius
-		_shield_bubble.position = visual_offset + Vector3(0.0, Units.to_meters(stats.height) * 0.5, 0.0)
-	_respawn_platform.visible = state is RespawnState
+	_shield_bubble.sync(self)
 	if model:
 		model.sync(self)
 	_debug_draw.sync()
@@ -833,7 +828,15 @@ func _announce_hit(info: HitInfo, flash: bool) -> void:
 	_hit_announced = frame_count
 	if flash and model:
 		model.flash()
+	if info.shielded:
+		_shield_bubble.struck(info, _side_of(info))
 	hit_taken.emit(info)
+
+
+## Which side of the fighter [param info] came from, -1 or 1.
+func _side_of(info: HitInfo) -> float:
+	var away := info.at.x - Units.point_to_units(global_position).x if info.at != Vector2.INF else 0.0
+	return signf(away) if away != 0.0 else float(facing)
 
 
 ## Called by [HitResolver] when two fighters grab each other on the same frame:

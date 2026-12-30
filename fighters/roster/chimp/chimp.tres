@@ -43,6 +43,7 @@ home = "Forests and woodland of West and Central Africa"
 wild_note = "Strips twigs to fish for termites, and cracks nuts with stones. Which tools are used, and how, differs from one group to the next and is learned from the elders."
 color = Color(0.9, 0.74, 0.52, 1)
 win_line = "Strictly monkey business."
+trinket = &"chimp"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

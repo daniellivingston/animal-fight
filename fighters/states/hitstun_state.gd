@@ -18,6 +18,11 @@ func state_name() -> StringName:
 	return &"Hitstun"
 
 
+## Whether this is no launch but a move that leaves its victim standing there, seeing stars.
+func is_dazed() -> bool:
+	return fighter.last_hit != null and fighter.last_hit.knockback == 0.0 and duration > 20
+
+
 func update() -> void:
 	var f := fighter
 	if frame > duration:

@@ -6,7 +6,6 @@ extends TextureRect
 
 const _SOFT_SIDES := preload("res://ui/guide/soft_sides.gdshader")
 const _GROUND := preload("res://ui/guide/guide_ground.gdshader")
-const _FOV := 26.0
 ## Radians for a drag across the whole width, and per second with buttons.
 const _TURN := 5.0
 const _TURN_RATE := 2.6
@@ -14,16 +13,15 @@ const _TURN_RATE := 2.6
 const _HOME := 0.38
 ## Frames that both are left alone after a move.
 const _REST := 40
-const _LARGEST := 1400
 
 ## Whether it's in the middle of a move.
 var busy := false
 ## -1 or 1 while a button that turns it is held.
 var turning := 0.0
 
-var _world := SubViewport.new()
+var _world := AnimalWorld.new()
 var _stage := Stage.new()
-var _camera := Camera3D.new()
+var _camera: Camera3D
 var _ground := MeshInstance3D.new()
 var _paint := ShaderMaterial.new()
 var _projectiles := ProjectileViews.new()
@@ -52,29 +50,12 @@ func _init(fighter_scene: PackedScene) -> void:
 
 
 func _ready() -> void:
-	_world.own_world_3d = true
-	_world.transparent_bg = true
-	_world.msaa_3d = Viewport.MSAA_2X if OS.has_feature("mobile") or OS.has_feature("web") else Viewport.MSAA_4X
-	_world.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	add_child(_world)
 	texture = _world.get_texture()
-	resized.connect(_fit)
-	get_viewport().size_changed.connect(_fit)
-	_fit()
-
-	var air := WorldEnvironment.new()
-	air.environment = Environment.new()
-	air.environment.background_mode = Environment.BG_CLEAR_COLOR
-	air.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	air.environment.ambient_light_color = Color(0.62, 0.6, 0.72)
-	air.environment.ambient_light_energy = 0.8
-	air.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	_world.add_child(air)
-	_add_light(Vector3(-0.95, -0.7, 0.0), Color(1.0, 0.92, 0.78), 1.2, true)
-	_add_light(Vector3(-0.5, -2.6, 0.0), Color(1.0, 0.72, 0.85), 0.5, false)
-	_camera.fov = _FOV
-	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_world.add_child(_camera)
+	resized.connect(_world.fit.bind(self))
+	get_viewport().size_changed.connect(_world.fit.bind(self))
+	_world.fit(self)
+	_camera = _world.camera
 
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(40.0, 24.0)
@@ -208,7 +189,7 @@ func _framing() -> Vector3:
 	var tall := Units.to_meters(stats.height)
 	var wide := Units.to_meters(maxf(stats.body_length, stats.radius * 2.6))
 	var at := _fighter.get_global_transform_interpolated().origin
-	var half := tan(deg_to_rad(_FOV) * 0.5)
+	var half := tan(deg_to_rad(AnimalWorld.FOV) * 0.5)
 	var aspect := maxf(size.x / maxf(size.y, 1.0), 0.4)
 	var room := 1.0 if not busy else 1.45
 	var distance := maxf(tall * 1.75 * room / half, wide * 1.6 * room / (half * aspect)) * 0.5
@@ -225,23 +206,3 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _held:
 		_goal -= (event as InputEventMouseMotion).relative.x / maxf(size.x, 1.0) * _TURN
 	accept_event()
-
-
-## As sharp as the screen, whatever the size of the window.
-func _fit() -> void:
-	var pixels := size * get_viewport().get_screen_transform().get_scale()
-	var most := maxf(pixels.x, pixels.y)
-	if most < 2.0:
-		return
-	_world.size = Vector2i(pixels * minf(1.0, _LARGEST / most)).max(Vector2i(2, 2))
-
-
-func _add_light(turn: Vector3, color: Color, energy: float, shadows: bool) -> void:
-	var light := DirectionalLight3D.new()
-	light.rotation = turn
-	light.light_color = color
-	light.light_energy = energy
-	light.shadow_enabled = shadows
-	light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	light.directional_shadow_max_distance = 40.0
-	_world.add_child(light)

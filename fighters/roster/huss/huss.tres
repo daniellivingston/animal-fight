@@ -43,6 +43,7 @@ home = "Between six and seven"
 wild_note = "Rats laugh when they're tickled, but so high that people can't hear it. So nobody can say whether this one laughs at its own joke."
 color = Color(0.96, 0.6, 0.64, 1)
 win_line = "Six. Seven. Done."
+trinket = &"huss"
 head = ExtResource("head")
 hero = ExtResource("hero")
 hero_mirrors = false
