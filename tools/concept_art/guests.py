@@ -89,6 +89,12 @@ def sammy(h=.0085, bark=False):
 def sammy_bark(h=.0085): return sammy(h, True)
 #endregion
 #region Cats
+def whisker_fan(s, r=.0032, size=1.0, root=(.186,-.070,.080)):
+    """Four whiskers a side. Each side lies in one plane, with roots and angles in the same order, so they never cross from any view."""
+    for z in (1,-1):
+        out = U((-.30,0,z)); up = np.array([0,1.,0]); c = np.array(root)*(1,1,z)
+        for i, (a, l) in enumerate(((17,.27),(4,.33),(-9,.32),(-22,.26))):
+            a = np.radians(a); s.wire([c+up*(.030-.020*i)+size*l*t*(np.cos(a)*out+np.sin(a)*up)-up*.035*size*t*t for t in np.linspace(0, 1, 6)], r, WHISK, taper=True, sides=4)
 def cat_face(s, eye=1.0, iris='#c9c840', lid=None, look=.40, ear=1.0, inner='inner', white='white', pupil=.50):
     """A house cat's head: round, wide between the ears, small nose."""
     s.tag = 'head'; s.ell((0,.04,0),(.215,.180,.225), k=.06); s.both(lambda z: s.ell((.045,-.065,z*.085),(.150,.115,.125), k=.07, col='cheek'))
@@ -101,10 +107,9 @@ def cat_face(s, eye=1.0, iris='#c9c840', lid=None, look=.40, ear=1.0, inner='inn
     s.ell((.236,-.028,0),(.022,.019,.030),(0,0,-20), k=.010, col='nose')
     for z in (1,-1):
         with s.frame((-.035,.150,z*.138),(z*20, z*24, 6)): s.cone((-.01,-.03,0),(-.01,.205*ear,0),.092,.016, k=.03, flat=((1,0,0),.42), col='earc'); s.wire([(-.012,.195*ear,0),(-.018,.235*ear,.004),(-.030,.285*ear,.010)],.011,'#1c1a20',taper=True) if ear > 1.1 else None; s.ell((.030,.070*ear,0),(.022,.100*ear,.050), k=.012, col=inner, op='cut')
-    g = np.random.default_rng(4)
+    whisker_fan(s)
     for z in (1,-1):
-        for i in range(5): a = -.35+.17*i; L = g.uniform(.26,.36); s.wire([(.190,-.062-.010*i,z*.092),(.205,-.060-.012*i+a*.09,z*(.085+L*.5)),(.175,-.075-.012*i+a*.24-.03,z*(.085+L))],.0032,WHISK,taper=True,sides=4)
-        for i in range(2): s.wire([(.150,.115,z*(.080+.03*i)),(.185,.21,z*(.11+.05*i)),(.165,.29,z*(.16+.07*i))],.0028,WHISK,taper=True,sides=4)
+        for i in range(2): s.wire([np.array((.150+.040*(1.17*u-.17*u*u),.115+.175*(1.17*u-.17*u*u),z*(.080+.03*i+(.04+.02*i)*u+(.04+.02*i)*u*u))) for u in np.linspace(0,1,6)],.0028,WHISK,taper=True,sides=4)
 WHISK = '#f2eee6'
 def slab(s):
     """The toast, with butter giving up on it."""
@@ -169,7 +174,7 @@ def chad(s):
     s.ell((.238,-.028,0),(.022,.020,.032), k=.010, col='nose'); s.cone((.236,-.262,0),(.226,-.212,0),.012,.009, k=.012, col='shade', op='cut'); s.ell((.150,-.140,0),(.075,.040,.075), k=.03, col='chin'); s.chain([(.206,-.140,-.056,.009),(.224,-.146,0,.010),(.198,-.118,.080,.009)], k=.006, col='dark', op='cut')
     for z in (1,-1):
         with s.frame((-.045,.165,z*.132),(z*18, z*10, 6)): s.cone((-.01,-.03,0),(-.01,.235,0),.092,.016, k=.03, flat=((1,0,0),.42), col='earc'); s.wire([(-.012,.225,0),(-.018,.27,.004),(-.030,.325,.010)],.011,'#1c1a20',taper=True); s.ell((.030,.082,0),(.022,.115,.050), k=.012, col='inner', op='cut')
-        g = np.random.default_rng(4); [s.wire([(.190,-.062-.010*i,z*.092),(.205,-.060-.012*i+a*.09,z*(.085+L*.5)),(.175,-.075-.012*i+a*.24-.03,z*(.085+L))],.0036,WHISK,taper=True,sides=4) for i in range(4) for a, L in [(-.30+.2*i, g.uniform(.24,.32))]]
+    whisker_fan(s, r=.0036, size=.92)
     moustache(s, .232, -.056, .80, None)
 def mog(h=.0095):
     s = Guest(dict(PAL_G, shade='#8d8a94')); b = s.both; s.tag = 'body'; s.chain([(-.02,.46,0,.175),(-.01,.66,0,.170),(-.02,.96,0,.215)], k=.10); s.ell((-.03,1.00,0),(.200,.260,.315), k=.08); b(lambda z: s.ell((-.04,.90,z*.265),(.120,.250,.105),(z*14,0,0), k=.05))

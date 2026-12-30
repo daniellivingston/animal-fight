@@ -14,6 +14,9 @@ class Pal(Body, Guest):
         s.fix = np.full(len(s.V), -1); n = list(s.J)
         for (v, f, nn, c), b in zip(s.parts, s.pb): k = len(s.V); s.V = np.vstack([s.V, v]); s.F = np.vstack([s.F, f+k]); s.Ns = np.vstack([s.Ns, nn]); s.C = np.vstack([s.C, np.clip(c, 0, 1)]); s.fix = np.r_[s.fix, np.full(len(v), n.index(b)+1)]
         return s
+    def save(s, path):
+        """Only the painted mesh: merge() has added the solids, and bake.py adds the wires. Saved here too, they'd be in the model twice."""
+        Body.save(s, path)
     def whiskers(s, k=2.0):
         """Thick enough to survive at the size a fighter has on screen."""
         s.wires = [(p, r*k if t else r, c, cl, t, 4 if t else m) for p, r, c, cl, t, m in s.wires]
