@@ -16,10 +16,11 @@
 [ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r14"]
 [ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="r15"]
 [ext_resource type="Shader" path="res://stages/shared/water.gdshader" id="r16"]
-[ext_resource type="Shader" path="res://stages/shared/god_rays.gdshader" id="r17"]
-[ext_resource type="Script" path="res://stages/angkor/sinking_hazard.gd" id="r18"]
-[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r19"]
-[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r20"]
+[ext_resource type="Shader" path="res://stages/shared/water_section.gdshader" id="r17"]
+[ext_resource type="Shader" path="res://stages/shared/god_rays.gdshader" id="r18"]
+[ext_resource type="Script" path="res://stages/angkor/sinking_hazard.gd" id="r19"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r20"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r21"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -117,8 +118,8 @@ shader_parameter/reach = 50.0
 
 [sub_resource type="ShaderMaterial" id="Material_pool"]
 shader = ExtResource("r16")
-shader_parameter/near_color = Color(0.07059, 0.2471, 0.2431, 1)
-shader_parameter/far_color = Color(0.07059, 0.2471, 0.2431, 1)
+shader_parameter/near_color = Color(0.1647, 0.4549, 0.4078, 1)
+shader_parameter/far_color = Color(0.1647, 0.4549, 0.4078, 1)
 shader_parameter/glint = Color(0.749, 0.9412, 0.8627, 1)
 shader_parameter/glints = 0.6
 
@@ -128,8 +129,68 @@ size = Vector2(2.6, 3)
 [sub_resource type="PlaneMesh" id="Plane_PoolRight"]
 size = Vector2(2.6, 3)
 
-[sub_resource type="ShaderMaterial" id="Material_rays"]
+[sub_resource type="StandardMaterial3D" id="Material_DepthsBack"]
+shading_mode = 0
+albedo_color = Color(0.04706, 0.1882, 0.2118, 1)
+
+[sub_resource type="QuadMesh" id="Quad_DepthsBack"]
+size = Vector2(240, 40)
+
+[sub_resource type="ShaderMaterial" id="Material_DepthsFront"]
 shader = ExtResource("r17")
+shader_parameter/near_color = Color(0.102, 0.3294, 0.3137, 1)
+shader_parameter/deep_color = Color(0.04706, 0.1882, 0.2118, 1)
+shader_parameter/glint = Color(0.5608, 0.8471, 0.7529, 1)
+shader_parameter/surface = -3.2
+shader_parameter/speed = 0.5
+
+[sub_resource type="QuadMesh" id="Quad_DepthsFront"]
+size = Vector2(240, 40)
+
+[sub_resource type="StandardMaterial3D" id="Material_DepthsLeftBack"]
+shading_mode = 0
+albedo_color = Color(0.07059, 0.2471, 0.2431, 1)
+
+[sub_resource type="QuadMesh" id="Quad_DepthsLeftBack"]
+size = Vector2(2.6, 0.5)
+
+[sub_resource type="ShaderMaterial" id="Material_DepthsLeftFront"]
+shader = ExtResource("r17")
+shader_parameter/near_color = Color(0.1373, 0.3922, 0.349, 1)
+shader_parameter/deep_color = Color(0.07059, 0.2471, 0.2431, 1)
+shader_parameter/glint = Color(0.749, 0.9412, 0.8627, 1)
+shader_parameter/surface = -0.45
+shader_parameter/reach = 0.6
+shader_parameter/line = 0.035
+shader_parameter/opacity = 0.66
+shader_parameter/deep_opacity = 0.8
+
+[sub_resource type="QuadMesh" id="Quad_DepthsLeftFront"]
+size = Vector2(2.6, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Material_DepthsRightBack"]
+shading_mode = 0
+albedo_color = Color(0.07059, 0.2471, 0.2431, 1)
+
+[sub_resource type="QuadMesh" id="Quad_DepthsRightBack"]
+size = Vector2(2.6, 0.5)
+
+[sub_resource type="ShaderMaterial" id="Material_DepthsRightFront"]
+shader = ExtResource("r17")
+shader_parameter/near_color = Color(0.1373, 0.3922, 0.349, 1)
+shader_parameter/deep_color = Color(0.07059, 0.2471, 0.2431, 1)
+shader_parameter/glint = Color(0.749, 0.9412, 0.8627, 1)
+shader_parameter/surface = -0.45
+shader_parameter/reach = 0.6
+shader_parameter/line = 0.035
+shader_parameter/opacity = 0.66
+shader_parameter/deep_opacity = 0.8
+
+[sub_resource type="QuadMesh" id="Quad_DepthsRightFront"]
+size = Vector2(2.6, 0.5)
+
+[sub_resource type="ShaderMaterial" id="Material_rays"]
+shader = ExtResource("r18")
 shader_parameter/tint = Color(0.749, 0.9412, 0.8627, 1)
 shader_parameter/strength = 0.2
 shader_parameter/origin = Vector2(0.32, -0.25)
@@ -138,7 +199,7 @@ shader_parameter/origin = Vector2(0.32, -0.25)
 size = Vector2(44, 26)
 
 [sub_resource type="ShaderMaterial" id="Spray_BubblesLeft"]
-shader = ExtResource("r19")
+shader = ExtResource("r20")
 shader_parameter/softness = 1.0
 shader_parameter/life = 0.6
 shader_parameter/box = Vector3(1.25, 0.03, 1)
@@ -152,7 +213,7 @@ shader_parameter/color_b = Color(0.4353, 0.7529, 0.6275, 1)
 shader_parameter/opacity = 1.0
 
 [sub_resource type="ShaderMaterial" id="Spray_BubblesRight"]
-shader = ExtResource("r19")
+shader = ExtResource("r20")
 shader_parameter/softness = 1.0
 shader_parameter/life = 0.6
 shader_parameter/box = Vector3(1.25, 0.03, 1)
@@ -307,29 +368,67 @@ cast_shadow = 0
 mesh = SubResource("Plane_PoolRight")
 material_override = SubResource("Material_pool")
 
+[node name="DepthsBack" type="MeshInstance3D" parent="."]
+position = Vector3(0, -23.2, -3)
+material_override = SubResource("Material_DepthsBack")
+cast_shadow = 0
+mesh = SubResource("Quad_DepthsBack")
+
+[node name="DepthsFront" type="MeshInstance3D" parent="."]
+position = Vector3(0, -23.2, 6)
+material_override = SubResource("Material_DepthsFront")
+cast_shadow = 0
+mesh = SubResource("Quad_DepthsFront")
+
+[node name="DepthsLeftBack" type="MeshInstance3D" parent="."]
+position = Vector3(-3.84, -0.7, -1.5)
+material_override = SubResource("Material_DepthsLeftBack")
+cast_shadow = 0
+mesh = SubResource("Quad_DepthsLeftBack")
+
+[node name="DepthsLeftFront" type="MeshInstance3D" parent="."]
+position = Vector3(-3.84, -0.7, 1.5)
+material_override = SubResource("Material_DepthsLeftFront")
+cast_shadow = 0
+mesh = SubResource("Quad_DepthsLeftFront")
+
+[node name="DepthsRightBack" type="MeshInstance3D" parent="."]
+position = Vector3(3.84, -0.7, -1.5)
+material_override = SubResource("Material_DepthsRightBack")
+cast_shadow = 0
+mesh = SubResource("Quad_DepthsRightBack")
+
+[node name="DepthsRightFront" type="MeshInstance3D" parent="."]
+position = Vector3(3.84, -0.7, 1.5)
+material_override = SubResource("Material_DepthsRightFront")
+cast_shadow = 0
+mesh = SubResource("Quad_DepthsRightFront")
+
 [node name="GodRays" type="MeshInstance3D" parent="."]
 position = Vector3(0, 4, -5)
 material_override = SubResource("Material_rays")
 cast_shadow = 0
 mesh = SubResource("Quad_GodRays")
 
-[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("stone_left", "stone_right", "bubbles_left", "bubbles_right")]
-script = ExtResource("r18")
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("stone_left", "stone_right", "water_left", "water_right", "bubbles_left", "bubbles_right")]
+script = ExtResource("r19")
 stone_left = NodePath("../StoneLeft")
 stone_right = NodePath("../StoneRight")
+water_left = [NodePath("../PoolLeft"), NodePath("../DepthsLeftFront"), NodePath("../DepthsLeftBack")]
+water_right = [NodePath("../PoolRight"), NodePath("../DepthsRightFront"), NodePath("../DepthsRightBack")]
 bubbles_left = NodePath("BubblesLeft")
 bubbles_right = NodePath("BubblesRight")
 
 [node name="BubblesLeft" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(-3.84, 0.02, 0.5)
 material_override = SubResource("Spray_BubblesLeft")
-script = ExtResource("r20")
+script = ExtResource("r21")
 count = 50
 
 [node name="BubblesRight" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(3.84, 0.02, 0.5)
 material_override = SubResource("Spray_BubblesRight")
-script = ExtResource("r20")
+script = ExtResource("r21")
 count = 50
 
 [editable path="Set"]

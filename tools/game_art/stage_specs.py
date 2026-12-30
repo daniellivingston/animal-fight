@@ -4,6 +4,11 @@ from stage_build import *
 def item(n, pos, k, yaw=0, **q): return dict(file=f'mesh/{n}.npz', pos=list(pos), scale=k, yaw=yaw, **q)
 def water(sc, name, y, near, far, glint='#ffffff', glints=.5, speed=1., reach=60., z=-44.):
     sc.node(name, 'MeshInstance3D', position=vec(0, y, z), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+name, size=vec(240, 100)), material_override=paint(sc, 'Material_'+name, 'water', near_color=rgbv(near), far_color=rgbv(far), glint=rgbv(glint), glints=glints, speed=speed, reach=reach))
+def section(sc, name, at, size, front, back, near, deep, glint, **p):
+    """The water under a sheet, cut open: a face to look through at z = front, and the dark behind it at z = back. `at` is the middle of its surface (x, y)."""
+    (x, y), (w, h) = at, size
+    sheet(sc, name+'Back', (x, y-h/2, back), size, sc.make('StandardMaterial3D', f'Material_{name}Back', shading_mode=0, albedo_color=rgbv(deep)))
+    sheet(sc, name+'Front', (x, y-h/2, front), size, paint(sc, f'Material_{name}Front', 'water_section', near_color=rgbv(near), deep_color=rgbv(deep), glint=rgbv(glint), surface=y, **p))
 def hazard(sc, script, paths, **p): sc.node('Hazard', 'Node3D', paths=tuple(paths), script=sc.res(script, 'Script'), **{k: (path(v) if isinstance(v, str) else '['+', '.join(path(q) for q in v)+']') for k, v in paths.items()}, **p)
 def slab(half, top=0., depth=2.0, under=(.78, 2.0)): return [(-half, half, top-depth, top), (-half*under[0], half*under[0], top-depth-under[1], top-depth)]
 pair = lambda x, y=0: [(-x, y, -1), (x, y, 1)]
@@ -71,10 +76,13 @@ SPECS['yellowstone'] = dict(title='Yellowstone geysers', danger='Geyser', glimps
 #endregion
 #region Angkor
 def an_hazard(sc):
-    water(sc, 'Water', -3.2, '#1a5450', '#5fb39c', '#d8fff0', .45, .5, 50.); pool = paint(sc, 'Material_pool', 'water', near_color=rgbv('#123f3e'), far_color=rgbv('#123f3e'), glint=rgbv('#bff0dc'), glints=.6)
+    water(sc, 'Water', -3.2, '#1a5450', '#5fb39c', '#d8fff0', .45, .5, 50.); pool = paint(sc, 'Material_pool', 'water', near_color=rgbv('#2a7468'), far_color=rgbv('#2a7468'), glint=rgbv('#bff0dc'), glints=.6)
     for n, x in (('PoolLeft',-3.84),('PoolRight',3.84)): sc.node(n, 'MeshInstance3D', position=vec(x,-.45,0), cast_shadow=0, mesh=sc.make('PlaneMesh', 'Plane_'+n, size=vec(2.6,3.0)), material_override=pool)
+    section(sc, 'Depths', (0,-3.2), (240,40), 6., -3., '#1a5450', '#0c3036', '#8fd8c0', speed=.5)
+    # Just inside the stones' faces, for when one has sunk.
+    for n, x in (('DepthsLeft',-3.84),('DepthsRight',3.84)): section(sc, n, (x,-.45), (2.6,.5), 1.5, -1.5, '#236459', '#123f3e', '#bff0dc', reach=.6, line=.035, opacity=.66, deep_opacity=.8)
     sheet(sc, 'GodRays', (0,4,-5), (44,26), sc.make('ShaderMaterial', 'Material_rays', shader=sc.res(SH+'god_rays.gdshader', 'Shader'), shader_parameter__tint=rgbv('#bff0dc'), shader_parameter__strength=.2, shader_parameter__origin=vec(.32,-.25)))
-    hazard(sc, 'stages/angkor/sinking_hazard.gd', dict(stone_left='../StoneLeft', stone_right='../StoneRight', bubbles_left='BubblesLeft', bubbles_right='BubblesRight'))
+    hazard(sc, 'stages/angkor/sinking_hazard.gd', dict(stone_left='../StoneLeft', stone_right='../StoneRight', water_left=['../PoolLeft', '../DepthsLeftFront', '../DepthsLeftBack'], water_right=['../PoolRight', '../DepthsRightFront', '../DepthsRightBack'], bubbles_left='BubblesLeft', bubbles_right='BubblesRight'))
     for n, x in (('BubblesLeft',-3.84),('BubblesRight',3.84)): spray(sc, n, (x,.02,.5), 50, box=vec(1.25,.03,1.0), throw=vec(0,1.3,0), spread=vec(.3,.6,.3), size=.18, life=.6, gravity=6., color_a=rgbv('#e0fff0'), color_b=rgbv('#6fc0a0'))
 SPECS['angkor'] = dict(title='Flooded Angkor', danger='Sinking stones', glimpse=0.42, swap=dict(an_deck='g_an_deck', an_lily='g_an_pads'), skip=('an_water',), hero=dict(g_an_deck=(6500,2048), g_an_stone=(500,512), an_gate=(1800,1024)), extra=[item('g_an_stone',(-3.84,0,0),6), item('g_an_stone',(3.84,0,0),6)],
     far=dict(an_tower=('back',3000,0), am_tree=('back',700,0), an_can=('leaves',(.55,1.35),.8), g_an_pads=('back',None,0)), ambient=('#6fa8a4', .95), sun=1.15, rim=.7, more=(lambda l: specks('motes', 110, (-14,-2,-8), (14,9,3), .04,.11),), looks=dict(motes=dict(shader='motes', tint=rgbv('#ffd860'))),

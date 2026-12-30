@@ -12,6 +12,9 @@ const RISE := 80
 
 @export var stone_left: StagePiece
 @export var stone_right: StagePiece
+## The water over each stone, seen only while it's down: at rest it would show in the joints.
+@export var water_left: Array[MeshInstance3D] = []
+@export var water_right: Array[MeshInstance3D] = []
 @export var bubbles_left: Spray
 @export var bubbles_right: Spray
 
@@ -70,4 +73,6 @@ func sync_visuals() -> void:
 			piece.visual.position = Vector3(0.02 * sin(at * 1.9), 0.018 * sin(at * 1.3), 0.0) * shake
 		elif not moving:
 			piece.visual.position = Vector3(piece.offset.x, piece.offset.y, 0.0) / Units.PER_METER
+		for water in (water_left if side < 0 else water_right):
+			water.visible = piece.offset.y < 0.0
 		bubbles.show_at(at + WARNING if moving else -1, WARNING + SINK)
