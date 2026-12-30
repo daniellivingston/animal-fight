@@ -159,7 +159,7 @@ func _add_specials(cpu: CpuController, gap: float, tactics: Array[CpuSituation.T
 	var trap := cpu.book.trap
 	if trap and gap > 6.0 and gap < 75.0 and (closing > 0.3 or not t.grounded):
 		var wait := roundi(clampf(gap / maxf(closing, 1.0), 10.0, 60.0)) + cpu.rng.randi_range(10, 30)
-		tactics.append(Tactic.new(&"trap", 0.9 + cpu.personality.patience * 0.7, func(plan: InputPlan) -> void:
+		tactics.append(Tactic.new(&"trap", 0.6 + cpu.personality.patience * 0.7, func(plan: InputPlan) -> void:
 			if cpu.me.facing != facing:
 				plan.turn(facing)
 			plan.held_special(InputPlan.special_stick(trap.slot, facing), trap.move.charge_frame + wait)))

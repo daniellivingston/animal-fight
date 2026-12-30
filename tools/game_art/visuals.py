@@ -62,7 +62,7 @@ def grizzly():
         p = paw(f); w = 24*S(f/5); return (p[0]+1.2, p[1]+1.6, p[2]+.6, 60+w-(f > 18)*30, 0, 0, pop(f, 9, 4))
     return [dict(name='Catch', slot='neutral_special', frames=(10, 22), at=fish, glb='fish', on_body=True),
             dict(name='Crash', slot='side_special', frames=(26, 48), at=lambda f: (13, 1.35*5-.6, 7, 0, 0, 0, 1), shader='quake', quad=(5.2, 1.35), stays=True, turns=False, set=dict(aspect=1.93, crest=.18)),
-            dict(name='Doze', slot='down_special', frames=(30, 69), at=lambda f: (15, 21, 6, 0, 0, 0, 1), shader='doze', quad=(1.7, 2.2), left=True, turns=False)], \
+            dict(name='Doze', slot='down_special', frames=(30, 69), at=lambda f: (11, 20, 6, 0, 0, 0, 1), shader='doze', quad=(1.7, 2.2), left=True, turns=False)], \
            [dict(name='fish', glb='fish', tumble=(0,0,-14), drop_color=(.86,.93,.96), drop_size=.12)]
 def chimp():
     at = bone('chimp'); hand = lambda f: at('neutral_special', f, 'handR', (.05,-.03,0))

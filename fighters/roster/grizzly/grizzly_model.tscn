@@ -62,7 +62,7 @@ script = ExtResource("visual")
 slot = &"down_special"
 first_frame = 30
 last_frame = 69
-path = PackedFloat32Array(15.0, 21.0, 6, 0, 0, 0, 1)
+path = PackedFloat32Array(11.0, 20.0, 6, 0, 0, 0, 1)
 turns = false
 
 [node name="Quad" type="MeshInstance3D" parent="Doze"]
