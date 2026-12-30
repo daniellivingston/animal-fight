@@ -130,6 +130,14 @@ const GRAB_AIRBORNE_SCALE := 0.5
 ## pummel, and the push-off speed and hop of a release, in units/frame.
 const GRAB_PULL_FRAMES := 8
 ## Throwing in the air, both fighters sink no faster than this, in units/frame. This game's own.
+## A nap heals this much (percent) in one life at most.
+const HEAL_LIMIT := 20
+## Frames for which a tap keeps a looping move going (see [member MoveData.loop_from]).
+const LOOP_PRESS_FRAMES := 14
+## How fast a hovering fighter comes to a stop, in units/frame².
+const HOVER_BRAKE := 0.25
+## Downward acceleration of a rolling projectile that has run out of ground.
+const ROLL_GRAVITY := 0.12
 const THROW_SINK_SPEED := 0.6
 const GRAB_RELEASE_SPEED := 1.2
 const GRAB_RELEASE_POP := 1.5

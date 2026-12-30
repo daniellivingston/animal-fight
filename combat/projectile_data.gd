@@ -18,6 +18,17 @@ extends Resource
 @export var max_alive := 0
 ## Share of its damage left at the end of its life; it weakens steadily.
 @export_range(0.0, 1.0) var end_strength := 1.0
+## Share of its speed lost each frame.
+@export var drag := 0.0
+## How often it bounces off the ground, and the share of its speed that's left then.
+@export var bounces := 0
+@export var bounce := 0.6
+## Runs along the ground, [member offset]'s height above it, and falls where there is none.
+@export var rolls := false
+## Above 0: it isn't used up by hitting, but hits everybody again after this many frames.
+@export var rehit := 0
+## Whether attacks can knock it out of the air. Not a smell.
+@export var solid := true
 ## Whether a reflecting hitbox can send it back.
 @export var reflectable := true
 ## An empty skin, say: it touches nobody, but an attack that meets it hits it
@@ -30,10 +41,20 @@ extends Resource
 @export var scene: PackedScene
 
 
-## Position after [param frames] frames in flight, from [param start], flying toward [param facing].
-func position_after(frames: int, start: Vector2, facing: int) -> Vector2:
-	# Gravity counts before each step, as in Projectile.advance().
-	return start + Vector2(velocity.x * facing * frames, velocity.y * frames - gravity * frames * (frames + 1) * 0.5)
+## Every position in flight from [param start] at [param speed], for [param frames]
+## frames, with level ground at the height [param floor_y]: what CPUs expect (see [method Projectile.advance]).
+func path(start: Vector2, speed: Vector2, frames: int, floor_y: float) -> PackedVector2Array:
+	var points: PackedVector2Array = [start]
+	var left := bounces
+	for i in frames:
+		speed = (speed - Vector2(0.0, gravity)) * (1.0 - drag)
+		if start.y + speed.y < floor_y and left > 0:
+			speed = Vector2(speed.x, -speed.y) * bounce
+			left -= 1
+		else:
+			start += speed
+		points.append(start)
+	return points
 
 
 ## Share of its damage left after [param frames] frames in flight.

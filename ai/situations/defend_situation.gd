@@ -9,6 +9,9 @@ extends CpuSituation
 ## costs (rule R4); rolls never go off the stage. Shields don't stop grabs, so
 ## against one the choices are leaving (also out of shield) or hitting first.
 
+## How often a fighter with a counter uses it where others put up a shield in advance.
+const COUNTER_SHARE := 0.35
+
 var _handled := -1
 var _hold_until := 0
 var _next_anticipation := 0
@@ -41,12 +44,24 @@ func update(cpu: CpuController) -> void:
 	if cpu.frame >= _next_anticipation and _approaching(cpu):
 		_next_anticipation = cpu.frame + 30
 		if cpu.rng.randf() < cpu.params.anticipation:
+			if _expects_a_hit(cpu):
+				return
 			var frames := cpu.rng.randi_range(8, 18)
 			cpu.plan.clear()
 			cpu.plan.shield(frames)
 			cpu.plan.label = "anticipate"
 			cpu.tactic = &"anticipate"
 			_hold_until = cpu.frame + frames
+
+
+## Sometimes meets somebody who comes running with a counter instead of a shield: most hits are too
+## fast to answer once they're seen. Whether they really attack is a guess, and a wrong one costs a lot.
+func _expects_a_hit(cpu: CpuController) -> bool:
+	var counter := cpu.book.counter
+	if not counter or not cpu.allowed_move(counter) or cpu.rng.randf() > COUNTER_SHARE + 0.15 * cpu.personality.patience:
+		return false
+	return cpu.use(Tactic.new(&"expect it", 1.0, func(p: InputPlan) -> void:
+		p.special(InputPlan.special_stick(counter.slot, cpu.toward_target()))), true)
 
 
 ## The target is coming toward this fighter and is about to be in range of
@@ -101,6 +116,11 @@ func _react(cpu: CpuController) -> void:
 				tactics.append(Tactic.new(&"jump away", 1.3 + style * 0.5,
 						func(p: InputPlan) -> void: p.full_hop(float(away), 20)))
 			_slip_away(cpu, t, until, tactics)
+			var counter := cpu.book.counter
+			if counter and threat and not grab and not cpu.is_shielding() and cpu.allowed_move(counter) \
+					and t >= counter.move.counter_from and t <= counter.move.counter_to:
+				tactics.append(Tactic.new(&"answer it", 2.3 + cpu.personality.patience * 0.8 + threat.damage * 0.06, func(p: InputPlan) -> void:
+					p.special(InputPlan.special_stick(counter.slot, cpu.toward_target()))))
 			# Hitting what's armored doesn't stop it.
 			var armored := threat != null and threat.move.armor_from > 0 and cpu.target.state_frame <= threat.move.armor_to
 			for option in cpu.hit_options(1 << MoveBook.Approach.STAND | 1 << MoveBook.Approach.TURN

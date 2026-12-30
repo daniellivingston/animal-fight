@@ -72,7 +72,7 @@ Gameplay additions for the AI: `FighterState.frames_until_actionable()` and `int
 - **Ledge.** Waits (low levels a long predictable time, high levels inside the 40-frame intangibility, sometimes late), then climbs, rolls, jumps, or (high levels) drops and jumps back with an aerial, by where the opponent is. With high edgeguard appetite it holds the ledge while an opponent needs it.
 - **GroundedDown.** Get up in place or roll toward or away (never off the stage), mixed by level.
 - **Respawn.** Waits 20-240 frames (shorter at high levels), drops away from the opponent; high levels wait while the opponent attacks below.
-- **Defend.** Rolls `defend_chance` once per perceived threat, then picks among options that actually cover the threat's frames: shield (cost: shield HP), spot dodge, roll away (room permitting), jump away, beating it out with a faster move; against a grab (which shields don't stop), the same without the shield, also from inside a shield; in the air, air dodge, drift away, double jump, aerial. `defend_quality` decides between the best-scored and a random option. Anticipation: pre-emptive shield when an opponent runs in inside its reach.
+- **Defend.** Rolls `defend_chance` once per perceived threat, then picks among options that actually cover the threat's frames: shield (cost: shield HP), spot dodge, roll away (room permitting), jump away, beating it out with a faster move; against a grab (which shields don't stop), the same without the shield, also from inside a shield; in the air, air dodge, drift away, double jump, aerial. `defend_quality` decides between the best-scored and a random option. Anticipation: pre-emptive shield when an opponent runs in inside its reach. A fighter with a counter uses that instead a third of the time ("expect it"), because most hits are too fast to answer once they're seen; if there's time, it also answers a seen one ("answer it").
 - **Hazard.** In the zone of a stage hazard that has given its warning (seen after the usual reaction time): walks out toward the middle, or shields when it's too late (unless the hazard can't be shielded: `StageHazard.blockable()`). Whether it notices is rolled once per warning, from 25% at skill 0 to always at skill 1. A CPU that noticed doesn't walk, run or lunge into the zone either (`room_before()`), and hops over a narrow one that's already open.
 - **Punish.** Rolls `punish_chance` once per window. Any option that lands after the target's intangibility and before it can act, KO moves and charged smashes (by `smash_charge`) preferred; dashes in for long windows.
 - **Advantage.** After its own hit, true-combo follow-ups up to `combo_depth`; otherwise waits under the landing spot.
@@ -99,6 +99,22 @@ Changed from the plan's starting table: level 3 (reaction 34→32, follow-throug
 Also per level (see `CpuDifficulty.STARTING_VALUES`): extrapolation 0 → 1, spacing error 8 → 0.5 units, timing error 6 → 0.5 frames, combo depth 0/0/0/1/1/1/2/2/4, smash charge from level 5, tech mix-up, ledge mix-up, anticipation from level 5, adaptation from level 6, and mash interval never/never/13/11/9/7.5/6/4.5/3 frames.
 
 **Projectiles and specials.** `FighterSnapshot.shots` shows a fighter's projectiles, as late as everything else. `_detect_shots()` follows each one from where it was seen; if it will arrive, it's a threat like an attack (`threat_shot`), and Defend can also send it back with a reflecting move. `MoveProfile.first_contact()` includes the flight of a move's own projectiles, so every hit query knows when they arrive. In Neutral and Edgeguard, `shot_options()` looks for shots from any distance; `CpuPersonality.zoning` makes a character shoot more and stay up to 45 units further away. A CPU never fires an empty supply at someone (it refills once there's room), doesn't use an `only_if_watching` move on someone's back, and looks away from one when it can. Neutral, side and down specials need tier 2 and are never used offstage; specials that end helpless need tier 5 and a shield, as before.
+
+Most specials are attacks like any other to the hit query. `MoveBook` sorts out those that need a plan of their own by what their data says, never by whose they are:
+
+| `MoveBook` | A move with | Tactic |
+|---|---|---|
+| `trap`, `creep` | `charge_trigger`, `charge_speed` | "trap" and "creep up", held as long as it makes sense |
+| `pounce` | `charge_reach` | "pounce": charges as long as the distance needs |
+| `charge` | a loop | "charge": keeps the button down while somebody is ahead and there's ground left. If it `loop_rehits`, taps while the target is in reach |
+| `counter` | `counter_from` | "answer it", "expect it" (Defend) |
+| `escape` | intangible, no hitbox | "slip away" (Defend) |
+| `gust` | only wind | "blow away", near an edge |
+| `nap` | `heal_every` | "nap", hurt and far from everybody. Wakes up when somebody comes near |
+| `fury` | `rage` | "see red", far from everybody, sooner the more the target is hurt |
+| `booster` | `boost` | "power up", at a distance |
+
+`_press_on()` presses for the further `parts` of a move; how likely it's in time grows with the level. `MoveProfile.follow_up` is what those parts add, counted at half when scoring. A faded fighter (`Fighter.fade_left`) is seen later: the delayed view gets `FADED_DELAY` frames older.
 
 **Move tiers.** 0: jab, tilts, dash attack. 1: + smash attacks. 2: + aerials when either fighter is airborne, full-hop aerials, standing grabs. 3: + short-hop aerials, pummels. 4: + charged smash punishes, dash grabs. 5: + out of shield (jump-cancelled up smash, up special, grab, aerials). 6-8: deeper combos, dash dancing; everything at 8.
 **Recovery tiers.** 0-1: one fixed pattern. 2: + other jump timings. 3: + steering high over the stage. 4: + air dodges. 5: + delayed drift, up to six candidate plans. 6+: + jumping straight away, avoiding the edgeguarder. 8: fights back.

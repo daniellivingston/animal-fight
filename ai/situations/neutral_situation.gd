@@ -164,14 +164,53 @@ func _add_specials(cpu: CpuController, gap: float, tactics: Array[CpuSituation.T
 				plan.turn(facing)
 			plan.held_special(InputPlan.special_stick(trap.slot, facing), trap.move.charge_frame + wait)))
 	var creep := cpu.book.creep
-	if creep and gap > 8.0 and gap < 60.0 and t.grounded:
-		var frames := mini(roundi((gap + 4.0) / creep.move.charge_speed), creep.move.charge_max - 1)
-		tactics.append(Tactic.new(&"creep up", 0.9 + cpu.personality.aggression * 0.4 + cpu.personality.patience * 0.3,
-				func(plan: InputPlan) -> void: plan.held_special(InputPlan.special_stick(creep.slot, facing), creep.move.charge_frame + frames, facing), true))
+	if creep and gap > 4.0 and gap < 45.0 and t.grounded:
+		# Along the ground until they're over its nose, or it has been long enough.
+		var close := creep.reach.end.x - 3.0
+		var unseen := func() -> bool: return (cpu.target.position.x - cpu.me.position.x) * facing - cpu.target.hurt_half_width() > close
+		tactics.append(Tactic.new(&"creep up", 0.6 + cpu.personality.aggression * 0.3 + cpu.personality.patience * 0.3, func(plan: InputPlan) -> void:
+			plan.special(InputPlan.special_stick(creep.slot, facing))
+			plan.hold(creep.move.charge_frame, Vector2(facing * InputPlan.WALK_TILT, 0.0), InputPlan.SPECIAL)
+			plan.hold_while(unseen, creep.move.charge_max, Vector2(facing, 0.0), InputPlan.SPECIAL), true))
 	var booster := cpu.book.booster
 	if booster and cpu.fighter.boost <= 1.0 and gap > 45.0:
 		tactics.append(Tactic.new(&"power up", 1.5, func(plan: InputPlan) -> void:
 			plan.special(InputPlan.special_stick(booster.slot, facing)).wait(booster.total)))
+
+
+	var pounce := cpu.book.pounce
+	if pounce and gap > pounce.reach.end.x and gap < 90.0 and t.grounded:
+		# Winding up as long as it takes to get there in one leap.
+		var plain := pounce.max_extent - pounce.reach.end.x
+		var share := clampf((gap + 6.0 - pounce.reach.end.x) / maxf(plain, 1.0) - 1.0, 0.0, pounce.move.charge_reach - 1.0) / (pounce.move.charge_reach - 1.0)
+		var room := cpu.stage.edge_distance_toward(cpu.me.position.x, facing)
+		if room > gap + 25.0:
+			tactics.append(Tactic.new(&"pounce", 1.0 + cpu.personality.aggression * 0.6, func(plan: InputPlan) -> void:
+				if cpu.me.facing != facing:
+					plan.turn(facing)
+				plan.held_special(InputPlan.special_stick(pounce.slot, facing), pounce.move.charge_frame + roundi(share * pounce.move.charge_max)), true))
+	var charge := cpu.book.charge
+	if charge and not charge.move.loop_rehits and gap > 25.0 and gap < 95.0 and absf(t.position.y - cpu.me.position.y) < 12.0 \
+			and cpu.stage.edge_distance_toward(cpu.me.position.x, facing) > gap + 30.0:
+		tactics.append(Tactic.new(&"charge", 1.0 + cpu.personality.aggression * 0.6, func(plan: InputPlan) -> void:
+			cpu.build_attack(plan, MoveBook.Option.new(charge, MoveBook.Approach.STAND, facing, charge.startup, 0)), true))
+	var fury := cpu.book.fury
+	if fury and cpu.fighter.rage_left == 0 and gap > 40.0 and cpu.me.percent < 110.0:
+		tactics.append(Tactic.new(&"see red", 1.0 + cpu.personality.risk * 0.8 + t.percent / 100.0, func(plan: InputPlan) -> void:
+			plan.special(InputPlan.special_stick(fury.slot, facing)).wait(fury.total)))
+	var nap := cpu.book.nap
+	if nap and gap > 60.0 and cpu.me.percent > 25.0 and cpu.fighter.healed < SmashFormulas.HEAL_LIMIT:
+		var alone := func() -> bool: return cpu.gap_to_target() > 28.0
+		tactics.append(Tactic.new(&"nap", 1.3 + cpu.personality.patience * 0.6 + minf(cpu.me.percent / 100.0, 1.0), func(plan: InputPlan) -> void:
+			plan.hold(1, InputPlan.special_stick(nap.slot, facing), InputPlan.SPECIAL)
+			plan.hold(nap.move.loop_from, Vector2.ZERO, InputPlan.SPECIAL)
+			plan.hold_while(alone, nap.move.charge_max, Vector2.ZERO, InputPlan.SPECIAL)
+			plan.hold(1)))
+	var gust := cpu.book.gust
+	if gust and gap < 30.0 and cpu.me.facing == facing \
+			and (cpu.stage.is_offstage(t.position) or cpu.stage.edge_distance_toward(t.position.x, facing) < 25.0):
+		tactics.append(Tactic.new(&"blow away", 1.2 + cpu.personality.patience * 0.4, func(plan: InputPlan) -> void:
+			plan.special(InputPlan.special_stick(gust.slot, facing)).wait(gust.total)))
 
 
 ## Whether a jumping approach comes down on the stage (no accidental trips offstage).

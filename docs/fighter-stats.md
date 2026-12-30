@@ -70,7 +70,7 @@ Ultimate stats with no ultimateframedata figure (walk/run acceleration, jump mom
 
 **Long bodies lie down.** With a `body_length`, `height` is measured at the back, so a tiger ducks under some attacks but is a big target from the side.
 **Power** multiplies the damage of every move, and with it the knockback. It's the first dial to turn when a fighter wins too much.
-**Specials.** The twelve have an up special only, so the cobra's zoning is long strikes, not venom. The guests have a neutral special too, and Toast and Gnocci shoot with their jab ([physics.md](physics.md#special-moves)).
+**Specials.** The twelve have all four, listed with what they're made of in [physics.md](physics.md#special-moves). The guests have a neutral and an up special; Toast and Gnocci shoot with their jab.
 
 ### Balance
 

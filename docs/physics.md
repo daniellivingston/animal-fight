@@ -116,7 +116,7 @@ Any `MoveData` can fire `projectiles` (`ProjectileData`). One in flight is a `Pr
 
 ## Special moves
 
-Neutral, side, up and down special are moveset slots like any other; an empty one does nothing. What the guests' specials needed is available to every move. Side and down specials work the same way; nobody has one yet.
+Neutral, side, up and down special are moveset slots like any other; an empty one does nothing. The twelve animals have all four, the guests a neutral and an up special. Whatever one of them needed is an option for every move, so nothing here is code for one character.
 
 | Option | What it does |
 |---|---|
@@ -131,8 +131,94 @@ Neutral, side, up and down special are moveset slots like any other; an empty on
 | `MoveData.continues_on_landing` | Landing doesn't interrupt it. |
 | `MoveData.grown`, `grown_from`, `grown_to` | A bigger hurtbox for a while. |
 
+**Catching and holding**
+
+| Option | What it does |
+|---|---|
+| `HitboxData.special_catch`, `Moveset.special_throw` | Whoever this grab box catches goes straight into the special throw, without a hold to mash out of. |
+| `MoveData.carry_speed` | In a special throw: walks around with the catch first, until a button is pressed. |
+| `MoveData.held_path` | Where a throw has the other fighter on each frame, tilted and rolled. |
+| Motion in a throw | Takes off with whoever it holds. |
+
+**Taking and answering hits**
+
+| Option | What it does |
+|---|---|
+| `armor_from`, `armor_to`, `armor_hits` | So many hits do their damage and nothing else. Grabs still work. |
+| `counter_from`, `counter_to`, `counter_frame`, `counter_takes`, `counter_power` | A hit on these frames is answered: the move jumps to `counter_frame`, turned toward the attacker, and does at least `counter_power` times the damage. |
+| `low`, `low_from`, `low_to` | Lies flat: high attacks miss. |
+| `intangible_from`, `intangible_to`, `passes_through` | Nothing touches it; it doesn't push others along. |
+| `weak`, `weak_from`, `weak_to` | Damage taken is multiplied. |
+
+**Holding and pressing again**
+
+| Option | What it does |
+|---|---|
+| `charge_max`, `charge_power`, `charge_reach`, `charge_hover` | A charge as for smash attacks, for as long and as much as you like. It can also stretch the motion, or hang in the air. |
+| `charge_trigger` | A trap: the charge ends when somebody touches this circle. |
+| `charge_speed` | Creeps along while charging. |
+| `parts` | The move goes on only if the button is pressed again in a window. `on_the_beat`: an early press spoils it. Presses during hitlag count. |
+| `loop_from`, `loop_to`, `loop_rehits`, `heal_every` | Goes round while the button is held or tapped (a tap counts for 14 frames), for `charge_max` frames at most. Letting go ends it after a full round. Healing stops at 20% per stock. |
+
+**Conditions**
+
+| Option | What it does |
+|---|---|
+| `boost`, `boost_frame` | The next hit that lands is this much harder. |
+| `fade` | Hardly visible until the next hit, given or taken. The boost goes with it. |
+| `rage`, `rage_speed`, `rage_power`, `self_damage` | Faster and stronger for a while, at a price. |
+| `HitboxData.stun`, `poison` | Stands there for so many frames without being launched; 1% every 30 frames afterwards. |
+
+**Moving**
+
+| Option | What it does |
+|---|---|
+| `more_motions`, `air_from` | More stretches of motion: hops, an arc, a leap before a dive. Begun in the air, the move can skip the leap. |
+| `one_motion_in_air` | The motion works once per airtime. |
+| `act_on_hit` | A hit ends the move at once. |
+| `HitboxData.only_grounded` | A quake: both have to stand on the ground. |
+| `HitboxData.wind` | Pushes everybody in it, shields included, and hits nobody. |
+
+**Projectiles** (`ProjectileData`): `drag`, `bounces` and `bounce`, `rolls` (follows the ground, falls off edges), `rehit` (stays and hits everybody again), `solid` (can be knocked out of the air), `decoy` (an empty skin: hits stop at it).
+
 | Special | Fighter | Made of |
 |---|---|---|
+| Pound for Pound | Gorilla (neutral) | Three drumbeats `away`, then a `boost` of 1.3 |
+| Carry-On | Gorilla (side) | `special_catch`, then `carry_speed` 1 |
+| Ground Rules | Gorilla (down) | A slam, and an `only_grounded` quake running outward |
+| Distant Deeps | Tiger (neutral) | `stun` 44 |
+| Seize the Fire | Tiger (side) | A pounce with `act_on_hit` |
+| Threw Down Their Spears | Tiger (down) | Leap, dive, `air_from` |
+| Hold That Thought | Puma (neutral) | A pounce with `charge_reach` 1.75 |
+| Not a Peep | Puma (side) | `passes_through`, intangible, then a cut behind it |
+| Lights Out | Puma (down) | `fade` 120 with a `boost` of 1.35 |
+| Dust-Up | Rhino (neutral) | A projectile that `rolls` |
+| Get to the Point | Rhino (side) | A looping charge, up to twice the damage, `armor_hits` 2 |
+| Agree to Disagree | Rhino (down) | A counter: takes the hit, gives back 1.2 times as much |
+| Open and Shut Case | Crocodile (neutral) | `charge_trigger` |
+| You've Been Served | Crocodile (side) | `low` slide with a `special_catch`; the death roll is a `held_path` |
+| Lying in Wait | Crocodile (down) | `charge_speed`, very `low` |
+| Raise a Stink | Wolverine (neutral) | A projectile with `drag` and `rehit`, not `solid` |
+| Throw a Fit | Wolverine (side) | `loop_rehits` |
+| See Red | Wolverine (down) | `rage` 360, `self_damage` 8 |
+| Catch of the Day | Grizzly (neutral) | A salmon that `bounces` twice |
+| Bear Market | Grizzly (side) | `armor`, a slam and a quake |
+| Bear Nap | Grizzly (down) | A loop with `heal_every` 9 and `weak` 1.3; wakes up swinging |
+| Tough Nut | Chimp (neutral) | A nut that `bounces` twice |
+| Swing By | Chimp (side) | An arc of `more_motions` |
+| Monkey See, Monkey Do | Chimp (down) | A counter: takes nothing, gives back exactly as much |
+| Punch Line | Kangaroo (neutral) | A long charge, `charge_power` 2.1 |
+| Hop, Skip and a Thump | Kangaroo (side) | Three `parts`, `more_motions`, a quake at the end |
+| Junior Featherweight | Kangaroo (down) | A plain uppercut. Only it isn't hers |
+| Low End Theory | Cassowary (neutral) | Three `parts`, `on_the_beat` |
+| Blast Beat | Cassowary (side) | Five `set_knockback` kicks on the run, then a launch |
+| More Cowbell | Cassowary (down) | Three `parts` |
+| Blown Away | Eagle (neutral) | `wind`, `reflects` |
+| Steal the Show | Eagle (side) | `special_catch`; the throw takes off and drops it |
+| Cliffhanger | Eagle (down) | Leap, `charge_hover`, an aimed dive |
+| Spit Take | Cobra (neutral) | A projectile with `poison` |
+| Slip of the Tongue | Cobra (side) | A `low` dash along the ground into a bite |
+| No Skin Off My Nose | Cobra (down) | Intangible, leaves a `decoy` |
 | Bark | Sammy | Three hitboxes further and further out, all pushing `away` and `reflects`; the one at the nose barely pushes |
 | Buttered Cat Paradox | Toast | Four groups of `set_knockback` hits that hold the victim, a launching fifth, `continues_on_landing` |
 | Frame Mog | Gnocci | One very big hitbox, `only_if_watching`, `grown` |
@@ -216,14 +302,14 @@ A move not in the queue gets a 1.05× freshness bonus. Shield hits count 0.85×.
 
 Listed so nobody assumes they exist:
 
-- Pivot grabs, tether and command grabs, air releases by jumping, throws that hit bystanders, and the 3% a held fighter takes when its holder is hit.
-- Specials other than up special for the main cast (the guests have a neutral special), jab combos and rapid jabs.
+- Pivot grabs, tether grabs, air releases by jumping, throws that hit bystanders, and the 3% a held fighter takes when its holder is hit.
+- Side and down specials for the guests, jab combos and rapid jabs.
 - Perfect shield (parry), shield tilting and shield poking accuracy.
 - Ultimate's "balloon knockback" (launch speed-up when hitstun > 32 frames). Strong hits currently fly at Smash 4 speed.
 - Ultimate's fixed 1.8 fall speed during hitstun for 70°–110° launches.
 - Ledge regrab limits, ledge attack and ledge intangibility scaling.
 - Wall/ceiling techs, jab locks, footstools, crouch-walk, teetering, items.
-- Windboxes, electric/flame effects, armor and per-move intangibility.
+- Electric and flame effects, and armor that depends on how hard a hit is.
 
 ## Known differences from Ultimate
 

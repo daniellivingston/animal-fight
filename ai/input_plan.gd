@@ -25,6 +25,8 @@ const TILT := 0.7
 ## Stick for aerial directions: past the 0.5 aerial threshold, under the
 ## fast fall (0.65) and flick (0.8) thresholds.
 const AERIAL_TILT := 0.6
+## Frames between two taps on a button that keeps a move going.
+const TAP_EVERY := 8
 
 
 class Step:
@@ -33,6 +35,8 @@ class Step:
 	var stick := Vector2.ZERO
 	var cstick := Vector2.ZERO
 	var buttons := 0
+	## Ends the step early when it returns false (see [method hold_while]).
+	var check := Callable()
 
 	func to_frame() -> InputFrame:
 		var frame := InputFrame.new()
@@ -86,7 +90,8 @@ func frames_left() -> int:
 func next(fighter: Fighter) -> InputFrame:
 	while not _steps.is_empty():
 		var step := _steps[0]
-		if _elapsed >= step.frames or (step.until != Until.FRAMES and _met(step.until, fighter)):
+		if _elapsed >= step.frames or (step.until != Until.FRAMES and _met(step.until, fighter)) \
+				or (step.check.is_valid() and not step.check.call()):
 			_steps.pop_front()
 			_elapsed = 0
 			continue
@@ -131,6 +136,14 @@ func hold(frames: int, stick: Vector2 = Vector2.ZERO, buttons: int = 0, cstick: 
 func hold_until(until: Until, max_frames: int, stick: Vector2 = Vector2.ZERO, buttons: int = 0) -> InputPlan:
 	hold(max_frames, stick, buttons)
 	_steps.back().until = until
+	return self
+
+
+## Holds [param stick] and [param buttons] as long as [param check] returns true,
+## for at most [param max_frames]. It should look at what the CPU sees (its snapshots) only.
+func hold_while(check: Callable, max_frames: int, stick: Vector2 = Vector2.ZERO, buttons: int = 0) -> InputPlan:
+	hold(max_frames, stick, buttons)
+	_steps.back().check = check
 	return self
 
 
@@ -257,6 +270,15 @@ func special(direction: Vector2, steer_x: float = 0.0, steer_frames: int = 0) ->
 func held_special(direction: Vector2, frames: int, steer_x: float = 0.0) -> InputPlan:
 	hold(1, direction, SPECIAL)
 	hold(frames, Vector2(steer_x, 0.0), SPECIAL)
+	return hold(1)
+
+
+## Taps special in [param direction] over and over as long as [param check] returns true, for at most [param frames].
+func tap_special(direction: Vector2, frames: int, check: Callable) -> InputPlan:
+	hold(1, direction, SPECIAL)
+	for i in ceili(frames / float(TAP_EVERY)):
+		hold_while(check, TAP_EVERY - 1)
+		hold_while(check, 1, Vector2.ZERO, SPECIAL)
 	return hold(1)
 
 

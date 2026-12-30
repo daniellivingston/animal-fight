@@ -35,6 +35,14 @@ const AFTER_FRAMES := 80
 ## Move pool tiers that unlock standing grabs and dash grabs (docs/ai.md "Move tiers").
 const GRAB_TIER := 2
 const DASH_GRAB_TIER := 4
+## Value of leaving somebody standing there, open to whatever comes next.
+const STUN_BONUS := 1.5
+## Frames later than usual that it notices what somebody hard to see is doing.
+const FADED_DELAY := 12
+## How far in front of the claws it keeps a flurry going, in units.
+const LOOP_REACH := 10.0
+## How much of a move's further parts to count on: the target may be gone by then.
+const FOLLOW_UP_SHARE := 0.5
 ## Extra value of grabbing a target seen shielding, and of not shield-poking it.
 const GRAB_SHIELD_BONUS := 2.5
 ## Simulated frames the R3 checks may spend per poll (see [method recoverable_after]).
@@ -243,6 +251,8 @@ func _perceive() -> void:
 	# target starts doing. The view never runs backwards and never gets fresher
 	# than the reaction time.
 	var desired := params.reaction_frames + _jitter
+	if target.is_valid() and target.faded:
+		desired = mini(desired + FADED_DELAY, AiWorld.HISTORY - 1)
 	var at := maxi(_view_frame, world.frame - desired)
 	var view := world.view_at(target_index, at)
 	if not view:
@@ -426,6 +436,9 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 				return false
 			if tier < 2 or offstage:
 				return false
+			# Half asleep, or with one of its clouds in the air still.
+			if move_profile.move.heal_every > 0 or _still_lingers(move_profile):
+				return false
 			# Pressed and let go, a trap or a creep is only a weak version of itself.
 			if move_profile.creeps or move_profile.is_grab and target.grab_immune:
 				return false
@@ -450,6 +463,16 @@ func allowed_move(move_profile: MoveProfile, offstage: bool = false) -> bool:
 	if offstage and profile and profile.never_offstage.has(move_profile.slot):
 		return false
 	return true
+
+
+## Whether a projectile of [param move_profile] that stays around is still there.
+func _still_lingers(move_profile: MoveProfile) -> bool:
+	if not move_profile.shoots or move_profile.move.projectiles[0].rehit == 0:
+		return false
+	for shot in fighter.projectiles:
+		if shot.slot == move_profile.slot:
+			return true
+	return false
 
 
 ## Every way to hit the target within [param within] frames, using the
@@ -601,7 +624,7 @@ func approaches_now() -> int:
 ## the risk of being punished, plus style.
 func option_value(option: MoveBook.Option, kill_bonus: float = 6.0) -> float:
 	var move_profile := option.profile
-	var value := move_profile.damage * 0.35 - option.frames * 0.04
+	var value := (move_profile.damage + move_profile.follow_up * FOLLOW_UP_SHARE * _press_chance()) * 0.35 - option.frames * 0.04
 	var kill_key := Vector2i(move_profile.get_instance_id(), option.facing)
 	if not _kills.has(kill_key):
 		_kills[kill_key] = throw_kills(option.facing, move_profile.is_special) if move_profile.is_grab \
@@ -618,6 +641,8 @@ func option_value(option: MoveBook.Option, kill_bonus: float = 6.0) -> float:
 		value -= maxf(deficit, 0.0) * 0.15 + move_profile.damage * 0.25
 	else:
 		value -= maxf(move_profile.whiff_lag - 15, 0) * 0.03
+	if move_profile.strongest.stun > 0:
+		value += STUN_BONUS
 	if move_profile.is_aerial:
 		value += personality.air_preference * 1.2
 	else:
@@ -767,6 +792,9 @@ func _build_ground_move(target_plan: InputPlan, move_profile: MoveProfile, facin
 	if move_profile.is_smash:
 		target_plan.smash_attack(slot, facing, charge, move_profile.move.charge_frame)
 	elif move_profile.is_special:
+		if move_profile.loops:
+			_keep_going(target_plan, move_profile, facing)
+			return
 		target_plan.special(InputPlan.special_stick(slot, facing))
 		_press_on(target_plan, move_profile)
 	elif move_profile.is_grab:
@@ -775,11 +803,31 @@ func _build_ground_move(target_plan: InputPlan, move_profile: MoveProfile, facin
 		target_plan.tilt(slot, facing)
 
 
+## Holds a move that goes on with the button down as long as somebody is in front of it.
+func _keep_going(target_plan: InputPlan, move_profile: MoveProfile, facing: int) -> void:
+	var start := frame
+	var ahead := func() -> bool:
+		var gap := (target.position.x - me.position.x) * facing + target.hurt_half_width()
+		return gap > 0.0 and target.is_alive() and (stage.edge_distance_toward(me.position.x, facing) > 14.0) \
+				and (gap < move_profile.reach.end.x + LOOP_REACH if move_profile.move.loop_rehits else true) or frame - start < 6
+	if move_profile.move.loop_rehits:
+		target_plan.tap_special(InputPlan.special_stick(move_profile.slot, facing), move_profile.move.charge_max, ahead)
+	else:
+		target_plan.hold(1, InputPlan.special_stick(move_profile.slot, facing), InputPlan.SPECIAL)
+		target_plan.hold_while(ahead, move_profile.move.charge_max, Vector2.ZERO, InputPlan.SPECIAL)
+		target_plan.hold(1)
+
+
+## How likely it presses in time for the next part of a move.
+func _press_chance() -> float:
+	return 0.35 + 0.65 * skill
+
+
 ## Presses again for the further parts of a move. The lower the level, the sooner it misses one.
 func _press_on(target_plan: InputPlan, move_profile: MoveProfile) -> void:
 	var before := 0
 	for part in move_profile.move.parts:
-		if part.press_to == 0 or rng.randf() > 0.35 + 0.65 * skill:
+		if part.press_to == 0 or rng.randf() > _press_chance():
 			return
 		target_plan.press_on(part.press_to - before + PRESS_PATIENCE)
 		before = part.last_frame

@@ -14,6 +14,7 @@ static func resolve(fighters: Array[Fighter], damage_multiplier: float) -> void:
 	var hits: Array[Dictionary] = []
 	var grabs: Array[Dictionary] = []
 	_spring_traps(fighters)
+	_blow(fighters)
 	var shots := _touching_projectiles(fighters)
 	for attacker in fighters:
 		var attack := attacker.current_attack()
@@ -97,8 +98,23 @@ static func _spring_traps(fighters: Array[Fighter]) -> void:
 				break
 
 
+## Wind pushes everybody in it, shields or not. It counts from the next frame.
+static func _blow(fighters: Array[Fighter]) -> void:
+	for attacker in fighters:
+		for hitbox in attacker.get_active_hitboxes():
+			var wind := hitbox.data.wind
+			if wind == Vector2.ZERO:
+				continue
+			for victim in fighters:
+				if victim == attacker or not victim.can_be_hit():
+					continue
+				var hurt := victim.get_hurt_segment()
+				if _segment_distance(hitbox.from, hitbox.to, hurt[0], hurt[1]) <= hitbox.data.radius + victim.get_hurt_radius():
+					victim.velocity_push += Vector2(wind.x * attacker.facing, wind.y)
+
+
 ## The hitboxes that may still hit [param victim]: not of a group that already has,
-## nor meant for someone who is watching while it looks away, or standing while it's in the air.
+## nor meant for someone who is watching while it looks away, nor shaking the ground with either of them in the air.
 static func _able_to_hit(hitboxes: Array[ActiveHitbox], attacker: Fighter, attack: AttackState, victim: Fighter) -> Array[ActiveHitbox]:
 	var able: Array[ActiveHitbox] = []
 	for hitbox in hitboxes:
@@ -106,7 +122,9 @@ static func _able_to_hit(hitboxes: Array[ActiveHitbox], attacker: Fighter, attac
 			continue
 		if hitbox.data.only_if_watching and not victim.is_watching(attacker):
 			continue
-		if hitbox.data.only_grounded and not victim.grounded:
+		if hitbox.data.wind != Vector2.ZERO:
+			continue
+		if hitbox.data.only_grounded and not (victim.grounded and attacker.grounded):
 			continue
 		able.append(hitbox)
 	return able
@@ -124,7 +142,7 @@ static func _touching_projectiles(fighters: Array[Fighter]) -> Array[Dictionary]
 				continue
 			var ball := ActiveHitbox.new(shot.data.hit, shot.previous, shot.position)
 			for victim in fighters:
-				if victim == owner or not victim.can_be_hit():
+				if victim == owner or not victim.can_be_hit() or not shot.can_hit(victim):
 					continue
 				var hit := _first_contact([ball], victim)
 				if not hit.is_empty():
@@ -153,7 +171,7 @@ static func _is_stopped(shot: Projectile, owner: Fighter, fighters: Array[Fighte
 				shot.reflect(fighter.facing)
 				fighter.projectiles.append(shot)
 				return true
-			if data.damage + Projectile.PRIORITY_RANGE >= shot.damage():
+			if shot.data.solid and data.damage + Projectile.PRIORITY_RANGE >= shot.damage():
 				owner.projectiles.erase(shot)
 				return true
 	return false
@@ -184,7 +202,8 @@ static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitb
 		on_shield: bool, damage_multiplier: float) -> void:
 	attack.mark_hit(victim, hitbox.group)
 	var stale := attack.use_staleness(on_shield)
-	var base_damage := hitbox.damage * attack.charge_multiplier() * attack.use_boost()
+	var base_damage := attack.damage_of(hitbox) * attack.use_boost() * attacker.power() * victim.frailty()
+	attack.connected(on_shield)
 
 	var info := HitInfo.new()
 	info.attacker_name = attacker.data.display_name
@@ -210,10 +229,13 @@ static func _apply(attacker: Fighter, attack: AttackState, victim: Fighter, hitb
 ## A projectile that hits is used up. Only the victim freezes in hitlag. Its own
 ## maker's staleness counts; sent back, it is always fresh.
 static func _apply_projectile(owner: Fighter, shot: Projectile, victim: Fighter, on_shield: bool, damage_multiplier: float) -> void:
-	owner.projectiles.erase(shot)
+	if shot.data.rehit > 0:
+		shot.mark_hit(victim)
+	else:
+		owner.projectiles.erase(shot)
 	var own := shot.maker == owner
 	var stale := owner.stale_queue.multiplier(shot.slot) if own else 1.0
-	var base_damage := shot.damage()
+	var base_damage := shot.damage() * owner.power() * victim.frailty()
 	var data := shot.data.hit
 	if own:
 		owner.stale_queue.push(shot.slot, on_shield)
@@ -246,6 +268,9 @@ static func _launch_info(info: HitInfo, attacker_percent: float, facing: int, vi
 	if info.jackpot:
 		knockback *= hitbox.jackpot
 
+	if hitbox.stun > 0:
+		knockback = 0.0
+
 	var angle := float(hitbox.angle)
 	if hitbox.angle == SmashFormulas.SAKURAI_ANGLE:
 		angle = SmashFormulas.sakurai_angle(knockback, victim.grounded)
@@ -255,7 +280,7 @@ static func _launch_info(info: HitInfo, attacker_percent: float, facing: int, vi
 
 	info.knockback = knockback
 	info.angle = fposmod(angle, 360.0)
-	info.hitstun = SmashFormulas.hitstun_frames(knockback)
+	info.hitstun = hitbox.stun if hitbox.stun > 0 else SmashFormulas.hitstun_frames(knockback)
 	info.tumble = SmashFormulas.is_tumble(knockback)
 	info.crouch_cancelled = crouching
 	info.hitlag = SmashFormulas.hitlag_frames(base_damage * stale, hitbox.hitlag_multiplier, crouching)
@@ -285,7 +310,8 @@ static func _apply_held_hit(attacker: Fighter, holding: HoldingState, hitbox: Hi
 	var releases := throwing != null and hitbox == throwing.move.release()
 	var move_id := throwing.slot if throwing else Moveset.PUMMEL
 	var stale := attacker.stale_queue.multiplier(move_id)
-	var base_damage := hitbox.damage
+	var base_damage := hitbox.damage * attacker.power()
+	attacker.appear()
 	if releases:
 		base_damage *= attacker.boost
 		attacker.boost = 1.0

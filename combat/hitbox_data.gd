@@ -49,8 +49,12 @@ extends Resource
 @export var jackpot := 1.0
 ## Only hits fighters who are looking at the attacker.
 @export var only_if_watching := false
-## Only hits fighters who are standing on the ground.
+## Shakes the ground: only hits fighters who are standing on it, and only while the attacker is too.
 @export var only_grounded := false
+## Doesn't launch: whoever it hits stands there for this many frames.
+@export var stun := 0
+## Wind: doesn't hit anybody, but pushes them along, this fast in units/frame, +x forward.
+@export var wind := Vector2.ZERO
 ## Poison: percent that follows afterwards, 1 at a time (see [constant SmashFormulas.POISON_INTERVAL]).
 @export var poison := 0
 ## Sends projectiles back.

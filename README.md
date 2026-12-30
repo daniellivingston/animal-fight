@@ -2,8 +2,8 @@
 
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
-> Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and 21 moves, and the guests have a neutral special as well; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
-> Not there yet: neutral, side and down specials for the twelve, sound, a character select screen and match rules.
+> Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, CPU opponents at levels 1-9, online matches between two devices, training tools, and desktop, gamepad and touch controls.
+> Not there yet: side and down specials for the guests, sound, a character select screen and match rules.
 
 | Fighters | Stages (hazard) |
 |---|---|
@@ -175,7 +175,7 @@ Other presets (Windows, macOS, Linux, Android, iOS) are set up with bundle ids. 
 
 ## Likely next steps
 
-- Neutral, side and down specials for the main cast. The guests show what a move can do ([docs/physics.md](docs/physics.md#special-moves)).
+- Side and down specials for the guests ([docs/physics.md](docs/physics.md#special-moves) lists what a move can do).
 - Ultimate's balloon knockback and parry (see [docs/physics.md](docs/physics.md#not-ported-yet)).
 - A character select screen and match rules (stocks, timer, results).
 - Sound and hit effects.

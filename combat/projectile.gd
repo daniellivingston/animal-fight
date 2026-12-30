@@ -30,6 +30,10 @@ var age := 0
 ## Damage multiplier from a smash charge and from being reflected.
 var strength := 1.0
 
+var _bounces := 0
+# Player slot -> age when it last hit that fighter, for one that hits again (see [member ProjectileData.rehit]).
+var _hit_at: Dictionary[int, int] = {}
+
 
 ## Fired by [param p_maker]'s move in [param p_slot], from its feet.
 static func fire(p_maker: Fighter, p_slot: StringName, p_index: int, p_strength: float) -> Projectile:
@@ -56,18 +60,53 @@ func _identify(p_maker: Fighter, p_slot: StringName, p_index: int) -> void:
 func advance(stage: Stage, space: PhysicsDirectSpaceState3D) -> bool:
 	age += 1
 	previous = position
-	velocity.y -= data.gravity
+	velocity = (velocity - Vector2(0.0, data.gravity)) * (1.0 - data.drag)
+	if data.rolls:
+		_follow_ground(space)
 	position += velocity
 	if age > data.lifetime:
 		return false
 	var to := Vector3(position.x, position.y, 0.0) / Units.PER_METER
 	if stage and not stage.blast_zone.has_point(Vector2(to.x, to.y)):
 		return false
-	_ray.from = Vector3(previous.x, previous.y, 0.0) / Units.PER_METER
-	_ray.to = to
 	# Soft platforms only stop what falls on them.
-	_ray.collision_mask = PhysicsLayers.WORLD | (PhysicsLayers.PLATFORM if velocity.y < 0.0 else 0)
-	return space.intersect_ray(_ray).is_empty()
+	var ground := _touch(space, previous, position, velocity.y < 0.0)
+	if ground.is_empty():
+		return true
+	if _bounces >= data.bounces:
+		return false
+	_bounces += 1
+	var normal: Vector3 = ground["normal"]
+	velocity = velocity.bounce(Vector2(normal.x, normal.y).normalized()) * data.bounce
+	position = previous
+	return true
+
+
+## What lies between two points: [param falling] onto soft platforms, too.
+static func _touch(space: PhysicsDirectSpaceState3D, from: Vector2, to: Vector2, falling: bool) -> Dictionary:
+	_ray.from = Vector3(from.x, from.y, 0.0) / Units.PER_METER
+	_ray.to = Vector3(to.x, to.y, 0.0) / Units.PER_METER
+	_ray.collision_mask = PhysicsLayers.WORLD | (PhysicsLayers.PLATFORM if falling else 0)
+	return space.intersect_ray(_ray)
+
+
+## Up and down with the ground, or falling where there is none.
+func _follow_ground(space: PhysicsDirectSpaceState3D) -> void:
+	var next := position + Vector2(velocity.x, 0.0)
+	var below := _touch(space, next + Vector2(0.0, 2.0), next - Vector2(0.0, data.offset.y + 3.0), true)
+	if below.is_empty():
+		velocity.y -= SmashFormulas.ROLL_GRAVITY
+	else:
+		velocity.y = Units.to_units((below["position"] as Vector3).y) + data.offset.y - position.y
+
+
+## Whether it may hit [param victim] now.
+func can_hit(victim: Fighter) -> bool:
+	return data.rehit == 0 or age - _hit_at.get(victim.player_slot, -data.rehit) >= data.rehit
+
+
+func mark_hit(victim: Fighter) -> void:
+	_hit_at[victim.player_slot] = age
 
 
 ## Which way it knocks people.
@@ -89,7 +128,7 @@ func reflect(facing: int) -> void:
 
 ## As plain values, for [method Fighter.save_state].
 func save_state() -> Array:
-	return [maker.player_slot, slot, index, id, position, velocity, age, strength]
+	return [maker.player_slot, slot, index, id, position, velocity, age, strength, _bounces, _hit_at.keys(), _hit_at.values()]
 
 
 static func from_state(saved: Array, fighters: Array[Fighter]) -> Projectile:
@@ -101,4 +140,7 @@ static func from_state(saved: Array, fighters: Array[Fighter]) -> Projectile:
 	shot.velocity = saved[5]
 	shot.age = saved[6]
 	shot.strength = saved[7]
+	shot._bounces = saved[8]
+	for i in saved[9].size():
+		shot._hit_at[saved[9][i]] = saved[10][i]
 	return shot

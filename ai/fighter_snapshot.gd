@@ -35,11 +35,12 @@ class Shot:
 	## [param hurt] with its feet on [param path], or -1. It was seen [param seen_ago] frames ago.
 	func first_contact(seen_ago: int, path: PackedVector2Array, hurt: Vector3) -> int:
 		var reach := data.hit.radius + hurt.z
+		var flight := data.path(position, velocity, mini(seen_ago + path.size(), maxi(data.lifetime - age, 0)), path[0].y)
 		for t in path.size():
 			var frames := seen_ago + t
-			if age + frames > data.lifetime:
+			if frames >= flight.size():
 				return -1
-			var at := position + Vector2(velocity.x * frames, velocity.y * frames - data.gravity * frames * (frames + 1) * 0.5)
+			var at := flight[frames]
 			var dx := maxf(absf(at.x - path[t].x) - hurt.x, 0.0)
 			var dy := at.y - clampf(at.y, path[t].y + hurt.z, path[t].y + maxf(hurt.y - hurt.z, hurt.z))
 			if dx * dx + dy * dy <= reach * reach:
@@ -71,6 +72,8 @@ var percent := 0.0
 var shield_hp := SmashFormulas.SHIELD_MAX
 var jumps_left := 0
 var air_dodge_used := false
+## Hard to see (see [member Fighter.fade_left]).
+var faded := false
 ## Can't be grabbed right now (just released, lying down, on a ledge, held).
 var grab_immune := false
 ## Current move, while attacking or throwing.
@@ -117,6 +120,7 @@ func capture(fighter: Fighter, p_index: int, p_frame: int, fighters: Array[Fight
 	shield_hp = fighter.shield_hp
 	jumps_left = maxi(fighter.stats.jump_count - fighter.jumps_used, 0)
 	air_dodge_used = fighter.air_dodge_used
+	faded = fighter.fade_left > 0
 	var attack := fighter.current_attack()
 	move = attack.move if attack else null
 	move_slot = attack.slot if attack else &""
@@ -159,6 +163,7 @@ func copy_from(other: FighterSnapshot) -> void:
 	shield_hp = other.shield_hp
 	jumps_left = other.jumps_left
 	air_dodge_used = other.air_dodge_used
+	faded = other.faded
 	move = other.move
 	move_slot = other.move_slot
 	charging = other.charging

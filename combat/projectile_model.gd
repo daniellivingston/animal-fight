@@ -13,19 +13,31 @@ const _DROPS := 14
 @export var material: Material
 @export var drop_color := Color.WHITE
 @export var drop_size := 0.16
+## Whether it breaks into drops at all.
+@export var bursts := true
+## For a model that is only a shader: frames for its [code]progress[/code] from 0 to 1.
+@export var lasts := 60
 
 var _last := Vector3.INF
+var _shaders: Array[ShaderMaterial] = []
 
 @onready var _model: Node3D = get_child(0)
 
 
 func _ready() -> void:
-	for node in _model.find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).material_override = material
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if material:
+			mesh.material_override = material
+		elif mesh.material_override is ShaderMaterial:
+			mesh.material_override = mesh.material_override.duplicate() as ShaderMaterial
+			_shaders.append(mesh.material_override as ShaderMaterial)
 
 
 ## Called once a frame with the frames in flight.
 func fly(age: int) -> void:
+	for shader in _shaders:
+		shader.set_shader_parameter(&"progress", clampf(float(age) / lasts, 0.0, 1.0))
 	if follows_path:
 		if _last.is_finite() and _last.distance_to(position) > 0.001:
 			var way := position - _last
@@ -37,6 +49,9 @@ func fly(age: int) -> void:
 
 ## The end: hides the model and splashes.
 func burst() -> void:
+	if not bursts:
+		queue_free()
+		return
 	_model.visible = false
 	var splash := CPUParticles3D.new()
 	splash.one_shot = true

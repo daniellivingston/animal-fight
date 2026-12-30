@@ -55,10 +55,18 @@ var is_trap := false
 var creeps := false
 ## Gets the fighter away untouched instead of hitting.
 var evades := false
+## Answers a hit on certain frames (see [member MoveData.counter_from]).
+var counters := false
+## Goes round and round while the button is held.
+var loops := false
+## Pushes others along without hitting them.
+var blows := false
 ## The hardest-hitting hitbox (most knockback at 100%).
 var strongest: HitboxData
 ## Largest hitbox damage, added up over the groups of a move that hits several times.
 var damage := 0.0
+## What the further parts of a move add for whoever presses on (see [member MoveData.parts]).
+var follow_up := 0.0
 ## Furthest any hitbox gets from the starting feet horizontally, motion included.
 var max_extent := 0.0
 ## Frames of endlag after the last active frame.
@@ -98,18 +106,20 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	is_trap = move.charge_trigger.z > 0.0
 	creeps = move.charge_speed > 0.0
 	evades = move.intangible_from > 0 and move.hitboxes.is_empty()
+	counters = move.counter_from > 0
+	loops = move.loops()
 
 	startup = 1 << 20
 	var last_group := -1
 	var last_damage := 0.0
 	var last_start := 0
 	var strongest_knockback := -1.0
-	only_if_watching = not move.hitboxes.is_empty()
-	only_grounded = not move.hitboxes.is_empty()
 	# What comes when the button is pressed again is a bonus (see [method CpuController.build_attack]).
 	var hitboxes: Array[HitboxData] = move.hitboxes
 	if not move.parts.is_empty():
 		hitboxes = hitboxes.filter(func(hitbox: HitboxData) -> bool: return hitbox.start_frame <= total)
+	only_if_watching = not hitboxes.is_empty()
+	only_grounded = not hitboxes.is_empty()
 	# Group -> (damage, first frame) of a swing.
 	var swings: Dictionary[int, Vector2] = {}
 	for hitbox in hitboxes:
@@ -117,6 +127,10 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		reach = box if reach.size == Vector2.ZERO else reach.merge(box)
 		startup = mini(startup, hitbox.start_frame)
 		active_end = maxi(active_end, hitbox.end_frame)
+		if hitbox.wind != Vector2.ZERO:
+			blows = true
+			reflects = reflects or hitbox.reflects
+			continue
 		var swing: Vector2 = swings.get(hitbox.group, Vector2(0.0, 1 << 20))
 		if hitbox.start_frame < swing.y:
 			swing.y = hitbox.start_frame
@@ -135,6 +149,14 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 			strongest = hitbox
 	for group in swings:
 		damage += swings[group].x
+	# A counter's second part isn't there for the pressing.
+	if not counters:
+		var later: Dictionary[int, float] = {}
+		for hitbox in move.hitboxes:
+			if hitbox.start_frame > total:
+				later[hitbox.group] = maxf(later.get(hitbox.group, 0.0), hitbox.damage)
+		for group in later:
+			follow_up += later[group]
 	for shot in move.projectiles:
 		if shot.decoy:
 			continue
@@ -150,11 +172,11 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		last_start = maxi(last_start, shot.spawn_frame)
 		if not strongest:
 			strongest = hit
-	if move.hitboxes.is_empty() and not shoots:
+	if hitboxes.is_empty() and not shoots:
 		startup = 0
 	hitboxes_by_frame.resize(active_end + 1)
 	for f in range(startup, active_end + 1):
-		hitboxes_by_frame[f] = move.active_hitboxes(f)
+		hitboxes_by_frame[f] = move.active_hitboxes(f).filter(func(hitbox: HitboxData) -> bool: return hitbox.wind == Vector2.ZERO)
 	whiff_lag = total - active_end
 	shield_advantage = SmashFormulas.shieldstun_frames(last_damage) - (total - last_start)
 
@@ -170,6 +192,13 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		if move.is_in_motion(f):
 			velocity = move.launch_velocity(1, Vector2.ZERO)
 			airborne = velocity.y > 0.0
+		elif move.extra_motion(f):
+			var extra := move.extra_motion(f)
+			if not extra.gravity or f == extra.start_frame:
+				velocity = extra.velocity
+			else:
+				velocity.y -= defaults.gravity
+			airborne = airborne or velocity.y > 0.0
 		elif move.has_motion() and f == move.motion_end + 1 and move.motion_end_speed != 1.0:
 			velocity *= move.motion_end_speed
 		elif airborne:
@@ -178,6 +207,9 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, defaults.traction)
 		offset += velocity
+		if airborne and offset.y <= 0.0 and velocity.y < 0.0:
+			offset.y = 0.0
+			airborne = false
 		displacement[f] = offset
 	var travel := 0.0
 	for f in range(startup, mini(active_end, total) + 1):
@@ -191,7 +223,7 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 
 ## Whether it can hit anyone, with a hitbox or a projectile.
 func has_hitboxes() -> bool:
-	return not move.hitboxes.is_empty() or shoots
+	return strongest != null
 
 
 ## Frames the move takes on whiff, including landing lag for aerials.
@@ -292,13 +324,15 @@ func _first_shot_contact(origin: Vector2, attacker_path: PackedVector2Array, fac
 			feet = attacker_path[mini(fired, attacker_path.size() - 1)]
 		var start := feet + Vector2(shot.offset.x * facing, shot.offset.y)
 		var touch := shot.hit.radius + hurt.z
-		for k in shot.lifetime + 1:
+		var flight := shot.path(start, Vector2(shot.velocity.x * facing, shot.velocity.y),
+				clampi(target_path.size() - fired, 0, shot.lifetime), feet.y)
+		for k in flight.size():
 			var t := fired + k
 			if t >= target_path.size() or first >= 0 and t >= first:
 				break
 			if t < 1:
 				continue
-			var at := shot.position_after(k, start, facing)
+			var at := flight[k]
 			var target := target_path[t]
 			var dx := maxf(absf(at.x - target.x) - hurt.x, 0.0)
 			var dy := at.y - clampf(at.y, target.y + hurt.z, target.y + maxf(hurt.y - hurt.z, hurt.z))

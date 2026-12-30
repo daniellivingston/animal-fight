@@ -58,6 +58,14 @@ var trap: MoveProfile
 var creep: MoveProfile
 var booster: MoveProfile
 var escape: MoveProfile
+## More of those: one that answers hits, one that goes further the longer it's
+## charged, one that goes on while the button is held, a nap, a gust of wind, a rage.
+var counter: MoveProfile
+var pounce: MoveProfile
+var charge: MoveProfile
+var nap: MoveProfile
+var gust: MoveProfile
+var fury: MoveProfile
 ## Whether any move fires projectiles.
 var shoots := false
 ## The first move that needs refills (see [member MoveData.supply]), or null.
@@ -118,8 +126,20 @@ func _init(p_moveset: Moveset) -> void:
 			trap = profile
 		elif profile.creeps:
 			creep = profile
+		elif profile.counters:
+			counter = profile
 		elif profile.evades:
 			escape = profile
+		elif profile.blows:
+			gust = profile
+		elif profile.move.heal_every > 0:
+			nap = profile
+		elif profile.loops:
+			charge = profile
+		elif profile.move.charge_reach > 1.0:
+			pounce = profile
+		if profile.move.rage > 0:
+			fury = profile
 		if profile.move.boost > 1.0:
 			booster = profile
 	up_special = _by_slot.get(Moveset.UP_SPECIAL)

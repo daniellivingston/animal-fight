@@ -32,6 +32,7 @@ CPU players in docs/ai.md; online play in docs/netcode.md.
 - Projectiles are plain values in `Fighter.projectiles` (`ProjectileData` on a move, `Projectile` in flight): moved by their owner's tick, resolved in `HitResolver`, drawn by `ProjectileViews`. The options for special moves are listed in docs/physics.md ("Special moves"); add new ones as data on `HitboxData`/`MoveData`, not as code for one character.
 - A grab is a pair of states (`HoldingState` on the holder, `GrabbedState` on the victim). Start and end it only through
   `Fighter.catch_fighter()`, `hand_over()`, `release()` and `let_go()`, so both sides always agree.
+  A state that holds somebody and leaves the ground on purpose overrides `on_left_ground()`, or the hold is dropped.
 - Online play rewinds and replays frames, so all simulation state must be saved: a new field in `Fighter` goes into
   `save_state()`/`load_state()`, a new field of a state into its `save_fields()`/`load_fields()`, a new state into `FighterStateCodec`.
   No `randf()` in the simulation; effects it triggers mustn't repeat on replay (see `Fighter._announce_hit()`).

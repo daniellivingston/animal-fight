@@ -78,6 +78,8 @@ func _separate_fighters() -> void:
 			var b := fighters[j]
 			if not a.grounded or not b.grounded or not a.visible or not b.visible:
 				continue
+			if _runs_through(a) or _runs_through(b):
+				continue
 			var dx := Units.to_units(b.global_position.x - a.global_position.x)
 			var dy := Units.to_units(absf(b.global_position.y - a.global_position.y))
 			var overlap := a.stats.half_width() + b.stats.half_width() - absf(dx)
@@ -86,3 +88,8 @@ func _separate_fighters() -> void:
 			var direction := signf(dx) if dx != 0.0 else 1.0
 			a.velocity_push.x -= direction * SEPARATION_SPEED
 			b.velocity_push.x += direction * SEPARATION_SPEED
+
+
+static func _runs_through(fighter: Fighter) -> bool:
+	var attack := fighter.current_attack()
+	return attack != null and attack.move.passes_through and attack.move.is_in_motion(attack.frame)

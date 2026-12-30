@@ -235,6 +235,13 @@ func _run() -> void:
 		_test_special_quake_and_boost,
 		_test_special_poison,
 		_test_special_decoy,
+		_test_special_stun_and_let_go,
+		_test_special_counter,
+		_test_special_loop,
+		_test_special_nap,
+		_test_special_conditions,
+		_test_special_projectiles,
+		_test_special_motions,
 		_test_aimed_motion,
 		_test_ko_and_respawn,
 		_test_stage_list,
@@ -973,8 +980,8 @@ func _test_tumble_landings() -> void:
 
 ## Every grounded attack of every fighter hits every other fighter standing at
 ## resting distance (hurtboxes touching, where Match._separate_fighters leaves
-## them), unless the move is flagged anti_air_only. Specials are exempt: the
-## only ones so far are recoveries. At that distance and a bit closer and
+## them), unless the move is flagged anti_air_only. Specials are exempt: some
+## recover, some leap over people. At that distance and a bit closer and
 ## further, the CPU's reach data predicts the exact frame each move connects.
 func _test_move_reach() -> void:
 	var roster := _load_roster()
@@ -1147,10 +1154,11 @@ static func _contraption() -> FighterData:
 	moves.side_special.motion_end = 20
 	moves.side_special.motion_velocity = Vector2(2.0, 0.0)
 	moves.side_special.motion_end_speed = 0.2
+	moves.side_special.one_motion_in_air = true
 	moves.special_throw = _move("Slam", 50, [_box(10, 10, Vector2.ZERO, 1.0, 2.0), _box(20, 20, Vector2.ZERO, 1.0, 2.0), _box(30, 30, Vector2.ZERO, 1.0, 8.0)])
 	moves.special_throw.hitboxes[2].angle = 45
 	moves.special_throw.hitboxes[2].base_knockback = 60.0
-	moves.special_throw.held_path = PackedVector3Array([Vector3(1, 10, 0), Vector3(20, 0, 20), Vector3(30, 12, 0)])
+	moves.special_throw.held_path = PackedFloat32Array([1, 10, 9, 5, -80, 0, 20, 0, 25, 0, 0, 180, 30, 12, 8, 0, 0, 360])
 	moves.down_special = _move("Creep", 40, [_box(9, 12, Vector2(0, 6), 14.0, 12.0)])
 	moves.down_special.hitboxes[0].away = true
 	moves.down_special.charge_frame = 6
@@ -1203,6 +1211,119 @@ static func _carrier() -> FighterData:
 		for hitbox in _carrier_data.moveset.grab.hitboxes:
 			hitbox.special_catch = true
 	return _carrier_data
+
+
+static var _oddity_data: FighterData
+
+## Cat with the last of them. Specials: a roar that freezes, a charge that goes on
+## while held, and a rage. Jab lets go when it hits, forward tilt is a nap, up tilt
+## a cloud that stays, down tilt answers hits, the smashes vanish, bounce and roll,
+## neutral air is a leap and a dive, forward air a gust, the dash attack runs through people.
+static func _oddity() -> FighterData:
+	if _oddity_data:
+		return _oddity_data
+	var data := CAT.duplicate() as FighterData
+	data.display_name = "Oddity"
+	var moves := CAT.moveset.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as Moveset
+	data.moveset = moves
+	moves.neutral_special = _move("Roar", 40, [_box(10, 13, Vector2(10, 8), 14.0, 4.0)])
+	moves.neutral_special.hitboxes[0].stun = 40
+	moves.side_special = _move("Charge", 50, [_box(10, 22, Vector2(9, 8), 7.0, 6.0)])
+	moves.side_special.motion_start = 10
+	moves.side_special.motion_end = 18
+	moves.side_special.motion_velocity = Vector2(1.5, 0.0)
+	moves.side_special.motion_end_speed = 0.3
+	moves.side_special.loop_from = 10
+	moves.side_special.loop_to = 18
+	moves.side_special.charge_max = 60
+	moves.side_special.charge_power = 2.0
+	moves.down_special = _move("Rage", 40, [])
+	moves.down_special.condition_frame = 20
+	moves.down_special.self_damage = 8.0
+	moves.down_special.rage = 100
+	moves.down_special.rage_speed = 1.2
+	moves.down_special.rage_power = 1.25
+	moves.jab = _move("Tag", 60, [_box(8, 12, Vector2(9, 8), 7.0, 5.0)])
+	moves.jab.act_on_hit = true
+	moves.forward_tilt = _move("Nap", 60, [_box(30, 33, Vector2(8, 8), 7.0, 8.0)])
+	moves.forward_tilt.loop_from = 10
+	moves.forward_tilt.loop_to = 20
+	moves.forward_tilt.loop_rehits = true
+	moves.forward_tilt.charge_max = 200
+	moves.forward_tilt.heal_every = 5
+	moves.forward_tilt.weak = 1.5
+	moves.forward_tilt.weak_from = 10
+	moves.forward_tilt.weak_to = 20
+	moves.up_tilt = _move("Cloud", 24, [])
+	moves.up_tilt.projectiles = [_shot(8, Vector2(14, 8), Vector2(1, 0), 0.0, 120, 2.0)]
+	moves.up_tilt.projectiles[0].drag = 0.1
+	moves.up_tilt.projectiles[0].rehit = 30
+	moves.up_tilt.projectiles[0].solid = false
+	moves.up_tilt.projectiles[0].max_alive = 1
+	moves.up_tilt.projectiles[0].hit.radius = 8.0
+	moves.up_tilt.projectiles[0].hit.set_knockback = 5.0
+	moves.down_tilt = _move("Answer", 80, [_box(46, 49, Vector2(10, 8), 12.0, 6.0)])
+	moves.down_tilt.counter_from = 4
+	moves.down_tilt.counter_to = 34
+	moves.down_tilt.counter_frame = 41
+	moves.down_tilt.counter_takes = 0.5
+	moves.down_tilt.counter_power = 1.2
+	moves.down_tilt.intangible_from = 41
+	moves.down_tilt.intangible_to = 50
+	for last: int in [40, 80]:
+		var part := MovePart.new()
+		part.last_frame = last
+		moves.down_tilt.parts.append(part)
+	moves.forward_smash = _move("Vanish", 30, [])
+	moves.forward_smash.condition_frame = 10
+	moves.forward_smash.boost_frame = 10
+	moves.forward_smash.boost = 1.4
+	moves.forward_smash.fade = 100
+	moves.up_smash = _move("Ball", 30, [])
+	moves.up_smash.projectiles = [_shot(8, Vector2(8, 10), Vector2(1.5, 1), 0.1, 200, 3.0)]
+	moves.up_smash.projectiles[0].bounces = 2
+	moves.down_smash = _move("Dust", 30, [])
+	moves.down_smash.projectiles = [_shot(8, Vector2(8, 4), Vector2(1.5, 0), 0.0, 200, 3.0)]
+	moves.down_smash.projectiles[0].rolls = true
+	moves.neutral_air = _move("Leap and dive", 50, [_box(16, 24, Vector2(8, 4), 7.0, 6.0)])
+	moves.neutral_air.continues_on_landing = true
+	moves.neutral_air.air_from = 14
+	moves.neutral_air.motion_start = 14
+	moves.neutral_air.motion_end = 24
+	moves.neutral_air.motion_velocity = Vector2(1.5, -2.0)
+	moves.down_air = moves.neutral_air.duplicate(true) as MoveData
+	moves.down_air.air_from = 0
+	var leap := MoveMotion.new()
+	leap.start_frame = 4
+	leap.end_frame = 13
+	leap.velocity = Vector2(0.5, 2.0)
+	leap.gravity = true
+	moves.down_air.more_motions = [leap]
+	moves.forward_air = _move("Gust", 40, [_box(8, 18, Vector2(12, 8), 12.0, 0.0)])
+	moves.forward_air.hitboxes[0].wind = Vector2(1.5, 0.0)
+	moves.forward_air.hitboxes[0].reflects = true
+	moves.forward_air.continues_on_landing = true
+	moves.up_throw = _move("Lift", 50, [_box(30, 30, Vector2.ZERO, 1.0, 4.0)])
+	moves.up_throw.hitboxes[0].angle = 270
+	moves.up_throw.motion_start = 5
+	moves.up_throw.motion_end = 28
+	moves.up_throw.motion_velocity = Vector2(0.3, 1.5)
+	moves.back_air = _move("One, two", 70, [_box(6, 8, Vector2(8, 8), 7.0, 12.0)])
+	moves.back_air.continues_on_landing = true
+	for last: int in [30, 70]:
+		var part := MovePart.new()
+		part.last_frame = last
+		part.press_from = 5 if last == 30 else 0
+		part.press_to = 9 if last == 30 else 0
+		moves.back_air.parts.append(part)
+	moves.dash_attack = _move("Through", 40, [])
+	moves.dash_attack.motion_start = 3
+	moves.dash_attack.motion_end = 20
+	moves.dash_attack.motion_velocity = Vector2(2.0, 0.0)
+	moves.dash_attack.passes_through = true
+	moves.dash_attack.motion_end_speed = 0.0
+	_oddity_data = data
+	return data
 
 
 static func _move(name: String, frames: int, boxes: Array[HitboxData]) -> MoveData:
@@ -1496,7 +1617,7 @@ func _test_special_carry() -> void:
 			world.free()
 			continue
 		_check(owner.facing == -1 and owner.global_position.x < from - 1.5, "it walks where the stick points (%.1f m)" % (owner.global_position.x - from))
-		_near(Units.to_units(victim.global_position.x - owner.global_position.x), -_carrier().moveset.special_throw.held_at(1).x, 0.1, "with the other under its arm")
+		_near(Units.to_units(victim.global_position.x - owner.global_position.x), -_carrier().moveset.special_throw.held_at(1)[0], 0.1, "with the other under its arm")
 		await _frames(10)
 		_check(owner.state is ThrowState, "and throws when it likes (%s)" % owner.state.state_name())
 		var before := victim.global_position.x
@@ -1645,6 +1766,303 @@ func _test_special_decoy() -> void:
 	var profile := MoveBook.of(owner.moveset).get_profile(Moveset.NEUTRAL_AIR)
 	_check(not profile.shoots and not profile.has_hitboxes() and profile.evades, "CPUs don't take it for a weapon")
 	world.free()
+
+
+## A stunned fighter stands where it is and can do nothing for a while. The other one is free if its hit says so.
+func _test_special_stun_and_let_go() -> void:
+	var world := _world()
+	var owner := _add_fighter(world, _oddity(), Vector3(-0.7, 0.0, 0.0), _press({2: "special"}))
+	var victim := _add_fighter(world, CAT, Vector3(1.2, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.jump = f % 6 < 3
+		return input if f > 14 else _input())
+	owner.facing = 1
+	var stunned := 0
+	var from := victim.global_position.x
+	for i in 80:
+		await physics_frame
+		if victim.state is HitstunState and victim.hitlag_frames == 0:
+			stunned += 1
+			_check(victim.grounded and absf(victim.global_position.x - from) < 0.05, "stunned on the spot")
+	_near(stunned, 40.0, 1.0, "frozen for as long as the move says")
+	_check(victim.percent > 0.0 and not victim.state is HitstunState, "and free again after")
+	world.free()
+
+	for case: String in ["hit", "shield", "miss"]:
+		world = _world()
+		owner = _add_fighter(world, _oddity(), Vector3(-0.7, 0.0, 0.0), _press({6: "attack"}))
+		_add_fighter(world, CAT, Vector3(1.0 if case != "miss" else 6.0, 0.0, 0.0), func(_f: int) -> InputFrame:
+			var input := _input()
+			input.shield = case == "shield"
+			return input)
+		owner.facing = 1
+		await _frames(5)
+		var busy := 0
+		for i in 90:
+			await physics_frame
+			busy += 1 if owner.current_attack() else 0
+		_check(busy < 30 if case == "hit" else busy >= 59, "on a %s it's busy for %d frames" % [case, busy])
+		world.free()
+
+
+## A counter takes the blow, turns to whoever it was and gives back more. Left alone it just ends.
+func _test_special_counter() -> void:
+	for struck: bool in [true, false]:
+		var world := _world()
+		var owner := _add_fighter(world, _oddity(), Vector3.ZERO, _press({4: "attack"}, Vector2(0.0, -0.6)))
+		var attacker := _add_fighter(world, CAT, Vector3(-1.3, 0.0, 0.0), _press({10: "smash"} if struck else {}))
+		owner.facing = 1
+		attacker.facing = 1
+		var taken: Array[HitInfo] = []
+		var given: Array[HitInfo] = []
+		owner.hit_taken.connect(func(info: HitInfo) -> void: taken.append(info))
+		attacker.hit_taken.connect(func(info: HitInfo) -> void: given.append(info))
+		var busy := 0
+		for i in 120:
+			await physics_frame
+			busy += 1 if owner.current_attack() else 0
+			_check(not owner.state is HitstunState, "it doesn't flinch")
+		if struck:
+			_check(taken.size() == 1 and given.size() == 1, "one hit taken, one given (%d, %d)" % [taken.size(), given.size()])
+			if taken.size() == 1 and given.size() == 1:
+				_near(owner.percent, taken[0].damage * 0.5, 0.01, "it takes half of it")
+				_check(given[0].damage >= taken[0].damage * 1.2 - 0.01, "and gives back more (%.1f for %.1f)" % [given[0].damage, taken[0].damage])
+				_check(owner.facing == -1, "facing whoever it was")
+		else:
+			_near(busy, 40.0, 1.0, "left alone it ends")
+		world.free()
+	var profile := MoveBook.of(_oddity().moveset).get_profile(Moveset.DOWN_TILT)
+	_check(profile.counters and not profile.has_hitboxes(), "CPUs know it only answers")
+	_check(not profile.only_grounded and not profile.only_if_watching, "and that it answers anybody, anywhere")
+
+
+## A move that goes on while the button is held goes further and hits harder, until it hits.
+func _test_special_loop() -> void:
+	var went: Array[float] = []
+	var hurt: Array[float] = []
+	for held: int in [4, 60]:
+		var world := _world()
+		var owner := _add_fighter(world, _oddity(), Vector3(-3.0, 0.0, 0.0), _hold_special(held, Vector2(1.0, 0.0)))
+		await _frames(110)
+		went.append(owner.global_position.x)
+		_check(owner.current_attack() == null, "it ends")
+		world.free()
+		world = _world()
+		owner = _add_fighter(world, _oddity(), Vector3(-2.0, 0.0, 0.0), _hold_special(held, Vector2(1.0, 0.0)))
+		var victim := _add_fighter(world, CAT, Vector3(0.3 if held == 4 else 5.0, 0.0, 0.0), _press({}))
+		await _frames(110)
+		hurt.append(victim.percent)
+		_check(owner.global_position.x < victim.global_position.x and owner.current_attack() == null, "hitting somebody ends it, too")
+		world.free()
+	_check(went[1] > went[0] + 4.0, "held, it goes further (%.1f, %.1f m)" % [went[0], went[1]])
+	_check(hurt[0] > 5.0 and hurt[1] > hurt[0] * 1.4, "and hits harder (%.1f%%, %.1f%%)" % [hurt[0], hurt[1]])
+
+
+## A nap heals, up to a limit per stock, and being woken hurts more.
+func _test_special_nap() -> void:
+	var world := _world()
+	var owner := _add_fighter(world, _oddity(), Vector3.ZERO, func(f: int) -> InputFrame:
+		var input := _input(Vector2(0.6, 0.0) if f == 5 else Vector2.ZERO)
+		input.attack = f >= 5 and f < 90
+		return input)
+	owner.percent = 50.0
+	await _frames(70)
+	_check(owner.percent < 41.0 and owner.current_attack() != null, "it heals while it sleeps (%.0f%%)" % owner.percent)
+	_check(owner.frailty() == 1.5, "and is easy to hurt")
+	await _frames(110)
+	_check(owner.current_attack() == null and owner.frailty() == 1.0, "it wakes up when the button is let go")
+	var slept := owner.percent
+	owner.healed = SmashFormulas.HEAL_LIMIT - 2
+	owner.controller = ScriptedController.new(func(f: int) -> InputFrame:
+		var input := _input(Vector2(0.6, 0.0) if f == 5 else Vector2.ZERO)
+		input.attack = f >= 5 and f < 90
+		return input)
+	await _frames(120)
+	_near(owner.percent, slept - 2.0, 0.01, "only so much in one life")
+	owner.knock_out()
+	owner.respawn()
+	_check(owner.healed == 0, "and again in the next one")
+	world.free()
+
+
+## Rage costs something, makes it faster and stronger for a while, and ends. Out of sight ends with a harder hit.
+func _test_special_conditions() -> void:
+	var world := _world()
+	var owner := _add_fighter(world, _oddity(), Vector3(-2.0, 0.0, 0.0), _press({2: "special"}, Vector2(0.0, -1.0)))
+	var normal := _oddity().stats
+	await _frames(35)
+	_check(owner.percent == 8.0 and owner.rage_left > 0, "the rage hurts")
+	_near(owner.stats.run_speed, normal.run_speed * 1.2, 0.0001, "it runs faster")
+	_check(owner.power() == 1.25 and owner.stats.weight == normal.weight, "and hits harder")
+	var saved := owner.save_state()
+	await _frames(100)
+	_check(owner.rage_left == 0 and owner.stats == normal and owner.power() == 1.0, "until it has calmed down")
+	owner.load_state(saved, world.fighters)
+	_check(owner.stats.run_speed > normal.run_speed, "going back in time brings the rage back")
+	world.free()
+
+	var damages: Array[float] = []
+	for hidden: bool in [false, true]:
+		world = _world()
+		owner = _add_fighter(world, _oddity(), Vector3(-0.7, 0.0, 0.0), func(f: int) -> InputFrame:
+			var input := _input()
+			input.smash = hidden and f == 6
+			input.cstick = Vector2(1.0, 0.0) if hidden and f == 6 else Vector2.ZERO
+			input.attack = f == 60
+			return input)
+		var victim := _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), _press({}))
+		owner.facing = 1
+		await _frames(50)
+		_check((owner.fade_left > 0) == hidden, "faded: %d frames left" % owner.fade_left)
+		await _frames(30)
+		_check(owner.fade_left == 0 and owner.boost == 1.0, "a hit gives it away")
+		damages.append(victim.percent)
+		world.free()
+	_check(damages[0] > 0.0, "it hits (%.1f)" % damages[0])
+	_near(damages[1] / maxf(damages[0], 0.01), 1.4, 0.001, "the first hit from hiding is harder")
+	world = _world()
+	owner = _add_fighter(world, _oddity(), Vector3.ZERO, _press({}))
+	owner.boost = 1.4
+	owner.disappear(20)
+	await _frames(25)
+	_check(owner.fade_left == 0 and owner.boost == 1.0, "wait too long and the chance is gone")
+	world.free()
+
+
+## Projectiles that bounce, roll along the ground and off its end, and stay where they are.
+func _test_special_projectiles() -> void:
+	var world := _world()
+	var owner := _add_fighter(world, _oddity(), Vector3(-4.0, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.cstick = Vector2(0.0, 1.0) if f == 4 else Vector2(0.0, -1.0) if f == 170 else Vector2.ZERO
+		input.smash = f == 4 or f == 170
+		return input)
+	owner.facing = 1
+	var lows := 0
+	var rising := true
+	for i in 160:
+		await physics_frame
+		if owner.projectiles.is_empty():
+			continue
+		var up := owner.projectiles[0].velocity.y > 0.0
+		if up and not rising:
+			lows += 1
+		rising = up
+	_check(lows == 2 and owner.projectiles.is_empty(), "it bounces twice and is gone (%d)" % lows)
+	await _frames(20)
+	_check(owner.projectiles.size() == 1, "the dust is on its way")
+	var level := true
+	var fell := false
+	for i in 200:
+		await physics_frame
+		if owner.projectiles.is_empty():
+			break
+		var at := owner.projectiles[0].position
+		if world.stage.ledges.all(func(ledge: StageLedge) -> bool: return at.x * ledge.side < Units.to_units(absf(ledge.global_position.x)) - 2.0):
+			level = level and absf(at.y - 4.0) < 0.2
+		elif at.y < -3.0:
+			fell = true
+	_check(level, "it follows the ground")
+	_check(fell, "and falls where there is none")
+	world.free()
+
+	world = _world()
+	owner = _add_fighter(world, _oddity(), Vector3(-2.0, 0.0, 0.0), _press({2: "attack"}, Vector2(0.0, 0.6)))
+	owner.facing = 1
+	var victim := _add_fighter(world, BEAR, Vector3(0.5, 0.0, 0.0), _press({}))
+	var hits: Array[HitInfo] = []
+	victim.hit_taken.connect(func(info: HitInfo) -> void: hits.append(info))
+	await _frames(100)
+	_check(owner.projectiles.size() == 1, "the cloud isn't used up")
+	_check(hits.size() >= 2 and hits.size() <= 4, "it hits again and again, but not all the time (%d)" % hits.size())
+	await _frames(60)
+	_check(owner.projectiles.is_empty(), "and wears off")
+	world.free()
+
+
+## A leap before the dive, which isn't needed in the air. Running right through somebody. Wind that pushes and doesn't hurt.
+func _test_special_motions() -> void:
+	var heights: Array[float] = []
+	for slot: StringName in [Moveset.DOWN_AIR, Moveset.NEUTRAL_AIR]:
+		var world := _world()
+		var owner := _add_fighter(world, _oddity(), Vector3(0.0, 3.0, 0.0), _press({}))
+		await _frames(1)
+		var from := owner.global_position.y
+		owner.start_attack(slot, owner.moveset.get_move(slot))
+		var highest := 0.0
+		var dived_at := -1
+		for i in 60:
+			await physics_frame
+			highest = maxf(highest, owner.global_position.y - from)
+			if dived_at < 0 and owner.velocity_self.y == -2.0:
+				dived_at = i
+		heights.append(highest)
+		_check(dived_at >= 0 and (dived_at < 3) == (slot == Moveset.NEUTRAL_AIR), "it dives after %d frames" % dived_at)
+		world.free()
+	_check(heights[0] > 0.8 and heights[1] < 0.1, "up first (%.1f m), or straight down (%.1f m)" % [heights[0], heights[1]])
+
+	var world := _world()
+	var owner := _add_fighter(world, _oddity(), Vector3(-1.5, 0.0, 0.0), _press({}))
+	var victim := _add_fighter(world, CAT, Vector3(0.0, 0.0, 0.0), _press({}))
+	owner.facing = 1
+	await _frames(2)
+	owner.start_attack(Moveset.DASH_ATTACK, owner.moveset.get_move(Moveset.DASH_ATTACK))
+	await _frames(20)
+	_check(owner.global_position.x > 1.0 and absf(victim.global_position.x) < 0.12, "it runs through people (%.2f, they moved %.2f m)" % [owner.global_position.x, victim.global_position.x])
+	world.free()
+
+	for shielding: bool in [false, true]:
+		world = _world()
+		owner = _add_fighter(world, _oddity(), Vector3(-1.0, 0.3, 0.0), _press({}))
+		victim = _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), func(_f: int) -> InputFrame:
+			var input := _input()
+			input.shield = shielding
+			return input)
+		owner.facing = 1
+		await _frames(2)
+		owner.start_attack(Moveset.FORWARD_AIR, owner.moveset.get_move(Moveset.FORWARD_AIR))
+		await _frames(40)
+		_check(victim.global_position.x > 1.7 and victim.percent == 0.0, "the wind pushes %s along (%.1f m)" % ["a shield" if shielding else "somebody", victim.global_position.x])
+		world.free()
+	# With a little lift, too: that's no edge to stop at.
+	world = _world()
+	victim = _add_fighter(world, CAT, Vector3.ZERO, _press({}))
+	await _frames(5)
+	for i in 20:
+		victim.velocity_push = Vector2(0.5, 0.05)
+		await physics_frame
+	_check(victim.global_position.x > 0.7, "a lift doesn't pin anybody to the ground (%.1f m)" % victim.global_position.x)
+	world.free()
+
+	world = _world()
+	owner = _add_fighter(world, _oddity(), Vector3.ZERO, _press({}))
+	victim = _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), _press({}))
+	owner.facing = 1
+	await _frames(3)
+	owner.catch_fighter(victim)
+	(owner.state as HoldingState).hand_over(ThrowState.new(owner, victim, Moveset.UP_THROW, owner.moveset.up_throw))
+	await _frames(28)
+	_check(owner.state is ThrowState and victim.state is GrabbedState and owner.global_position.y > 2.5 and victim.global_position.y > 2.0,
+			"a throw can take off with somebody (%.1f, %.1f m up)" % [owner.global_position.y, victim.global_position.y])
+	await _frames(20)
+	_check(victim.percent > 3.0 and victim.global_position.y < owner.global_position.y - 0.5, "and drops them (%.0f%%, %.1f m below)" % [victim.percent, owner.global_position.y - victim.global_position.y])
+	world.free()
+
+	# The press for the next part comes while the hit still freezes the attacker.
+	for pressing: bool in [false, true]:
+		world = _world()
+		owner = _add_fighter(world, _oddity(), Vector3.ZERO, _press({12: "attack"} if pressing else {}))
+		victim = _add_fighter(world, CAT, Vector3(1.0, 0.0, 0.0), _press({}))
+		owner.facing = 1
+		await _frames(2)
+		owner.start_attack(Moveset.BACK_AIR, owner.moveset.back_air)
+		await _frames(10)
+		_check(owner.hitlag_frames > 0, "it has just hit (%d)" % owner.hitlag_frames)
+		await _frames(42)
+		_check((owner.current_attack() != null) == pressing, "a press during hitlag counts (%s)" % pressing)
+		world.free()
+	var gust := MoveBook.of(_oddity().moveset).get_profile(Moveset.FORWARD_AIR)
+	_check(gust.blows and gust.reflects and not gust.has_hitboxes(), "CPUs know it's only wind")
 
 
 func _test_aimed_motion() -> void:
@@ -2674,7 +3092,7 @@ func _test_rollback_restores_everything() -> void:
 	for data in _load_stages():
 		stages.append(data.load_scene())
 	var shots_seen := 0
-	for run in maxi(stages.size(), 8) + 2:
+	for run in maxi(stages.size(), 8) + 3:
 		var first := roster[run * 2 % roster.size()]
 		var second := roster[(run * 3 + 1) % roster.size()]
 		if run == maxi(stages.size(), 8):
@@ -2683,6 +3101,9 @@ func _test_rollback_restores_everything() -> void:
 		elif run == maxi(stages.size(), 8) + 1:
 			first = _carrier()
 			second = _contraption()
+		elif run == maxi(stages.size(), 8) + 2:
+			first = _oddity()
+			second = _oddity()
 		var frames := 2400
 		var a := _random_inputs(100 + run, frames, 1 if run >= 6 else 0)
 		var b := _random_inputs(200 + run, frames, 2 if run >= 6 else 0)
