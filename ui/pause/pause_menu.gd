@@ -55,6 +55,12 @@ func open() -> void:
 	_refresh_stats()
 	visible = true
 	_match.refresh_menus()
+	wake()
+
+
+## Takes the focus, when it opens or a page above it has closed.
+func wake() -> void:
+	_tap_jump_select.select(int(GameInput.tap_jump))
 	_resume_button.grab_focus.call_deferred()
 
 
@@ -64,7 +70,7 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed(InputActions.PAUSE) or event.is_action_pressed(&"ui_cancel")):
+	if visible and not _match.is_above_pause_menu() and (event.is_action_pressed(InputActions.PAUSE) or event.is_action_pressed(&"ui_cancel")):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -88,6 +94,7 @@ func _build() -> void:
 	buttons.add_child(Look.button("Restart", func() -> void:
 		_match.reset()
 		close()))
+	buttons.add_child(Look.button("Options", func() -> void: _match.open_page(OptionsScreen.new())))
 	buttons.add_child(Look.button("Quit", func() -> void: _match.open_select()))
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		buttons.add_child(Look.button("Fullscreen", Match.toggle_fullscreen))
@@ -113,7 +120,9 @@ func _build() -> void:
 	_di_select.item_selected.connect(func(index: int) -> void:
 		_match.slots[1].dummy_di = index as AiDi.Mode
 		_apply_slots())
-	_tap_jump_select.item_selected.connect(func(index: int) -> void: GameInput.tap_jump = index as GameInput.TapJump)
+	_tap_jump_select.item_selected.connect(func(index: int) -> void:
+		GameInput.tap_jump = index as GameInput.TapJump
+		_match.save_settings())
 	_hitboxes_toggle.toggled.connect(func(on: bool) -> void: DebugSettings.show_hitboxes = on)
 	_info_toggle.toggled.connect(func(on: bool) -> void: DebugSettings.show_training_info = on)
 	_ai_debug_toggle.toggled.connect(func(on: bool) -> void:

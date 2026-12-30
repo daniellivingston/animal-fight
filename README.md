@@ -1,8 +1,8 @@
-# Animal Fight
+# Animal Fight 2
 
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
-> Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, matches with stocks, a clock and sudden death, CPU opponents at levels 1-9, online matches between two devices, training, and desktop, gamepad and touch controls.
+> Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, matches with stocks, a clock and sudden death, a field guide to the animals, CPU opponents at levels 1-9, online matches between two devices, training, and desktop, gamepad and touch controls.
 > Not there yet: side and down specials for the guests, and sound.
 
 | Fighters | Stages (hazard) |
@@ -15,14 +15,22 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 - **CLI:** `/Applications/Godot.app/Contents/MacOS/Godot --path .`
 - **Touch controls on desktop:** `Godot --path . -- --touch` (the mouse acts as one finger).
 - **Tests:** `Godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd` (about half a minute; exits with 1 on failure). Append `-- --shard=1/4` to `4/4` to split it over four processes, or `-- --only=ledge,stage` to run the tests with one of these words in their names.
-- **Menu tests:** `Godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn` plays through the select screen, a fight, the results and the online menus with input events (about 15 seconds).
-- **Straight into a fight:** `Godot --path . -- --fight` (or `-- --train`) skips the title and the select screen and uses the last choices.
+- **Menu tests:** `Godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn` plays through the title, the main menu and its pages, the select screen, a fight, the results and the online menus with input events (about 25 seconds, or 7 with `-- --shard=1/4` to `4/4` in four processes).
+- **Straight into a fight:** `Godot --path . -- --fight` (or `-- --train`) skips the title and the menus and uses the last choices.
 - **CPU ladder and benchmark** (slow, by hand): `Godot --headless --path . --fixed-fps 60 --script res://tests/ai_ladder.gd -- --matches=20` plays CPU levels against each other; `-- --balance` plays the whole roster on every stage; `-- --bench` times the CPUs (see [docs/ai.md](docs/ai.md)).
 - **Smoke check:** `Godot --headless --path . --quit-after 120` should print only the version banner.
 
 ## Playing
 
-The game opens on its title screen; any button goes on to the select screen (a main menu will come between them). Pick both animals, then the stage, its hazard and the rules, and fight. The tabs at the top switch to **Training** and **Online**. Everything chosen is remembered.
+The game opens on its title screen; any button goes on to the main menu, six slices of the game's places with an animal and a few lines of a poem in each. Left and right (or a finger that slides) look around, attack or a tap goes in, special goes back.
+
+- **Fight** and **Training** lead to the select screen: pick both animals, then the stage, its hazard and the rules. The tabs at the top switch between the two and **Online**. Everything chosen is remembered.
+- **Online** opens a room, or joins one (see [Online play](#online-play)).
+- **Field guide:** every animal up close, to turn around; what's true about it, how it fights, and all of its moves to watch, done by a real fighter in a small world of its own.
+- **Options:** screen shake, tap jump, fullscreen, the size and places of the touch buttons, and a page with every control. The pause menu has them too.
+- **Credits**, with the licences of what the game is built with.
+
+A fight has:
 
 - **Rules.** 1-9 stocks or none, 1-9 minutes or no clock, but never neither. Three stocks and seven minutes to begin with. Without stocks, or when time runs out, the fewest falls win.
 - **Sudden death.** A tie is settled with one more life each, at 300%. After 15 seconds the blast zone closes in on the stage, so somebody has to go.
@@ -52,15 +60,15 @@ Press shield just before landing while tumbling to tech.
 If you're grabbed, mash buttons and stick directions to escape sooner. You're held longer the more damage you have.
 
 **Keyboards.** Every key press goes straight to full tilt, so a direction plus attack would always be a flick. Hold **Shift** to walk and tilt, and use **I** for smash attacks.
-Tap jump (jumping by flicking up) is off on keyboards by default and on for gamepad and touch; the pause menu can change it.
+Tap jump (jumping by flicking up) is off on keyboards by default and on for gamepad and touch; the options can change it.
 
 **Touch layout.** A floating analog stick on the left appears under your thumb and follows it, so a quick swipe is a flick (dash, smash attack, tap jump).
-Five buttons sit on the right: Attack, Special, Jump, Shield, Grab. Pause is top-right. Multi-touch works, so you can move and press buttons at the same time.
+Five buttons sit on the right: Attack, Special, Jump, Shield, Grab. Options → **Touch buttons** changes their size, and drags them to where your thumb is. Pause is top-right. Multi-touch works, so you can move and press buttons at the same time.
 Phones in portrait get a "turn your device" hint.
 
 ## Online play
 
-Select screen → **Online**. One player opens a room and shares its link or 8-character code, and the other joins. Each picks their own fighter; the host picks the stage and the rules. Another round starts when both want one. The devices then connect directly over WebRTC, without a game server. The netcode is rollback, built for slow and lossy mobile connections.
+Main menu → **Online**. One player opens a room and shares its link or 8-character code, and the other joins. Each picks their own fighter; the host picks the stage and the rules. Another round starts when both want one. The devices then connect directly over WebRTC, without a game server. The netcode is rollback, built for slow and lossy mobile connections.
 
 - The code only finds the other device, through free public MQTT brokers that see nothing but encrypted messages. If none answers, **invite codes** work without them: each player sends the other one long code through any chat.
 - A dropped connection comes back by itself, in the same round, for up to a minute. Pausing isn't possible online.
@@ -78,6 +86,7 @@ Select screen → **Online**. One player opens a room and shares its link or 8-c
 
 In every pause menu:
 
+- The options.
 - The tap jump mode.
 - Toggle hitboxes and the training overlay.
 - A side-by-side **stats comparison** of the two fighters.
@@ -97,7 +106,8 @@ ai/              CpuController (computer players), AiWorld (what CPUs see), Move
 camera/          FightCamera: frames every fighter, clamped to the stage's camera bounds
 combat/          SmashFormulas (all ported constants and formulas), HitboxData, MoveData,
                  HitResolver (hit detection), StaleMoveQueue, HitInfo
-core/            Units (Smash units <-> meters), PhysicsLayers, DebugSettings
+core/            Units (Smash units <-> meters), PhysicsLayers, DebugSettings, GameOptions (the options, saved with
+                 the other choices)
 docs/            physics.md (what's ported and how), fighter-stats.md (every stat, ranges),
                  ai.md (how the CPUs work, their levels and tuning), netcode.md (online play)
 fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
@@ -109,8 +119,8 @@ fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
 input/           GameInput autoload (device tracking), InputTracker (buffer, flicks),
                  PlayerController, InputActions, InputCodec (an input as 24 bits)
   touch/         TouchStick, VirtualButton, touch controls scene
-match/           Match: owns the simulation loop, fighters, camera and UI, and goes from the title to the select
-                 screen, the fight and the results; FightSimulation (a fight, frame by frame: countdown, end, sudden
+match/           Match: owns the simulation loop, fighters, camera and UI, and goes from the title and the main menu
+                 to the select screen, the fight and the results; FightSimulation (a fight, frame by frame: countdown, end, sudden
                  death); MatchRules (stocks, minutes); PlayerSlot (who plays each fighter)
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
                  room and invite codes, NetConfig (brokers, STUN servers, protocol version)
@@ -125,8 +135,12 @@ tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-We
   game_art/      Sculpt to game model: low-poly, baked paint, rig, moves, stage geometry
 ui/              Training overlay, pause and online menus
   common/        Look (colours, display font, building blocks), MenuInput (fighting controls in menus),
-                 painted backdrops, SafeArea
+                 MenuPage (base of the main menu's pages), painted backdrops, SafeArea
+  credits/       CreditsScreen
+  guide/         GuideScreen (the field guide), GuideStage (one real fighter in a world of its own)
   hud/           Damage meters with stocks, clock, Announcer (3, 2, 1, go wild)
+  menu/          MainMenu, MenuSlice (one entry: scenery, animals and words, cut at the logo's angle), MainMenuEntry
+  options/       OptionsScreen, ControlNames (what the keys of an action are called)
   results/       ResultsScreen
   select/        SelectScreen (fighters, stage, rules), VersusCard
   theme/         Theme and font (Lilita One, OFL)

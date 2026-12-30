@@ -185,10 +185,10 @@ func _build_room() -> void:
 	var buttons: Array[Array] = [["Copy link", _copy.bind(link)] if not link.is_empty() \
 			else ["Copy code", _copy.bind(RoomCode.format(_online.room_code))]]
 	if WebPage.can_share():
-		buttons.push_front(["Share", WebPage.share.bind("Fight me in Animal Fight: " + link)])
+		buttons.push_front(["Share", WebPage.share.bind("Fight me in Animal Fight 2: " + link)])
 	_focus(_add_buttons(buttons))
 	_add_hint()
-	_add_buttons([["Play while waiting", close], ["Close room", _online.leave]])
+	_add_buttons([["Play while waiting", _match.play_while_waiting], ["Close room", _online.leave]])
 
 
 func _build_exchange() -> void:

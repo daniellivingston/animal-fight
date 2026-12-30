@@ -5,6 +5,9 @@ extends Control
 ## Emits real [InputEventAction]s, so [code]_unhandled_input[/code] handlers
 ## see a tap exactly like a key or gamepad button press.
 
+## Dragged to [param middle], in its parent's space, while it's [member movable].
+signal dragged(middle: Vector2)
+
 @export var action := &"p1_attack"
 ## Label drawn in the middle of the button.
 @export var text := "":
@@ -19,9 +22,20 @@ extends Control
 @export var color := Color(1.0, 1.0, 1.0, 0.2)
 @export var pressed_color := Color(1.0, 1.0, 1.0, 0.45)
 @export var rim_color := Color(1.0, 1.0, 1.0, 0.6)
-@export var font_size := 24
+@export var font_size := 24:
+	set(value):
+		font_size = value
+		queue_redraw()
+## While the player arranges the buttons: it can be dragged, and triggers nothing.
+var movable := false:
+	set(value):
+		movable = value
+		_held = false
+		queue_redraw()
 
 var _touch_index := -1
+var _held := false
+var _grip := Vector2.ZERO
 
 
 func _notification(what: int) -> void:
@@ -40,6 +54,9 @@ func _has_point(point: Vector2) -> bool:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if movable:
+		_drag(event)
+		return
 	var touch := event as InputEventScreenTouch
 	if not touch:
 		return
@@ -53,10 +70,22 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## With the mouse, which a finger also moves.
+func _drag(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button and button.button_index == MOUSE_BUTTON_LEFT:
+		_held = button.pressed
+		_grip = button.position - size / 2.0
+		queue_redraw()
+	elif event is InputEventMouseMotion and _held:
+		dragged.emit(position + (event as InputEventMouseMotion).position - _grip)
+	accept_event()
+
+
 func _draw() -> void:
 	var center := size / 2.0
 	var alpha := 0.5 if dimmed else 1.0
-	var fill := pressed_color if _touch_index != -1 else color
+	var fill := pressed_color if _touch_index != -1 or _held else color
 	draw_circle(center, _radius(), fill * Color(1, 1, 1, alpha), true, -1.0, true)
 	draw_circle(center, _radius() - 1.5, rim_color * Color(1, 1, 1, alpha), false, 3.0, true)
 

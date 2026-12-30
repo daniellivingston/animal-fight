@@ -8,6 +8,10 @@ extends Resource
 @export var species := ""
 ## One line describing how the character plays, shown in menus.
 @export_multiline var description := ""
+## For the field guide: its scientific name, where it lives, and something true about it.
+@export var latin_name := ""
+@export var home := ""
+@export_multiline var wild_note := ""
 @export var color := Color.WHITE
 ## What the results screen says when it has won.
 @export var win_line := ""

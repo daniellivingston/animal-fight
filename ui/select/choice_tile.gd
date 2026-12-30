@@ -10,6 +10,8 @@ const _RADIUS := 14.0
 var tags: Array[String] = ["", ""]
 ## Player 2's own cursor is here. Player 1's is the focus.
 var second_cursor := false
+## Chosen where there are no players to tell apart: a frame without a tag.
+var marked := false
 ## Written across the lower edge, or "".
 var caption := ""
 
@@ -34,7 +36,7 @@ func _init(picture: Texture2D, tint: Color, p_caption: String = "") -> void:
 
 ## Call after changing [member tags] or [member second_cursor].
 func refresh() -> void:
-	_picture.lit = is_chosen() or has_focus() or second_cursor or is_hovered()
+	_picture.lit = is_chosen() or marked or has_focus() or second_cursor or is_hovered()
 	z_index = 1 if is_chosen() or has_focus() or second_cursor else 0
 	_frame.queue_redraw()
 
@@ -61,6 +63,8 @@ func _draw_frame() -> void:
 		_outline(area.grow(2.0 - _PICKED), Look.PLAYERS[1], _PICKED)
 	elif is_chosen():
 		_outline(area.grow(2.0), Look.PLAYERS[0 if tags[0] != "" else 1], _PICKED)
+	elif marked:
+		_outline(area.grow(2.0), Look.AMBER, _PICKED)
 	if has_focus():
 		_outline(area.grow(6.0), Look.CREAM, 5.0)
 	if second_cursor:

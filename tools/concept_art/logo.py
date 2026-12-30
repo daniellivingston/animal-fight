@@ -232,6 +232,8 @@ def shrink(a, k=.5):
 
 if __name__ == '__main__':
     os.makedirs('out', exist_ok=True); A, F, T, t = build(); cv2.imwrite('out/logo.png', shrink(over(over(F, A), T))); print('logo', W//2, H//2)
+    # A small one for the menus, without the empty margin.
+    small = shrink(over(over(F, A), T), .15); y, x = np.where(small[..., 3] > 2); cv2.imwrite('out/logo_small.png', small[y.min():y.max()+1, x.min():x.max()+1])
     for n, a in (('animal', A), ('fight', F), ('two', T)):
         p = shrink(a); y, x = np.where(p[..., 3] > 2); x0, y0, x1, y1 = [int(v) for v in (x.min()//4*4, y.min()//4*4, x.max()//4*4+4, y.max()//4*4+4)]
         cv2.imwrite(f'out/{n}.png', p[y0:y1, x0:x1]); print(f'{n} Rect2({x0}, {y0}, {x1-x0}, {y1-y0})')

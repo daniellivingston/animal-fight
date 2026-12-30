@@ -13,7 +13,10 @@ extends Control
 @export var action_up := &"p1_up"
 @export var action_down := &"p1_down"
 ## Thumb travel for full deflection, in canvas units.
-@export var radius := 80.0
+@export var radius := 80.0:
+	set(value):
+		radius = value
+		queue_redraw()
 ## Where the stick rests while untouched, as a fraction of this control's size.
 @export var rest_ratio := Vector2(0.3, 0.72)
 @export var base_color := Color(1.0, 1.0, 1.0, 0.12)

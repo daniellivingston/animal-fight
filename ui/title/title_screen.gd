@@ -174,7 +174,8 @@ func _slam(part: String, side: int) -> void:
 
 ## The flash, the light on the animal and the shake of a hit. They fade by themselves.
 func _hit(part: String, side: int, strength: float) -> void:
-	_shake = maxf(_shake, strength)
+	if GameOptions.screen_shake:
+		_shake = maxf(_shake, strength)
 	_drift.strength = 1.0
 	var fade := create_tween().set_parallel()
 	fade.tween_method(_set_letters.bind(&"flash", part), 0.85, 0.0, 0.28)

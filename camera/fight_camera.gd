@@ -3,6 +3,14 @@ extends Camera3D
 ## Smash-style camera: frames every fighter, zooms out as they spread apart and
 ## never shows past the stage's camera bounds.
 
+## How far a knockout shakes the picture, in meters, and how the shaking dies down (per second).
+const KNOCKOUT_SHAKE := 0.32
+const _SHAKE_FADE := 7.0
+## Hits that launch at least this hard shake it too, up to the most.
+const _HARD_HIT := 90.0
+const _HARDEST_HIT := 220.0
+const _HIT_SHAKE := Vector2(0.05, 0.22)
+
 ## Space kept around the fighters, in meters (x: sides, y: above and below).
 @export var margin := Vector2(3.8, 2.4)
 @export var min_distance := 15.0
@@ -16,6 +24,8 @@ var _stage: Stage
 var _targets: Array[Fighter] = []
 var _center := Vector2(0.0, 2.0)
 var _distance := 18.0
+var _shake := 0.0
+var _shake_time := 0.0
 
 
 func _ready() -> void:
@@ -29,7 +39,20 @@ func setup(stage: Stage, targets: Array[Fighter]) -> void:
 	var goal := _goal()
 	_center = Vector2(goal.x, goal.y)
 	_distance = goal.z
+	_shake = 0.0
 	_apply()
+
+
+## Shakes the picture by up to [param strength] meters, unless the player doesn't want that.
+func shake(strength: float) -> void:
+	if GameOptions.screen_shake:
+		_shake = maxf(_shake, strength)
+
+
+## Shakes with a hard hit. For [signal Fighter.hit_taken].
+func feel_hit(info: HitInfo) -> void:
+	if not info.shielded and info.knockback >= _HARD_HIT:
+		shake(remap(minf(info.knockback, _HARDEST_HIT), _HARD_HIT, _HARDEST_HIT, _HIT_SHAKE.x, _HIT_SHAKE.y))
 
 
 func _process(delta: float) -> void:
@@ -39,6 +62,8 @@ func _process(delta: float) -> void:
 	var t := 1.0 - exp(-smoothing * delta)
 	_center = _center.lerp(Vector2(goal.x, goal.y), t)
 	_distance = lerpf(_distance, goal.z, t)
+	_shake *= exp(-_SHAKE_FADE * delta)
+	_shake_time += delta
 	_apply()
 
 
@@ -76,7 +101,8 @@ func _goal() -> Vector3:
 
 func _apply() -> void:
 	var pitch := deg_to_rad(pitch_degrees)
-	position = Vector3(_center.x, _center.y + sin(pitch) * _distance, cos(pitch) * _distance)
+	var jolt := Vector2(sin(_shake_time * 83.0), cos(_shake_time * 67.0)) * _shake
+	position = Vector3(_center.x + jolt.x, _center.y + jolt.y + sin(pitch) * _distance, cos(pitch) * _distance)
 	rotation = Vector3(-pitch, 0.0, 0.0)
 
 

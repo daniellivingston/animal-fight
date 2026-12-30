@@ -3,9 +3,10 @@ extends Node
 ## a stage and rules, fighting, the results and what comes after. A scene, because
 ## the game needs its autoloads, which run_tests.gd doesn't have:
 ## [code]Godot --headless --path . --fixed-fps 60 res://tests/menu_tests.tscn[/code]
+## ([code]-- --shard=1/4[/code] to [code]--shard=4/4[/code] split them over four processes).
 
-const _SETTINGS := "user://menu_tests.cfg"
-
+## Each process has its own, because several may run at the same time.
+var _settings := "user://menu_tests_%d.cfg" % OS.get_process_id()
 var _match: Match
 var _checks := 0
 var _failures := 0
@@ -13,22 +14,27 @@ var _failures := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Match.settings_path = _SETTINGS
-	for test: Callable in [_test_title, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
-			_test_touch, _test_online_choices, _test_settings]:
-		DirAccess.remove_absolute(_SETTINGS)
+	Match.settings_path = _settings
+	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
+			_test_touch, _test_online_choices, _test_settings]
+	var shard := _shard()
+	for i in tests.size():
+		if i % shard.y != shard.x - 1:
+			continue
+		var test := tests[i]
+		DirAccess.remove_absolute(_settings)
 		_match = (load("res://match/match.tscn") as PackedScene).instantiate() as Match
 		add_child(_match)
 		await _frames(3)
 		print("%s" % test.get_method())
 		if test != _test_title:
-			await _start_game()
+			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits"])
 		await test.call()
 		_match.queue_free()
 		get_tree().paused = false
 		GameInput.device = GameInput.Device.KEYBOARD_MOUSE
 		await _frames(2)
-	DirAccess.remove_absolute(_SETTINGS)
+	DirAccess.remove_absolute(_settings)
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -43,14 +49,14 @@ func _test_title() -> void:
 	_check(not _match._pause_menu.visible, "nothing to pause either")
 	_check(_match._title == title and not title.is_playing(), "the first button only skips the intro")
 	await _press(&"toggle_hitboxes")
-	_check(_match._title == null and _match._select.visible, "the next one starts the game")
-	_check(_focused() == _match._select._fighter_tiles[0] and _match._select.page == SelectScreen.Page.FIGHTERS, "and does nothing else there")
+	_check(_match._title == null and _match._menu.is_active() and not _match._select.visible, "the next one leads to the main menu")
+	_check(_match._menu.entry == MainMenu.Entry.FIGHT, "and does nothing else there")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
 	_check(_title_count() == 0, "then the title is gone")
 	await _press(&"p1_special")
-	_check(_match._title != null and not _match._title.is_playing() and not _match._select.visible, "back leads to it again, without the intro")
+	_check(_match._title != null and not _match._title.is_playing() and not _match._menu.is_open(), "back leads to it again, without the intro")
 	await _click(Vector2(40.0, 40.0), false)
-	_check(_match._title == null and _match._select.visible, "a click starts too")
+	_check(_match._title == null and _match._menu.is_active() and _match._menu.entry == MainMenu.Entry.FIGHT, "a click starts too")
 	_match.open_title(true)
 	await _frames(2)
 	await _click(Vector2(40.0, 40.0), true)
@@ -69,9 +75,221 @@ func _test_title() -> void:
 	await _frames(2)
 
 
+func _test_main_menu() -> void:
+	var menu := _match._menu
+	_check(menu.is_active() and get_tree().paused and _match.simulation == null, "the menu comes first, with nothing behind it")
+	await _press(&"p1_left")
+	_check(menu.entry == MainMenu.Entry.CREDITS, "it goes around")
+	await _press(&"ui_right")
+	await _press(&"p1_right")
+	_check(menu.entry == MainMenu.Entry.TRAINING, "with the stick and the arrow keys")
+	await _press(&"p1_down")
+	_check(menu.entry == MainMenu.Entry.TRAINING, "up and down do nothing")
+	await _enter()
+	_check(_match._select.is_active() and _match._select.mode == SelectScreen.Mode.TRAINING and not menu.visible, "training chooses fighters for training")
+	await _press(&"p1_special")
+	_check(menu.visible and not _match._select.visible, "back leads to the menu")
+	await _until(menu.is_active, 1.0)
+	_check(menu.entry == MainMenu.Entry.TRAINING, "where it was")
+	await _press(&"p1_left")
+	await _enter()
+	_check(_match._select.is_active() and _match._select.mode == SelectScreen.Mode.FIGHT, "fight chooses them for a fight")
+	_match._select._on_tab(SelectScreen.Mode.TRAINING)
+	await _press(&"ui_cancel")
+	await _until(menu.is_active, 1.0)
+	_check(menu.entry == MainMenu.Entry.TRAINING, "having changed to training there counts")
+	await _press(&"p1_right")
+	await _enter()
+	_check(_match._online_menu.visible and menu.visible and not menu.is_active() and not _match._select.visible, "online opens on the picture")
+	await _press(&"ui_cancel")
+	await _until(menu.is_active, 1.0)
+	_check(not _match._online_menu.visible and menu.is_active() and menu.entry == MainMenu.Entry.ONLINE, "and closes again")
+	await _press(&"p1_special")
+	_check(_match._title != null and not menu.is_open(), "back once more leads to the title")
+	await _start_game(false)
+	# A round begins while this player reads.
+	for i in 3:
+		await _press(&"p1_right")
+	await _enter()
+	_check(_match._page is GuideScreen, "the field guide opens")
+	_match.online.characters.assign([4, 11])
+	_match.online._begin_round(1)
+	await _frames(2)
+	_check(not menu.is_open() and _match._page == null and _match.is_online() and not get_tree().paused, "an online round closes the page and the menu")
+	_match.online.leave()
+	await _frames(2)
+
+
+func _test_main_menu_by_touch() -> void:
+	var menu := _match._menu
+	var screen := get_viewport().get_visible_rect().size
+	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
+	for i in 6:
+		_check(menu.entry_at(menu._slices[i].position + menu._slices[i].size * 0.5) == i, "slice %d is where it's drawn" % i)
+	GameInput.device = GameInput.Device.TOUCH
+	await _drag(Vector2(100.0, 400.0), Vector2(screen.x * 0.58, 400.0), true)
+	_check(menu.entry == MainMenu.Entry.GUIDE and menu.is_active(), "a finger that moves on only looks around")
+	await _frames(40)
+	await _click(menu._slices[4].position + menu._slices[4].size * 0.5, true)
+	await _until(func() -> bool: return _match._page != null, 1.0)
+	_check(menu.entry == MainMenu.Entry.OPTIONS and _match._page is OptionsScreen, "one tap goes in")
+	await _frames(2)
+	_check(_focused() == null, "without a cursor")
+	await _tap(_match._page._back)
+	await _until(menu.is_active, 1.0)
+	_check(menu.is_active() and _match._page == null, "Back leaves again")
+
+
+func _test_guide() -> void:
+	var menu := _match._menu
+	menu.open(MainMenu.Entry.GUIDE)
+	await _frames(2)
+	await _enter()
+	var guide := _match._page as GuideScreen
+	_check(_focused() == guide._tiles[0] and guide._name.text == _match.roster[0].display_name, "it opens on an animal")
+	for i in _match.roster.size():
+		var data := _match.roster[i]
+		guide._show(i)
+		_check(not data.latin_name.is_empty() and not data.home.is_empty() and not data.wild_note.is_empty(), "%s has something written about it" % data.display_name)
+		await _frames(1)
+		_check(guide._pages[0].get_combined_minimum_size().y <= guide._pages[0].size.y + 0.5 and guide._body.size.y + guide._body.global_position.y <= get_viewport().get_visible_rect().end.y, "%s fits on the page" % data.display_name)
+	guide._show(0)
+	await _press(&"p1_right")
+	_check(guide._name.text == _match.roster[1].display_name, "the stick turns the pages")
+	await _press(&"p1_smash")
+	_check(guide._pages[1].visible and not guide._pages[0].visible, "and there are its moves")
+	var stage := guide._stage
+	var hurt := 0
+	for move in GuideScreen._MOVES:
+		var slot: StringName = move[0]
+		if not guide._move_buttons[slot].visible:
+			continue
+		guide._move_buttons[slot].pressed.emit()
+		await _frames(4)
+		_check(stage.busy, "%s starts" % slot)
+		await _until(func() -> bool: return stage._fighter.state is AttackState or stage._fighter.state is ThrowState, 1.0)
+		_check(stage._fighter.state is AttackState or stage._fighter.state is ThrowState, "%s is shown" % slot)
+		if slot in [&"forward_throw", &"back_throw", &"up_throw", &"down_throw"]:
+			await _until(func() -> bool: return stage._volunteer.percent > 40.0, 2.0)
+			hurt += 1 if stage._volunteer.percent > 40.0 else 0
+	_check(hurt == 4, "the volunteer is thrown four times (%d)" % hurt)
+	stage.watch(&"neutral_air")
+	await _until(func() -> bool: return not stage.busy, 5.0)
+	_check(not stage.busy and stage._fighter.grounded, "then it stands there again")
+	_check(_match.simulation == null and _match.fighters.is_empty(), "none of which is a fight")
+	await _press(&"p1_special")
+	await _until(menu.is_active, 1.0)
+	_check(menu.is_active() and _match._page == null, "back leads to the menu")
+	await _frames(20)
+	_check(not is_instance_valid(guide), "and the page is gone")
+
+
+func _test_options() -> void:
+	_match._menu.open(MainMenu.Entry.OPTIONS)
+	await _frames(2)
+	await _enter()
+	var options := _match._page as OptionsScreen
+	_check(_focused() == options._shake and GameOptions.screen_shake, "the first option is chosen")
+	await _press(&"p1_attack")
+	_check(not GameOptions.screen_shake and options._shake._value.text == "Off", "a press changes it")
+	await _press(&"p1_down")
+	GameInput.tap_jump = GameInput.TapJump.AUTO
+	await _press(&"p1_left")
+	_check(GameInput.tap_jump == GameInput.TapJump.OFF, "left goes back a value")
+	await _press(&"ui_right")
+	await _press(&"ui_right")
+	_check(GameInput.tap_jump == GameInput.TapJump.ON and _focused() == options._tap_jump, "right goes on")
+	options._controls.pressed.emit()
+	await _frames(2)
+	_check(options._views[OptionsScreen._View.CONTROLS].visible and _focused() == options._back, "the controls have a page")
+	_check(get_viewport().get_visible_rect().encloses(options._views[OptionsScreen._View.CONTROLS].get_child(0).get_global_rect()), "which fits")
+	await _press(&"p1_special")
+	_check(_match._page == options and options._views[OptionsScreen._View.LIST].visible, "back leads to the list")
+	await _press(&"p1_special")
+	_check(_match._page == null, "and then out")
+	GameOptions.reset()
+	GameInput.tap_jump = GameInput.TapJump.AUTO
+	_match.load_settings()
+	_check(not GameOptions.screen_shake and GameInput.tap_jump == GameInput.TapJump.ON, "they're remembered")
+	GameInput.tap_jump = GameInput.TapJump.AUTO
+
+	# From the pause menu.
+	await _until(_match._menu.is_active, 1.0)
+	await _start()
+	await _press(&"pause")
+	_match.open_page(OptionsScreen.new())
+	await _frames(3)
+	_check(_match._page != null and _match._pause_menu.visible and get_tree().paused, "the pause menu has them too")
+	_check((_match._page as OptionsScreen)._shake._value.text == "Off", "as they are")
+	await _press(&"ui_cancel")
+	_check(_match._page == null and _match._pause_menu.visible and get_tree().paused, "back leads to the pause menu")
+	await _frames(2)
+	_check(_focused() == _match._pause_menu._resume_button, "which has its cursor back")
+	await _press(&"ui_cancel")
+	_check(not _match._pause_menu.visible and not get_tree().paused, "and then to the fight")
+	GameOptions.reset()
+
+
+func _test_touch_buttons() -> void:
+	GameInput.device = GameInput.Device.TOUCH
+	_match._menu.open_inside(MainMenu.Entry.OPTIONS)
+	_match.open_page(OptionsScreen.new())
+	await _frames(20)
+	var options := _match._page as OptionsScreen
+	var touch := _match._touch_controls
+	var jump := touch._root.get_node(^"Jump") as VirtualButton
+	_check(options._touch.visible and not touch._root.visible, "with a touch screen, the buttons can be arranged")
+	await _tap(options._touch)
+	_check(touch._root.visible and jump.movable and not touch._pause.visible, "they come to the front")
+	var before := jump.get_global_rect().get_center()
+	await _drag(before + Vector2(10.0, 5.0), before + Vector2(-190.0, -145.0), true)
+	_check(jump.get_global_rect().get_center().is_equal_approx(before + Vector2(-200.0, -150.0)), "one follows the finger (%s)" % (jump.get_global_rect().get_center() - before))
+	_check(not Input.is_action_pressed(&"p1_jump"), "without jumping")
+	await _drag(jump.get_global_rect().get_center(), Vector2(5000.0, 5000.0), true)
+	_check(touch._root.get_global_rect().grow(0.5).encloses(jump.get_global_rect()), "but stays on the screen")
+	var width := jump.size.x
+	await _tap(options._size.get_child(2) as Control)
+	await _tap(options._size.get_child(2) as Control)
+	_check(is_equal_approx(GameOptions.touch_scale, 1.2) and is_equal_approx(jump.size.x, width * 1.2), "they grow together")
+	_check(touch._root.get_global_rect().grow(0.5).encloses(jump.get_global_rect()), "on the screen still")
+	var place: Vector2 = GameOptions.touch_places[&"Jump"]
+	await _tap(options._back)
+	_check(not touch.arranging and not touch._root.visible and not jump.movable, "then they're gone again")
+	await _tap(options._back)
+	GameOptions.reset()
+	_match.load_settings()
+	_check(is_equal_approx(GameOptions.touch_scale, 1.2) and GameOptions.touch_places.get(&"Jump", Vector2.ZERO) == place, "size and places are remembered")
+	GameOptions.reset_touch()
+	touch.arrange()
+	_check(jump.get_global_rect().get_center().is_equal_approx(before) and is_equal_approx(jump.size.x, width), "Reset puts them back")
+	GameOptions.reset()
+
+
+func _test_credits() -> void:
+	_match._menu.open(MainMenu.Entry.CREDITS)
+	await _frames(2)
+	await _enter()
+	var credits := _match._page as CreditsScreen
+	await _until(func() -> bool: return credits._roll.scroll_vertical > 20, 5.0)
+	_check(credits._roll.scroll_vertical > 20, "they roll")
+	await _press(&"p1_down")
+	await _frames(12)
+	var at := credits._roll.scroll_vertical
+	await _frames(20)
+	_check(at > 60 and credits._roll.scroll_vertical == at, "until somebody takes hold of them")
+	credits._licenses_button.pressed.emit()
+	await _frames(3)
+	_check(credits._licenses.visible and (credits._licenses.get_child(0) as Label).text.contains("SIL OPEN FONT LICENSE"), "the licences are there")
+	await _press(&"p1_special")
+	_check(_match._page == credits and credits._roll.visible, "back leads to the credits")
+	await _press(&"p1_special")
+	_check(_match._page == null, "and then out")
+
+
 func _test_one_player() -> void:
 	var select := _match._select
-	_check(select.visible and _match.simulation == null, "choosing comes first, without loading a stage")
+	_check(select.visible and _match.simulation == null, "choosing doesn't load a stage")
+	_check(_focused() == select._fighter_tiles[0] and select.page == SelectScreen.Page.FIGHTERS, "it begins with the first fighter")
 	_check(get_tree().paused, "nothing runs behind it")
 	# From fighter 0: right, right, down is fighter 6.
 	await _press(&"p1_right")
@@ -309,11 +527,33 @@ func _test_settings() -> void:
 	_match.load_settings()
 	_check(_match.slots[0].character == 13 and _match.slots[1].character == 8, "remembers the fighters")
 	_check(_match.rules.stocks == 5 and _match.rules.minutes == 0 and _match.stage_index == 6 and _match.training, "the rules, the stage and training")
+	# The folder is named after the game, which has a new name.
+	var old := "user://old_%s" % _settings.get_file()
+	DirAccess.rename_absolute(_settings, old)
+	GameOptions.adopt(old, _settings)
+	_check(FileAccess.get_file_as_string(_settings) == FileAccess.get_file_as_string(old), "settings from before are taken along")
+	DirAccess.remove_absolute(_settings)
+	_match.training = false
+	_match.save_settings()
+	GameOptions.adopt(old, _settings)
+	_check(FileAccess.get_file_as_string(_settings) != FileAccess.get_file_as_string(old), "but never over newer ones")
+	DirAccess.remove_absolute(old)
+	_check(GameOptions.former_path("Before", _settings) == OS.get_user_data_dir().get_base_dir() + "/Before/" + _settings.get_file(), "from the folder with the old name")
 
 #endregion
 
 
 #region Helpers
+
+## Which share of the tests to run, as (index from 1, count). All of them by default.
+func _shard() -> Vector2i:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shard="):
+			var parts := arg.trim_prefix("--shard=").split("/")
+			var count := maxi(parts[1].to_int(), 1) if parts.size() == 2 else 1
+			return Vector2i(clampi(parts[0].to_int(), 1, count), count)
+	return Vector2i(1, 1)
+
 
 func _check(passed: bool, what: String) -> void:
 	_checks += 1
@@ -354,11 +594,42 @@ func _press(action: StringName) -> void:
 		await _frames(2)
 
 
-## Past the title screen.
-func _start_game() -> void:
+## Past the title screen, and past the main menu to the select screen.
+func _start_game(to_select: bool = true) -> void:
 	_match._title.finish_intro()
 	await _press(&"p1_attack")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
+	if to_select:
+		await _enter()
+
+
+## Goes into the chosen entry of the main menu.
+func _enter() -> void:
+	await _press(&"p1_attack")
+	await _until(func() -> bool: return not _match._menu.is_active() and _match._menu._state != MainMenu._State.OPENING, 2.0)
+	await _until(func() -> bool: return _match._menu._state != MainMenu._State.FADING, 1.0)
+	await _frames(3)
+
+
+## The left mouse button, or the one that Godot makes [param from_touch], moved while it's down.
+func _drag(from: Vector2, to: Vector2, from_touch: bool) -> void:
+	var transform := get_viewport().get_screen_transform()
+	for step in 8:
+		var event: InputEventMouse
+		if step in [0, 7]:
+			var button := InputEventMouseButton.new()
+			button.button_index = MOUSE_BUTTON_LEFT
+			button.pressed = step == 0
+			event = button
+		else:
+			event = InputEventMouseMotion.new()
+			event.button_mask = MOUSE_BUTTON_MASK_LEFT
+		event.device = InputEvent.DEVICE_ID_EMULATION if from_touch else 0
+		event.position = transform * from.lerp(to, clampf((step - 1) / 5.0, 0.0, 1.0))
+		event.global_position = event.position
+		Input.parse_input_event(event)
+		await _frames(1)
+	await _frames(1)
 
 
 ## Title screens that are there, also those fading out.

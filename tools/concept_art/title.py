@@ -1,6 +1,6 @@
 """The two animals of the title screen, and all its pictures in the game.
 python title.py render        -> out/h_tiger.png and out/h_eagle.png, lit from behind (needs mesh/tiger.npz and mesh/eagle.npz)
-python title.py ship ../..    -> ui/title/art/: these two, the parts of the logo (run logo.py first) and the picture for loading"""
+python title.py ship ../..    -> ui/title/art/: these two, the parts of the logo (run logo.py first) and the picture for loading, and ui/common/logo.webp, the small one"""
 import sys, os, re, json, numpy as np; from PIL import Image
 EASE = lambda p, q, v: (lambda t: t*t*(3-2*t))(np.clip((v-p)/(q-p), 0, 1))
 WARM, COOL = [1, .50, .16], [.62, .80, 1]
@@ -34,6 +34,7 @@ def ship(root):
     soft = IMPORT.replace('0.85', '0.9'); heads = {n: finish(n, numbers(f'_{n.upper()}_EYE', 'Vector2')) for n in HEADS}
     for n, i in heads.items(): put(i, n+'.webp', soft, quality=92, method=6)
     for n in ('animal', 'fight', 'two', 'feather'): put(Image.open(f'out/{n}.png'), n+'.webp', soft, quality=94, method=6)
+    put(Image.open('out/logo_small.png'), '../../common/logo.webp', soft, quality=94, method=6)
     put(Image.open('out/two_stroke.png').convert('L'), 'two_stroke.png', IMPORT.replace('compress/mode=1', 'compress/mode=0').replace('mipmaps/generate=true', 'mipmaps/generate=false'), optimize=True)
     # While the game loads: only the eyes, where the title screen has them.
     W, H = 1280, 720; a = np.zeros((H*2, W*2, 3), np.float32)+np.array([.008, .008, .011])
