@@ -60,7 +60,7 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 | Arctic ice shelf | Violet, mint; polar night | Slick 18 m slab with two grippy snow strips and a floe dock on either side | The middle sinks, then rises as a perch; on alternate visits, wind sweeps the shelf |
 | Himalayan ridge | Cobalt, rose; sunrise | 11 m ridge with a raised east shoulder and two outboard cornices | A cornice can be claimed before it crumbles into a temporary inboard step |
 | Outback gorge | Ochre, turquoise; noon | Two cliffs, a 4 m gap, a log above it and a sandstone shelf below the west rim | Flash flood in the gap carries the log sideways |
-| Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace, triangle of platforms | Geyser launches whoever is over the pool |
+| Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace with a stepped mineral bowl below the crown platform | Geyser launches fighters, then a harmless updraft lets them ride above the crown |
 | Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, broken lintel with a high west piece and low east piece | Pavers sink; a counterweight step can rise over the dry side |
 | Tokyo rooftops | Magenta, cyan; rain | 11 m centre roof, low ramen roof and raised penthouse across 3 m gaps; crane beam docks beside both alley rims | Neon sign arcs across a scaffold |
 

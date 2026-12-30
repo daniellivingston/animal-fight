@@ -4092,7 +4092,7 @@ func _test_rollback_through_a_match() -> void:
 
 
 ## The network sends hazard counters, not collision geometry. Loading them must
-## put every platform and the wind back before any fighter moves again.
+## restore platforms, wind and updrafts before any fighter moves again.
 func _test_stage_hazard_rollback() -> void:
 	for data in _load_stages():
 		var stage := data.load_scene().instantiate() as Stage
@@ -4127,7 +4127,7 @@ func _test_stage_hazard_rollback() -> void:
 
 
 func _stage_hazard_pose(stage: Stage, pieces: Array[StagePiece]) -> Array:
-	var pose: Array = [stage.wind]
+	var pose: Array = [stage.wind, stage.updraft_zone, stage.updraft_speed, stage.updraft_frames]
 	for piece in pieces:
 		pose.append([piece.get_rect(), piece.global_position, piece.collision_layer])
 	return pose

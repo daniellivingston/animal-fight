@@ -35,6 +35,7 @@ Each fighter has three velocities. They're added together each frame and moved w
 | Run | After the dash, accelerates to `run_speed` at `run_acceleration`. Releasing skids to a stop with traction; reversing does a run turnaround (`run_turn_frames`). |
 | Traction | Grounded deceleration of `traction` units/frame², times the grip underfoot. Arctic ice has 0.4 grip; the packed snow strips have normal grip. Traction also slows grounded launches (see Knockback). |
 | Wind | `Stage.wind`, in units/frame, is added to everyone's velocity on the ground and in the air. It isn't momentum: it stops when the gust does. Not from Ultimate's numbers. |
+| Updraft | Yellowstone's aftersteam raises airborne fighters inside the vapor column. Lift tapers at the top, adds no momentum or damage, and doesn't spend a jump. |
 | Jumpsquat | `jumpsquat_frames` (3) on the ground before leaving it. |
 | Short hop / full hop | Releasing jump before jumpsquat ends gives a short hop. So does pressing attack during jumpsquat (short hop aerial). |
 | Jump height | Initial velocity is solved from the height: `v₀ = (−g + √(g² + 8gh)) / 2` (`SmashFormulas.jump_velocity`). Tests check the measured peaks. |
@@ -242,7 +243,7 @@ They all share `TimedHazard`: 14-24 s of quiet (varied by a fixed formula, so ev
 | Gust (Arctic, odd visits) | Snow streaks | 230 | Everywhere: wind of 0.42, right and left in turn | None |
 | Crumbling ledge (Himalaya) | Frosted tips offer a claim, then shaking and falling snow show the chosen side | 420 | One cornice disappears and a fragment becomes a low pass-through step until refreeze | None |
 | Flash flood (Outback) | Foam shows the current in the gap | 190 | The gap (x ±19), up to 5 above the cliffs; the log drifts 18 units toward alternating banks and returns as the water drains | 9%, angle 80, base 72, growth 48, again after 60 frames; can't be shielded |
-| Geyser (Yellowstone) | The pool bubbles and steams | 70 | x ±12, up to 78 high, through the top platform | 7%, angle 90, base 82, growth 46, once per visit |
+| Geyser (Yellowstone) | The mineral bowl bubbles and steams | 70 for the jet; 120 for the harmless updraft after the jet collapses | x ±12, up to 78 above the bowl floor, through the crown | 7%, angle 90, base 82, growth 46, once per visit |
 | Sinking stones (Angkor) | Bubbles over a sinking paver, gold dust over a rising step | 420 including the return | One or both paving stones sink by 9; if only one sinks, a one-way step rises over the dry paver | None |
 | Neon sign (Tokyo) | Sparks, flicker | 26 | On top of one of the two scaffolds (x 17-51 on either side) | 10%, angle 72, base 50, growth 68, once per visit |
 
