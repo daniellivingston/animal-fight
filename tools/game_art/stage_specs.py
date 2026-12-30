@@ -46,13 +46,31 @@ SPECS['arctic'] = dict(title='Arctic ice shelf', danger='Cracking ice', glimpse=
         pieces=[('Slab','solid',0,0,3.0,1.0,'plug'), ('FloeLeft','soft',-12.7,-.9,3.5,.3,'floe2'), ('FloeRight','soft',12.7,.5,3.3,.3,'floe2__2')]), hazard=ar_hazard)
 #endregion
 #region Himalaya
+HI_SHOULDER = (2.7, 5.7, -2.6, .75)
 def hi_hazard(sc):
-    hazard(sc, 'stages/himalaya/crumble_hazard.gd', dict(left='../LedgeWest', right='../LedgeEast', crumbs='Crumbs', burst='Burst', frost='Frost')); snowy = dict(color_a=rgbv('#ffffff'), color_b=rgbv('#b8c8ee'))
+    # Fit a copy of the baked ice mesh to the top of this box in CrumbleHazard.
+    sc.node('Shoulder', 'MeshInstance3D', 'Ground/Box2', layers=2,
+            position=vec(0, (HI_SHOULDER[3]-HI_SHOULDER[2])/2, 0))
+    hazard(sc, 'stages/himalaya/crumble_hazard.gd', dict(left='../LedgeWest', right='../LedgeEast',
+        step_piece='../Switchback', shoulder='../Ground/Box2/Shoulder', fragment='Fragment', fragment_mesh='Fragment/Ice',
+        claim_left='ClaimWest', claim_right='ClaimEast', crumbs='Crumbs', burst='Burst', frost='Frost', landing='Landing'))
+    sc.node('Fragment', 'Node3D', 'Hazard', visible='false')
+    sc.node('Ice', 'MeshInstance3D', 'Hazard/Fragment', layers=2)
+    for name, x, y, side in (('ClaimWest', -7.5, 1.9, -1), ('ClaimEast', 7.7, 3.1, 1)):
+        material = sc.make('ShaderMaterial', 'Frost_'+name, resource_local_to_scene='true',
+            shader=sc.res('stages/himalaya/claim_frost.gdshader', 'Shader'), shader_parameter__side=side)
+        sheet(sc, name, (x,y+.37,1.03), (3.48,1.2), material, 'Hazard')
+    snowy = dict(color_a=rgbv('#ffffff'), color_b=rgbv('#b8c8ee'))
     spray(sc, 'Crumbs', (0,0,0), 60, soft=.3, box=vec(1.5,.15,.7), throw=vec(0,-.4,0), spread=vec(.4,.4,.3), size=.16, life=.9, **snowy); spray(sc, 'Burst', (0,0,0), 60, box=vec(1.5,.2,.7), throw=vec(0,1.2,0), spread=vec(2.4,1.6,1), size=.7, growth=1.8, life=.9, gravity=3., opacity=.85, **snowy)
     spray(sc, 'Frost', (0,0,0), 50, soft=0., box=vec(1.6,.3,.8), throw=vec(0,.5,0), spread=vec(.3,.3,.3), size=.12, life=.7, gravity=0., color_a=rgbv('#ffffff'), color_b=rgbv('#9fd8ff'))
+    spray(sc, 'Landing', (0,0,0), 28, box=vec(.78,.06,.8), throw=vec(0,1.2,0), spread=vec(2,.7,.7), size=.19, growth=1.4, life=.48, gravity=3., **snowy)
 SPECS['himalaya'] = dict(title='Himalayan ridge', danger='Crumbling ledges', glimpse=0.5, swap=dict(hi_deck='g_hi_deck'), hero=dict(g_hi_deck=(4500,2048), hi_l=(1400,1024)), far=dict(hi_p1=('back',None,0), hi_p2=('back',None,0), hi_cloud=('clouds',900,.9), hi_flags=('flags',None,1.)), gain=.92,
     ambient=('#8fa8dc', .85), sun=1.05, rim=.7, tint=[.80,.80,.82], more=(lambda l: specks('snow', 160, (-20,-8,-10), (20,14,5), .025,.08),), looks=dict(snow=dict(shader='weather', fall=vec(-1.2,-.7,0), opacity=.7)),
-    play=dict(blast=(22.5,-15,21), camera=(16,-8,13), solid=slab(5.7, 0, 2.6, (.7,2)), ledges=pair(5.7), spawns=[(-3.5,0),(3.5,0)], pieces=[('LedgeWest','soft',-7.5,1.9,3.12,.3,'l'), ('LedgeEast','soft',7.7,3.1,3.12,.3,'l__2')]), hazard=hi_hazard)
+    play=dict(blast=(22.5,-15,21), camera=(16,-8,13),
+        solid=[(-5.7,HI_SHOULDER[0],-2.6,0), HI_SHOULDER, (-3.99,3.99,-4.6,-2.6)],
+        ledges=[(-5.7,0,-1),(HI_SHOULDER[1],HI_SHOULDER[3],1)], spawns=[(-3.5,0),(3.5,HI_SHOULDER[3])],
+        pieces=[('LedgeWest','soft',-7.5,1.9,3.12,.3,'l'), ('LedgeEast','soft',7.7,3.1,3.12,.3,'l__2'),
+                ('Switchback','soft',0,0,1.8,.3,None)]), hazard=hi_hazard)
 #endregion
 #region Outback
 def ou_hazard(sc):

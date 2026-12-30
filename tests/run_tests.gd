@@ -255,6 +255,9 @@ func _run() -> void:
 		_test_boa,
 		_test_stage_hazards,
 		_test_stage_pieces,
+		_test_himalaya_high_pass,
+		_test_himalaya_claim_the_crack,
+		_test_himalaya_falling_switchback,
 		_test_stage_seams,
 		_test_ice_and_wind,
 		_test_predict_wind_and_ice,
@@ -2461,6 +2464,142 @@ func _test_stage_pieces() -> void:
 		_check(travelled > 8.0, "%s: the platform moves (%.1f units)" % [case[0], travelled])
 		_near(rider.global_position.x - piece.global_position.x, from, 0.01, "%s: the rider stays in place on it" % case[0])
 		_check(rider.grounded, "%s: and stays on it" % case[0])
+		world.free()
+
+
+func _test_himalaya_high_pass() -> void:
+	var world := _world(_stage_scene("himalaya"))
+	world.stage.hazard.enabled = false
+	var ridge := world.stage.hazard as CrumbleHazard
+	var model := world.ai_world.stage_model
+	var east_ledge := world.stage.ledges[1].global_position
+	_near(model.ground_below(Vector2(56.0, 9.0), true), east_ledge.y * Units.PER_METER, 0.01,
+			"Himalaya: the east grab point meets the raised deck")
+	_near(model.ground_below(Vector2(-40.0, 9.0), true), 0.0, 0.01, "Himalaya: the west deck stays low")
+	var visual_box := ridge.shoulder.transform * ridge.shoulder.get_aabb()
+	_near(east_ledge.y, ridge.shoulder.get_parent_node_3d().to_global(visual_box.end).y, 0.01,
+			"Himalaya: the visible shoulder matches the ledge height")
+	var fighter := _add_fighter(world, CAT, Vector3(1.7, 0.0, 0.0), _press({}))
+	fighter.controller = ScriptedController.new(func(f: int) -> InputFrame:
+		var target := 4.1 if f < 65 else 7.65
+		var steer := clampf((target - fighter.global_position.x) * 1.7, -0.85, 0.85)
+		var input := _input(Vector2(steer if f >= 5 else 0.0, 0.0))
+		input.jump = f == 5 or (f >= 65 and f < 83)
+		return input)
+	await _frames(60)
+	_check(fighter.grounded, "Himalaya: a short hop from the lower deck lands on the shoulder")
+	_near(fighter.global_position.y, east_ledge.y, 0.03, "Himalaya: shoulder landing height")
+	await _frames(75)
+	_check(fighter.grounded, "Himalaya: a jump from the shoulder reaches the east cornice")
+	_near(fighter.global_position.y, ridge.right.get_top(), 0.03, "Himalaya: east cornice landing height")
+	world.free()
+
+
+func _test_himalaya_claim_the_crack() -> void:
+	var world := _world(_stage_scene("himalaya"))
+	var ridge := world.stage.hazard as CrumbleHazard
+	var west := _add_fighter(world, CAT, Vector3(-8.5, 1.9, 0.0), _press({}))
+	var east := _add_fighter(world, CAT, Vector3(8.7, 3.1, 0.0), _press({}))
+	await _frames(4)
+	world.set_physics_process(false)
+	var quiet := ridge.save_state()
+	_check(ridge.left.carries(west) and ridge.right.carries(east), "Himalaya: both fighters stand on the outer tips")
+	var wait := TimedHazard.wait_before(0)
+	ridge.frame = wait - CrumbleHazard.CLAIM_WINDOW - 1
+	ridge.step([east, west], 1.0)
+	ridge.sync_visuals()
+	_check(ridge.claim_left.visible and ridge.claim_right.visible and ridge.danger_in() < 0,
+			"Himalaya: both frosted tips show before the regular warning")
+	var claiming := ridge.save_state()
+	# An interrupted hold cannot be combined with a later one; an airborne fighter does not hold a tip.
+	for i in CrumbleHazard.CLAIM_HOLD - 2:
+		ridge.step([west], 1.0)
+	west.grounded = false
+	ridge.step([west], 1.0)
+	west.grounded = true
+	ridge.step([west], 1.0)
+	_check(ridge.ledge() == ridge.right, "Himalaya: leaving a tip clears its hold progress")
+	ridge.load_state(claiming)
+	for i in CrumbleHazard.CLAIM_HOLD - 2:
+		ridge.step([east, west], 1.0)
+	var almost: Array = bytes_to_var(var_to_bytes(ridge.save_state()))
+	_check(almost.size() == quiet.size() and typeof(almost[-1]) == typeof(quiet[-1]),
+			"Himalaya: snapshots keep the same field layout throughout a claim")
+	ridge.step([east, west], 1.0)
+	var locked := ridge.save_state()
+	ridge.sync_visuals()
+	_check(ridge.ledge() == ridge.left and ridge.claim_left.visible and not ridge.claim_right.visible,
+			"Himalaya: the lower slot wins simultaneous holds, independent of fighter array order")
+	ridge.load_state(almost)
+	ridge.step([west, east], 1.0)
+	_check(ridge.save_state() == locked, "Himalaya: replay preserves the claim's progress and outcome")
+	for i in wait - ridge.frame:
+		ridge.step([east], 1.0)
+	_check(ridge.danger_in() == 105 and ridge.ledge() == ridge.left,
+			"Himalaya: an early lock still gives the locked shelf its full 105-frame warning")
+	for i in TimedHazard.WARNING - 1:
+		ridge.step([east], 1.0)
+	_check(ridge.danger_in() == 1 and not ridge.left.gone, "Himalaya: the claimed shelf stays solid until the strike")
+	ridge.step([east], 1.0)
+	_check(ridge.left.gone and not ridge.right.gone, "Himalaya: only the locked shelf breaks")
+	ridge.enabled = false
+	ridge.step([east, west], 1.0)
+	ridge.sync_visuals()
+	_check(not ridge.left.gone and not ridge.right.gone and ridge.step_piece.gone and ridge.ledge() == ridge.right
+			and not ridge.claim_left.visible and not ridge.claim_right.visible,
+			"Himalaya: disabling clears the actively claimed hazard and restores the shelves")
+	ridge.enabled = true
+	for i in 3:
+		ridge.visit = i
+		ridge.frame = TimedHazard.wait_before(i) - 1
+		ridge.step([], 1.0)
+		_check(ridge.danger_in() == 105 and ridge.ledge() == (ridge.left if i == 1 else ridge.right),
+				"Himalaya: an unclaimed visit uses the east-west-east fallback at %d" % i)
+	world.free()
+
+
+func _test_himalaya_falling_switchback() -> void:
+	for visit in 2:
+		var world := _world(_stage_scene("himalaya"))
+		var ridge := world.stage.hazard as CrumbleHazard
+		var piece := ridge.step_piece
+		var start := TimedHazard.wait_before(visit) + TimedHazard.WARNING
+		var before: Array = [0, visit, start + CrumbleHazard.FRAGMENT_FALL - 1, 0, 0, PackedInt32Array()]
+		ridge.load_state(before)
+		ridge.sync_visuals()
+		_check(piece.gone and ridge.fragment.visible, "Himalaya: airborne fragment has no collision")
+		ridge.step([], 1.0)
+		ridge.sync_visuals()
+		world.ai_world.stage_model.refresh()
+		var step_rect := piece.get_rect()
+		var landed := ridge.save_state()
+		var feet := Vector3(Units.to_meters(step_rect.get_center().x), piece.get_top(), 0.0)
+		_check(not piece.gone and absf(feet.x) < 5.0 and signf(feet.x) == (1.0 if visit == 0 else -1.0),
+				"Himalaya: fragment lands inboard of the shelf that broke")
+		_near(feet.y, ridge.fragment.position.y, 0.01, "Himalaya: landing collision and mesh share a top")
+		_near(world.ai_world.stage_model.ground_below(Units.point_to_units(feet)), step_rect.end.y, 0.01,
+				"Himalaya: CPU model sees the settled step")
+		ridge.load_state(before)
+		_check(piece.gone, "Himalaya: rollback before impact removes the platform")
+		ridge.step([], 1.0)
+		_check(ridge.save_state() == landed and piece.get_rect() == step_rect, "Himalaya: replay restores the landing exactly")
+		var drop := [false]
+		var rider := _add_fighter(world, CAT, feet, func(_f: int) -> InputFrame:
+			return _input(Vector2(0.0, -1.0 if drop[0] else 0.0)))
+		await _frames(24)
+		_check(rider.grounded and piece.carries(rider), "Himalaya: a fighter stays on the step as it slides")
+		_near(rider.global_position.x, Units.to_meters(piece.get_rect().get_center().x), 0.025,
+				"Himalaya: the step carries the fighter inboard")
+		drop[0] = true
+		await _frames(35)
+		_check(rider.grounded and rider.global_position.y < feet.y - 0.5, "Himalaya: fighters can drop through the step")
+		ridge.frame = start + CrumbleHazard.STEP_END - 1
+		ridge.step([], 1.0)
+		ridge.sync_visuals()
+		_check(piece.gone and not ridge.fragment.visible, "Himalaya: the temporary step expires before the shelf returns")
+		ridge.reset()
+		_check(piece.gone and not ridge.left.gone and not ridge.right.gone and piece.offset == Vector2.ZERO,
+				"Himalaya: reset leaves no collision or displacement from the step")
 		world.free()
 
 
