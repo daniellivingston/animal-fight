@@ -149,6 +149,7 @@ SPECS['angkor'] = dict(title='Flooded Angkor', danger='Sinking stones', glimpse=
         pieces=[('StoneLeft','solid',-3.84,0,2.56,.9,'stone'), ('StoneRight','solid',3.84,0,2.56,.9,'stone__2')]), hazard=an_hazard)
 #endregion
 #region Tokyo
+TOKYO_EAST_ROOF = .85
 def neon(text, color, size):
     def f(out):
         w, h = 256, 460; im = Image.new('RGB', (w, h), '#1c1030'); m = Image.new('L', (w, h), 0); d = ImageDraw.Draw(m); font = ImageFont.truetype('/usr/share/fonts/truetype/fonts-japanese-gothic.ttf', size)
@@ -161,8 +162,15 @@ def to_hazard(sc):
     for n, at, c in (('GlowRight',(9.0,4.5,2.0),'#ff3a90'), ('GlowLeft',(-8.0,5.0,1.5),'#2fd8ff')): sc.node(n, 'OmniLight3D', position=vec(*at), light_color=col(c), light_energy=5.0, omni_range=11.)
     hazard(sc, 'stages/tokyo/neon_hazard.gd', dict(beam='../Beam', sign_left='../SignLeft', sign_right='../SignRight', arc='Arc', sparks='Sparks'))
     sheet(sc, 'Arc', (0,0,.6), (8.2,4.0), paint(sc, 'Material_arc', 'stages/tokyo/arc.gdshader'), 'Hazard', center_offset=vec(5.4,4.1,0)); spray(sc, 'Sparks', (8.6,5.2,-1), 60, soft=0., box=vec(.7,1.2,.2), throw=vec(0,.8,0), spread=vec(2.4,2,.6), size=.13, life=.6, gravity=12., color_a=rgbv('#ffffff'), color_b=rgbv('#ffd060'))
+    # Painted bars on the inner roofs show where the crane comes within reach.
+    stripes = sc.make('BoxMesh', 'DockStripe', size=vec(.14,.024,1.2))
+    paintwork = sc.make('StandardMaterial3D', 'DockPaint', albedo_color=col('#f7bb58'), roughness=.85, emission_enabled='true', emission=col('#dc6f30'), emission_energy_multiplier=.28)
+    for side, roof_y, name in ((-1,-1.,'West'), (1,TOKYO_EAST_ROOF,'East')):
+        for i in range(4):
+            sc.node(f'{name}DockStripe{i+1}', 'MeshInstance3D', position=vec(side*(8.66+i*.22),roof_y+.047,.28), layers=2, cast_shadow=0, mesh=stripes, material_override=paintwork)
 SPECS['tokyo'] = dict(title='Tokyo rooftops', danger='Neon sign', glimpse=0.6, skip=('to_b1','to_s1','to_s2'), hero=dict(to_deck=(4000,2048), to_side=(2600,1024), to_scaf=(900,512), to_beam=(500,512), to_tank=(1100,512)), files=(neon('猛獣','#ff2f86',170), neon('拉麺','#2fe0ff',170)),
     far=dict(to_c1=('back',None,0), to_c2=('back',None,0), to_c1_w=('windows',None,0), to_c2_w=('windows',None,0)), ambient=('#7c70b8', 1.25), sun=1.15, rim=.9, shine=.6, rough=.35, more=(lambda l: specks('rain', 420, (-22,-9,-10), (22,14,5), .012,.022),), looks=dict(rain=dict(shader='weather', tint=rgbv('#b0c8ff'), fall=vec(-3.0,-17.0,0), stretch=22., sway=0., opacity=.4), windows=dict(sway=0.)),
-    play=dict(blast=(29,-15,22), camera=(19,-9,13.5), solid=[(-5.5,5.5,-15,0), (-12.5,-8.5,-15,-1), (8.5,12.5,-15,-1)], ledges=[(-12.5,-1,-1),(-8.5,-1,1),(-5.5,0,-1),(5.5,0,1),(8.5,-1,-1),(12.5,-1,1)], spawns=[(-4.2,0),(4.2,0)],
+    mesh_offsets={'side__2': (0,TOKYO_EAST_ROOF+1,0)},
+    play=dict(blast=(29,-15,22), camera=(19,-9,13.5), solid=[(-5.5,5.5,-15,0), (-12.5,-8.5,-15,-1), (8.5,12.5,-15,TOKYO_EAST_ROOF)], ledges=[(-12.5,-1,-1),(-8.5,-1,1),(-5.5,0,-1),(5.5,0,1),(8.5,TOKYO_EAST_ROOF,-1),(12.5,TOKYO_EAST_ROOF,1)], spawns=[(-4.2,0),(4.2,0)],
         pieces=[('ScaffoldWest','soft',-3.4,2.8,3.46,.3,None), ('ScaffoldEast','soft',3.4,2.8,3.46,.3,None), ('Beam','soft',0,5.1,4.3,.3,'beam')], respawn=8.5), hazard=to_hazard)
 #endregion

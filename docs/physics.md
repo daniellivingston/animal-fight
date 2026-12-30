@@ -243,10 +243,10 @@ They all share `TimedHazard`: 14-24 s of quiet (varied by a fixed formula, so ev
 | Crumbling ledge (Himalaya) | Frosted tips offer a claim, then shaking and falling snow show the chosen side | 420 | One cornice disappears and a fragment becomes a low pass-through step until refreeze | None |
 | Flash flood (Outback) | Foam shows the current in the gap | 190 | The gap (x ±19), up to 5 above the cliffs; the log drifts 18 units toward alternating banks and returns as the water drains | 9%, angle 80, base 72, growth 48, again after 60 frames; can't be shielded |
 | Geyser (Yellowstone) | The pool bubbles and steams | 70 | x ±12, up to 78 high, through the top platform | 7%, angle 90, base 82, growth 46, once per visit |
-| Sinking stones (Angkor) | Bubbles | 420 down, 80 to come back | One of two paving stones sinks by 9 | None |
+| Sinking stones (Angkor) | Bubbles over a sinking paver, gold dust over a rising step | 420 including the return | One or both paving stones sink by 9; if only one sinks, a one-way step rises over the dry paver | None |
 | Neon sign (Tokyo) | Sparks, flicker | 26 | On top of one of the two scaffolds (x 17-51 on either side) | 10%, angle 72, base 50, growth 68, once per visit |
 
-**Ground that moves.** A `StagePiece` (a floe, a paving stone, Tokyo's beam) takes along whoever stands on it. Where it is follows from the hazard's saved counters (`StageHazard.pose()`), so it has no state of its own to save. With hazards off, pieces rest where the scene put them and there is no wind.
+**Ground that moves.** A `StagePiece` (a floe, a paving stone, Tokyo's beam) takes along whoever stands on it. Tokyo's crane waits at either alley before rising back over the roofs. Where a piece is follows from the hazard's saved counters (`StageHazard.pose()`), so it has no state of its own to save. With hazards off, pieces rest where the scene put them and there is no wind.
 If the platform under a fighter disappears, they fall. States that stop at edges don't hold them there.
 
 ## Shield, dodges, techs

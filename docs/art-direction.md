@@ -61,8 +61,8 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 | Himalayan ridge | Cobalt, rose; sunrise | 11 m ridge with a raised east shoulder and two outboard cornices | A cornice can be claimed before it crumbles into a temporary inboard step |
 | Outback gorge | Ochre, turquoise; noon | Two cliffs, a 4 m gap, a log above it and a sandstone shelf below the west rim | Flash flood in the gap carries the log sideways |
 | Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace, triangle of platforms | Geyser launches whoever is over the pool |
-| Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, one wide lintel | Two paving stones sink in turn |
-| Tokyo rooftop | Magenta, cyan; rain | Three rooftops: 11 m centre, a 4 m roof each side, 1 m lower, across 3 m gaps; two scaffolds and a moving beam over the centre | Neon sign arcs across a scaffold |
+| Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, broken lintel with a high west piece and low east piece | Pavers sink; a counterweight step can rise over the dry side |
+| Tokyo rooftops | Magenta, cyan; rain | 11 m centre roof, low ramen roof and raised penthouse across 3 m gaps; crane beam docks beside both alley rims | Neon sign arcs across a scaffold |
 
 The numbers behind the hazards are in [physics.md](physics.md#stage-hazards).
 

@@ -106,12 +106,13 @@ def scene(name, S):
     looks = dict(back=dict(sway=0.), leaves=dict(sway=.3), grass=dict(sway=.8, speed=1.4), clouds=dict(sway=.5, speed=.25), flags=dict(sway=.25, speed=2.6)); looks.update(S.get('looks', {}))
     for n in names:
         b = n.split('__')[0]
-        visibility = dict(visible='false') if n in S.get('hide', ()) else {}
+        props = dict(visible='false') if n in S.get('hide', ()) else {}
+        if n in S.get('mesh_offsets', {}): props['position'] = vec(*S['mesh_offsets'][n])
         if os.path.exists(f'glb/{name}/{b}_albedo.png'):
             if b not in lit: lit[b] = sc.make('StandardMaterial3D', 'Material_'+b, albedo_color=col(S.get('tint', [.9,.9,.9])), albedo_texture=sc.res(f'{art}{b}_albedo.png', 'Texture2D'), metallic_specular=S.get('shine', .2), roughness=S.get('rough', .95), normal_enabled='true', normal_texture=sc.res(f'{art}{b}_normal.png', 'Texture2D'))
-            sc.node(n, None, 'Set', layers=2, material_override=lit[b], **visibility)
+            sc.node(n, None, 'Set', layers=2, material_override=lit[b], **props)
         else:
-            q = dict(looks.get(n, {})); shader = q.pop('shader', 'foliage'); sc.node(n, None, 'Set', material_override=paint(sc, 'Material_'+n, shader, **q), cast_shadow=0, **visibility)
+            q = dict(looks.get(n, {})); shader = q.pop('shader', 'foliage'); sc.node(n, None, 'Set', material_override=paint(sc, 'Material_'+n, shader, **q), cast_shadow=0, **props)
     S['hazard'](sc); sc.write(f'{ROOT}/stages/{name}/{name}.tscn', '\n[editable path="Set"]\n')
     open(f'{ROOT}/stages/{name}/{name}.tres', 'w').write(f'''[gd_resource type="Resource" script_class="StageData" format=3]
 

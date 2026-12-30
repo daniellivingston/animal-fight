@@ -266,6 +266,7 @@ func _run() -> void:
 		_test_predict_wind_and_ice,
 		_test_cpu_crosses_gaps,
 		_test_outback_routes,
+		_test_tokyo_crane,
 		_test_dummy,
 		_test_random_inputs,
 		_test_input_codec,
@@ -2830,15 +2831,18 @@ func _test_predict_wind_and_ice() -> void:
 ## CPUs get across gaps: on every stage with several grounds a level 9 reaches
 ## an opponent who waits on another one, and doesn't fall in on the way.
 func _test_cpu_crosses_gaps() -> void:
-	for case: Array in [["outback", -5.6, 5.6, 0.0], ["outback", 5.6, -5.6, 0.0], ["tokyo", 0.0, 10.5, -1.0], ["tokyo", -10.5, 0.0, -1.0], ["tokyo", 0.0, -10.5, -1.0]]:
+	for case: Array in [["outback", -5.6, 5.6], ["outback", 5.6, -5.6], ["tokyo", 0.0, 10.5], ["tokyo", 10.5, 0.0], ["tokyo", -10.5, 0.0], ["tokyo", 0.0, -10.5]]:
 		var made := 0
 		var falls := 0
 		for data: FighterData in [CAT, BEAR]:
 			for i in 2:
 				var world := _world(_stage_scene(case[0]))
 				world.stage.hazard.enabled = false
-				_add_cpu(world, BEAR, Vector3(case[2], case[3] if case[2] != 0.0 else 0.0, 0.0), 3, CpuController.Mode.STAND, i)
-				_add_cpu(world, data, Vector3(case[1], case[3] if case[1] != 0.0 else 0.0, 0.0), 9, CpuController.Mode.FIGHT, 60 + i)
+				var model := world.ai_world.stage_model
+				var start_y := Units.to_meters(model.ground_at(Units.to_units(case[1])).z)
+				var end_y := Units.to_meters(model.ground_at(Units.to_units(case[2])).z)
+				_add_cpu(world, BEAR, Vector3(case[2], end_y, 0.0), 3, CpuController.Mode.STAND, i)
+				_add_cpu(world, data, Vector3(case[1], start_y, 0.0), 9, CpuController.Mode.FIGHT, 60 + i)
 				for frame in 600:
 					await physics_frame
 					if world.fighters[0].percent > 0.0:
@@ -2847,6 +2851,28 @@ func _test_cpu_crosses_gaps() -> void:
 				falls += world.fighters[1].falls
 				world.free()
 		_check(made == 4 and falls == 0, "%s: from %.1f to %.1f m (%d of 4 arrived, %d fell)" % [case[0], case[1], case[2], made, falls])
+
+
+func _test_tokyo_crane() -> void:
+	var world := _world(_stage_scene("tokyo"))
+	var hazard := world.stage.hazard as NeonHazard
+	var beam := hazard.beam
+	var beam_home := beam.get_top()
+	var rider := _add_fighter(world, CAT, Vector3(0.0, beam_home, 0.0), func(_frame: int) -> InputFrame: return null)
+	await _frames(NeonHazard.CENTER_PAUSE + NeonHazard.CROSS + NeonHazard.LOWER + 3)
+	_near(rider.global_position.x, -Units.to_meters(NeonHazard.DOCK_X), 0.01, "Tokyo: the crane carries the rider to the west dock")
+	_near(rider.global_position.y, beam_home - Units.to_meters(NeonHazard.WEST_DROP), 0.01, "Tokyo: the crane lowers over the west alley")
+	await _frames(12)
+	_near(beam.offset.x, -NeonHazard.DOCK_X, 0.01, "Tokyo: the beam waits at the first dock")
+	await _frames(NeonHazard.TRIP)
+	_near(rider.global_position.x, Units.to_meters(NeonHazard.DOCK_X), 0.01, "Tokyo: the crane carries the rider to the east dock")
+	_near(rider.global_position.y, beam_home - Units.to_meters(NeonHazard.EAST_DROP), 0.01, "Tokyo: the east dock meets the raised roof")
+	_check(rider.grounded, "Tokyo: a rider stays grounded through both docks")
+	hazard.enabled = false
+	hazard.reset()
+	await _frames(200)
+	_check(beam.offset == Vector2.ZERO, "Tokyo: the crane parks over center with hazards off")
+	world.free()
 
 
 ## The Amazon's boa bites whoever stands in its zone, once per visit, and only
