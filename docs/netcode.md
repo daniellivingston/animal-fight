@@ -121,7 +121,7 @@ One simulated frame costs about 0.08 ms native and 0.2-0.4 ms in the browser on 
 
 - **New state in `Fighter` or a `FighterState`** must be saved and restored: `Fighter.save_state()`, or `save_fields()` / `load_fields()` of the state. New states also go into `FighterStateCodec`. `_test_rollback_restores_everything` replays random fights and fails when something is missing.
 - **Projectiles** are saved with the fighter they belong to: who fired it with which move, where it is, its speed, age and strength. Its `id` stays the same through a rollback, so its picture doesn't blink.
-- **Stage hazards** save their state through `StageHazard.save_state()` (four counters; moving ground and wind are worked out from them); it's the second to last entry of a snapshot. The host's stage, hazard switch and rules travel in START.
+- **Stage hazards** save integer counters through `StageHazard.save_state()`. Timed hazards save four counters by default; Himalayan Ridge also saves the claimed cornice and each player's hold progress. Ground and wind are worked out from the counters, which are the second to last entry of a snapshot. The host's stage, hazard switch and rules travel in START.
 - **The match** itself (phase, frame of the phase, clock, sudden death, winner) is the last entry. Whether fighters are locked and where the blast zone stands are worked out from it. The results only show 130 frames after the end, long after both devices have confirmed it.
 - **Randomness in the simulation** has to come from saved state, never `randf()`.
 - **Effects and sounds** set off by the simulation happen again when frames are replayed. Check how `Fighter._announce_hit()` avoids it.

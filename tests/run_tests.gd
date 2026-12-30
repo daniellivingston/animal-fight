@@ -2523,8 +2523,11 @@ func _test_himalaya_claim_the_crack() -> void:
 	for i in CrumbleHazard.CLAIM_HOLD - 2:
 		ridge.step([east, west], 1.0)
 	var almost: Array = bytes_to_var(var_to_bytes(ridge.save_state()))
-	_check(almost.size() == quiet.size() and typeof(almost[-1]) == typeof(quiet[-1]),
-			"Himalaya: snapshots keep the same field layout throughout a claim")
+	var integer_fields := 0
+	for value: Variant in almost:
+		integer_fields += int(value is int)
+	_check(almost.size() == quiet.size() and almost.size() == integer_fields,
+			"Himalaya: snapshots keep a fixed number of integer counters for netcode checksums")
 	ridge.step([east, west], 1.0)
 	var locked := ridge.save_state()
 	ridge.sync_visuals()
@@ -2564,7 +2567,7 @@ func _test_himalaya_falling_switchback() -> void:
 		var ridge := world.stage.hazard as CrumbleHazard
 		var piece := ridge.step_piece
 		var start := TimedHazard.wait_before(visit) + TimedHazard.WARNING
-		var before: Array = [0, visit, start + CrumbleHazard.FRAGMENT_FALL - 1, 0, 0, PackedInt32Array()]
+		var before: Array = [0, visit, start + CrumbleHazard.FRAGMENT_FALL - 1, 0, 0, 0, 0]
 		ridge.load_state(before)
 		ridge.sync_visuals()
 		_check(piece.gone and ridge.fragment.visible, "Himalaya: airborne fragment has no collision")

@@ -240,7 +240,7 @@ They all share `TimedHazard`: 14-24 s of quiet (varied by a fixed formula, so ev
 | Stampede (Serengeti) | Dust at the edge they come over | 158 | Six animals along the whole deck, up to 17 high; the other way next time | 9%, angle 58 along the run, base 50, growth 70, once per visit |
 | Breaking ice (Arctic, even visits) | Cracks | 330 | The middle 30 of the deck sinks by 10 | Water: 8%, angle 82, base 74, growth 38, again after 50 frames; can't be shielded |
 | Gust (Arctic, odd visits) | Snow streaks | 230 | Everywhere: wind of 0.42, right and left in turn | None |
-| Crumbling ledge (Himalaya) | Shaking, falling snow | 420 | One of the two high ledges is gone | None |
+| Crumbling ledge (Himalaya) | Frosted tips offer a claim, then shaking and falling snow show the chosen side | 420 | One cornice disappears and a fragment becomes a low pass-through step until refreeze | None |
 | Flash flood (Outback) | Foam shows the current in the gap | 190 | The gap (x ±19), up to 5 above the cliffs; the log drifts 18 units toward alternating banks and returns as the water drains | 9%, angle 80, base 72, growth 48, again after 60 frames; can't be shielded |
 | Geyser (Yellowstone) | The pool bubbles and steams | 70 | x ±12, up to 78 high, through the top platform | 7%, angle 90, base 82, growth 46, once per visit |
 | Sinking stones (Angkor) | Bubbles | 420 down, 80 to come back | One of two paving stones sinks by 9 | None |

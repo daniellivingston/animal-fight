@@ -58,7 +58,7 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 | Amazon canopy | Teal, gold; dawn | 16 m log, two hung platforms | Tree boa strikes from a branch |
 | Serengeti kopje | Orange, plum; dusk | 17 m of flat rock, a low side ledge, a high acacia crown | Wildebeest stampede along the whole deck |
 | Arctic ice shelf | Violet, mint; polar night | 18 m slab with 40% of the usual traction, a drifting floe on each side | In turn: the middle breaks through into freezing water; gusts |
-| Himalayan ridge | Cobalt, rose; sunrise | 11 m floor, two far, high ledges | The ledges crumble and refreeze |
+| Himalayan ridge | Cobalt, rose; sunrise | 11 m ridge with a raised east shoulder and two outboard cornices | A cornice can be claimed before it crumbles into a temporary inboard step |
 | Outback gorge | Ochre, turquoise; noon | Two cliffs, a 4 m gap, a log above it and a sandstone shelf below the west rim | Flash flood in the gap carries the log sideways |
 | Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace, triangle of platforms | Geyser launches whoever is over the pool |
 | Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, one wide lintel | Two paving stones sink in turn |

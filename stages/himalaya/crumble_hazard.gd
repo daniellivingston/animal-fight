@@ -33,7 +33,7 @@ const STEP_END := GONE - REFREEZE
 
 # -1 west, 1 east, 0 if unclaimed. Hold lengths are signed by tip, indexed by slot.
 var _choice := 0
-var _holds := PackedInt32Array()
+var _holds := Vector2i.ZERO
 
 
 func _ready() -> void:
@@ -75,28 +75,26 @@ func step(fighters: Array[Fighter], damage_multiplier: float) -> void:
 
 func _clear_claims() -> void:
 	_choice = 0
-	_holds.clear()
+	_holds = Vector2i.ZERO
 
 
 func _claim(fighters: Array[Fighter]) -> void:
 	var previous := _holds
-	_holds = PackedInt32Array()
-	var winner := 0
+	_holds = Vector2i.ZERO
+	var winner := -1
 	for fighter in fighters:
-		if fighter.locked or fighter.out:
+		var slot := fighter.player_slot - 1
+		if fighter.locked or fighter.out or slot < 0 or slot >= 2:
 			continue
 		var side := _tip_under(fighter)
 		if side == 0:
 			continue
-		var slot := fighter.player_slot
-		if slot >= _holds.size():
-			_holds.resize(slot + 1)
-		var held := previous[slot] * side if slot < previous.size() else 0
+		var held := previous[slot] * side
 		_holds[slot] = side * (maxi(held, 0) + 1)
 		# The lower player slot wins a tie, regardless of iteration order.
-		if absi(_holds[slot]) >= CLAIM_HOLD and (winner == 0 or slot < winner):
+		if absi(_holds[slot]) >= CLAIM_HOLD and (winner < 0 or slot < winner):
 			winner = slot
-	if winner > 0:
+	if winner >= 0:
 		_choice = signi(_holds[winner])
 
 
@@ -112,17 +110,16 @@ func _tip_under(fighter: Fighter) -> int:
 
 
 func save_state() -> Array:
-	# Snapshot validation expects a fixed number of fields throughout the round.
-	return super.save_state() + [_choice, _holds.duplicate()]
+	# Snapshot validation and checksums expect a fixed number of integer fields.
+	return super.save_state() + [_choice, _holds.x, _holds.y]
 
 
 func load_state(state: Array) -> void:
 	if not enabled:
 		reset()
 		return
-	_choice = state[4] if state.size() > 4 else 0
-	var saved_holds: PackedInt32Array = state[5] if state.size() > 5 else PackedInt32Array()
-	_holds = saved_holds.duplicate()
+	_choice = state[4]
+	_holds = Vector2i(state[5], state[6])
 	super.load_state(state)
 
 
@@ -228,9 +225,7 @@ func _sync_claim(marker: MeshInstance3D, side: int, at: int) -> void:
 	marker.visible = enabled and (taking_claims or (locked and at < 0))
 	if not marker.visible:
 		return
-	var hold := 0
-	for streak in _holds:
-		hold = maxi(hold, streak * side)
+	var hold := maxi(0, maxi(_holds.x * side, _holds.y * side))
 	var material := marker.material_override as ShaderMaterial
 	material.set_shader_parameter(&"phase", float(clock) / 60.0)
 	material.set_shader_parameter(&"progress", float(hold) / CLAIM_HOLD)
