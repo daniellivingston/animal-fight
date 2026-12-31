@@ -1053,7 +1053,7 @@ func _test_online_choices() -> void:
 	_match.open_online_select(SelectScreen.Page.FIGHTERS)
 	online._stop(OnlineSession.REASON_CLOSED)
 	await _frames(2)
-	_check(not select.visible and menu.visible and menu._view == OnlineMenu.View.HOME and menu._notice.text == OnlineSession.REASON_CLOSED, "but hear when it closes")
+	_check(not select.visible and menu.visible and menu._view == OnlineMenu.View.HOME and menu._notice.text == (OnlineSession.REASON_CLOSED if RtcLink.is_supported() else OnlineMenu._UNSUPPORTED), "but hear when it closes")
 	await _press(&"ui_cancel")
 	_check(not menu.visible and _match._menu.is_open(), "and back leads to the main menu")
 	_match._menu.close()
