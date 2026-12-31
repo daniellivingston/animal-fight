@@ -1,4 +1,4 @@
-"""The guests: Sammy, Toast, Gnocci (and the mog) and HussHussHuss in a symmetric neutral stance.
+"""The guests: Sammy, Toast, Gnocci (and the mog) and Huss in a symmetric neutral stance.
 Shapes and paint follow the approved concepts (concept_art/guests.py), minus the poses."""
 from bodies import *
 from bodies_quad import legs, tail, finish, Q

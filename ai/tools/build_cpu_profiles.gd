@@ -18,7 +18,7 @@ const PROFILES := {
 	"speedster": {"aggression": 0.6, "air_preference": 0.3, "risk": -0.2, "defense_style": 0.5,
 			"edgeguard_appetite": 0.4, "patience": -0.5, "recovery_height": -0.3,
 			"move_weights": {&"dash_attack": 0.3, &"neutral_air": 0.2}},
-	# Rushdown (tiger, wolverine, cassowary, HussHussHuss): pressure and risky kills.
+	# Rushdown (tiger, wolverine, cassowary, Huss): pressure and risky kills.
 	"rushdown": {"aggression": 0.7, "air_preference": 0.0, "risk": 0.3, "defense_style": 0.1,
 			"edgeguard_appetite": 0.5, "patience": -0.3, "recovery_height": 0.0,
 			"move_weights": {&"forward_tilt": 0.2, &"forward_smash": 0.2}},

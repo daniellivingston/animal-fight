@@ -1,4 +1,4 @@
-"""HussHussHuss: frame data and performance. Six in the right hand, seven in the left, and that is the whole plan."""
+"""Huss: frame data and performance. Six in the right hand, seven in the left, and that is the whole plan."""
 from rig import Rig
 from common import *
 LIMBS = dict(hR=dict(chain=['armR','foreR','handR'], pole=(-.4,-1,.5)), hL=dict(chain=['armL','foreL','handL'], pole=(-.4,-1,.5)), fR=dict(chain=['thighR','shinR','footR'], pole=(1,.2,.2)), fL=dict(chain=['thighL','shinL','footL'], pole=(1,.2,.2)))
