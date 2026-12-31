@@ -34,9 +34,7 @@ const _PARTS: Dictionary[String, Rect2] = {
 }
 const _SHEEN_EVERY := 6.5
 const _OWNERS := "© 2027 Daniel Livingston, Dario Amodei & Sam Altman"
-const _RIGHTS := "All rights reserved"
-## Tiny and raised, behind the last line. It's a joke.
-const _RIGHTS_NOTE := "(by Claude)"
+const _RIGHTS := "All rights reserved (by Claude)"
 const _KEYS_THAT_DONT_COUNT: Array[Key] = [KEY_ESCAPE, KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_PRINT,
 		KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]
 
@@ -288,22 +286,13 @@ func _add_notice() -> void:
 	_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_notice.offset_top = -4.0
 	_notice.offset_bottom = -4.0
-	var owners := _small_print(_OWNERS, 13)
-	owners.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice.add_child(owners)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override(&"separation", 2)
-	_notice.add_child(row)
-	row.add_child(_small_print(_RIGHTS, 13))
-	var note := _small_print(_RIGHTS_NOTE, 7)
-	note.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(note)
+	_notice.add_child(_small_print(_OWNERS))
+	_notice.add_child(_small_print(_RIGHTS))
 
 
-func _small_print(text: String, font_size: int) -> Label:
-	var label := Look.body(text, font_size, Color(Look.SAND, 0.75))
+func _small_print(text: String) -> Label:
+	var label := Look.body(text, 15, Color(Look.SAND, 0.75))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return label
 
