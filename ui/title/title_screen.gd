@@ -35,8 +35,6 @@ const _PARTS: Dictionary[String, Rect2] = {
 const _SHEEN_EVERY := 6.5
 const _OWNERS := "© 2027 Daniel Livingston, Dario Amodei & Sam Altman"
 const _RIGHTS := "All rights reserved (by Claude)"
-const _KEYS_THAT_DONT_COUNT: Array[Key] = [KEY_ESCAPE, KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_PRINT,
-		KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]
 
 var _root := Control.new()
 var _sheet := Control.new()
@@ -232,7 +230,7 @@ func _place() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _leaving or not _is_press(event):
+	if _leaving or not MenuInput.is_press(event):
 		return
 	if _playing:
 		finish_intro()
@@ -240,19 +238,6 @@ func _input(event: InputEvent) -> void:
 		_leaving = true
 		# Once everybody has seen this event, or it would press something on the next screen.
 		_leave.call_deferred()
-
-
-## Whether [param event] is somebody pressing a button, a key or the screen.
-func _is_press(event: InputEvent) -> bool:
-	# A touch also arrives as a click made from it.
-	if event.device == InputEvent.DEVICE_ID_EMULATION or not event.is_pressed() or event.is_echo():
-		return false
-	if event is InputEventKey:
-		var key := (event as InputEventKey).physical_keycode
-		return not key in _KEYS_THAT_DONT_COUNT and (key < KEY_F1 or key > KEY_F35)
-	if event is InputEventMouseButton:
-		return (event as InputEventMouseButton).button_index <= MOUSE_BUTTON_MIDDLE
-	return event is InputEventJoypadButton or event is InputEventScreenTouch or event is InputEventAction
 
 
 func _leave() -> void:

@@ -1,5 +1,6 @@
-"""What an animal does with nobody to fight. Two clips each, added to every fighter's own when it's written (Rig.glb):
-fidget: what it does when it's bored; flourish: how it enters, wins, and answers when it's picked on the select screen."""
+"""What an animal does with nobody to fight. Clips that are added to every fighter's own when it's written (Rig.glb):
+fidget: what it does when it's bored; flourish: how it enters, wins, and answers when it's picked on the select screen;
+dance: how it celebrates on the results screen (dances.py). Changed one? clips.py puts it into the game's models."""
 import numpy as np
 S, C = lambda t: float(np.sin(2*np.pi*t)), lambda t: float(np.cos(2*np.pi*t))
 D = lambda *a, **k: {q: v for d in (*a, k) for q, v in d.items()}
@@ -134,8 +135,12 @@ def huss(r):
     return dict(
         fidget=(104, [(0,'l',{}), *[(10+9*i,'s',show(i % 2 == 0, .20)) for i in range(9)], (104,'s',{})]),
         flourish=(74, [(0,'l',{}), (9,'x',show(1)), (17,'l',show(1)), (25,'x',show(0)), (33,'l',show(0)), (39,'s',D(PL, H(.36,.62,.50), root=(0,-.09,0))), (47,'o',D(both, all=(0,.34,0))), (55,'i',D(both, root=(0,-.05,0))), (60,'o',both), (66,'l',both), (74,'s',{})]))
+def of(r):
+    """The clips of rig r's fighter: name -> what Rig.anim() needs."""
+    import dances
+    return {**globals()[r.n](r), 'dance': getattr(dances, r.n)(r)}
 def add(r):
-    """Gives rig r its fidget and its flourish, if it's a fighter."""
-    make = globals().get(r.n)
-    if r.n not in ('add','lent','shake') and callable(make):
-        for name, (length, keys) in make(r).items(): r.anim(name, length, keys)
+    """Gives rig r its moods, if it's a fighter."""
+    from cast import FIGHTERS
+    if r.n in FIGHTERS:
+        for name, clip in of(r).items(): r.anim(name, *clip)

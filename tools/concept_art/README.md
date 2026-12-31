@@ -22,6 +22,7 @@ python title.py ship ../..    # puts all of it into the game
 ```sh
 python effects.py render star ring   # tiles for the fight's effects: puffs, planks, balloons, everyone's trinket
 python effects.py ship ../..         # packs them into match/effects/effect_atlas.webp and prints EffectSprites.TILES
+python effects.py crate ../..        # the large crate that new teammates come in (ui/journey/art/)
 ```
 
 - `logo.py` prints where each part of the logo is; `ui/title/title_screen.gd` has the same numbers in `_PARTS`.

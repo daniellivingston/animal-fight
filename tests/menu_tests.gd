@@ -737,9 +737,14 @@ func _test_results() -> void:
 	await _until(func() -> bool: return _match._results.visible, 5.0)
 	await _frames(2)
 	_check(_match._results.visible and get_tree().paused and not _match._hud.visible, "then the results come")
-	_check(_match._results._name.text == "%s wins" % _match.roster[_match.slots[0].character].display_name, "with the winner's name")
+	_check(_match._results._name.text == "%s wins!" % _match.roster[_match.slots[0].character].display_name, "with the winner's name")
 	_check(_match._results._table.get_child_count() == 3 * 6, "and a table that counts the self-destruct (%d)" % _match._results._table.get_child_count())
 	_check(_focused() == _match._results._rematch, "a rematch is one press away")
+	var winner := _match._results._winner
+	_check(winner._act == LivingAnimal._Act.DANCE and winner._data == _match.roster[_match.slots[0].character], "the winner is there to dance")
+	await _until(func() -> bool: return winner.beat > 1.0, 3.0)
+	_check(winner._clip() == &"dance" and winner._model._player.assigned_animation == &"dance", "and does, soon")
+	_check(winner.sprites().count() > 20, "in confetti (%d)" % winner.sprites().count())
 	await _press(&"p1_attack")
 	_check(not _match._results.visible and simulation.phase == FightSimulation.Phase.COUNTDOWN, "it starts at once")
 	_check(_match.fighters[1].falls == 0 and simulation.winner == -1 and not get_tree().paused, "from nothing")
@@ -1353,7 +1358,7 @@ func _test_journey() -> void:
 	await _enter()
 	var page := _match._page as JourneyScreen
 	_check(page != null and page._story, "Campaign tells its story")
-	_check(page._unlock_count.text == "7/16", "unlock badge starts with the seven starters")
+	_check(page._unlock_badge.count.text == "7/16", "unlock badge starts with the seven starters")
 	await _press(&"p1_down")
 	_check(_focused() == page._target, "down on a single row stays on the current fight")
 	await _press(&"p1_right")
@@ -1442,10 +1447,12 @@ func _test_journey() -> void:
 		_check(_match.setup.stop == JourneyProgress.DATA.fights[i], "next rival")
 		await _verdict(0)
 		_check(_match.first_win and _match.progress.wins.size() == i + 1, "recruited")
+		_check(not _match._results._buttons.get_children().any(func(button: Button) -> bool: return button.visible), "a new teammate can't be missed")
 		await _tap(_match._results._rematch)
+		await _test_recruit(i)
 	page = _match._page as JourneyScreen
 	_check(page._heading.text == "World Champions" and page._grid.get_child_count() == 16, "ending")
-	_check(page._unlock_count.text == "16/16", "unlock badge counts the full roster after the final win")
+	_check(page._unlock_badge.count.text == "16/16", "unlock badge counts the full roster after the final win")
 	await _tap(page._back)
 	_match.progress = JourneyProgress.new()
 	_match.online.is_host = true
@@ -1454,3 +1461,52 @@ func _test_journey() -> void:
 	await _frames(3)
 	_check(_match._page == null and _match.setup == null and _match.fighters[1].data == _match.roster[3], "online interrupts page with locked rival")
 	_match.online.leave()
+
+
+## The new teammate's own screen, after win number [param index].
+func _test_recruit(index: int) -> void:
+	var screen := _match._recruit
+	var last := index == JourneyProgress.DATA.fights.size() - 1
+	_check(screen and screen.is_playing() and not _match._results.visible and get_tree().paused, "a teammate gets a screen of its own")
+	_check(screen._name.text == JourneyProgress.DATA.fights[index].rival.display_name and screen._badge.count.text == "%d/16" % (8 + index), "with its name (%s)" % screen._badge.count.text)
+	_check(not screen._animal._model.visible and not screen._buttons.visible, "it's still in the crate")
+	await _frames(2)
+	_check(Sounds._instance._track == Sounds.Track.NONE, "in silence")
+	if index == 1:
+		_check(RecruitScreen.LENGTH < 5.0, "it doesn't take long")
+		await _until(func() -> bool: return not screen.is_playing(), 5.0)
+		_check(not screen.is_playing() and screen._name.visible and screen._joined.visible and screen._badge.visible, "it ends by itself")
+		_check(screen._animal._dancing and screen._animal._model.visible and not screen._crate.visible, "with the animal out of its crate")
+		await _frames(2)
+		_check(_focused() == screen._next, "the next fight is one press away")
+		await _press(&"p1_left")
+		_check(_focused() == screen._map, "and so is the map")
+		var original := get_window().size
+		get_window().size = Vector2i(390, 844)
+		await _frames(12)
+		var view := get_viewport().get_visible_rect()
+		for part: Control in [screen._name, screen._joined, screen._badge, screen._buttons]:
+			_check(view.encloses(part.get_global_rect()), "%s fits in portrait" % part.get_class())
+		_check(screen._badge.get_global_rect().end.y <= screen._buttons.get_global_rect().position.y, "clear of the buttons")
+		get_window().size = original
+		await _frames(12)
+		_check(screen._badge.get_global_rect().end.y <= screen._buttons.get_global_rect().position.y, "in landscape too")
+		await _tap(screen._map)
+		_check(_match._recruit == null and (_match._page as JourneyScreen)._on_map, "the map opens")
+		await _frames(24)
+		# The next fight is chosen from there, like from the team.
+		await _tap((_match._page as JourneyScreen)._target)
+		return
+	# Where the button is going to be. A touch comes with a click made from it.
+	var at := screen._next.get_global_rect().get_center()
+	await _finger(0, at, true)
+	await _click(at, true)
+	await _finger(0, at, false)
+	_check(_match._recruit == screen and screen._burst and screen._animal._model.visible and screen._name.visible, "a tap skips to the end")
+	await _until(func() -> bool: return not screen.is_playing(), 1.0)
+	await _frames(4)
+	_check(_match._recruit == screen and screen._buttons.visible, "and no further")
+	_check(Sounds._instance._track == Sounds.Track.VICTORY, "music!")
+	_check(screen._map.visible != last and screen._next.text == ("Continue" if last else "Next fight"), "what's next")
+	await _tap(screen._next)
+	_check(_match._recruit == null, "on it goes")

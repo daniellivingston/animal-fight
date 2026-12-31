@@ -1,6 +1,7 @@
 """The painted bits that fly about in a fight: stars, dust, shards, crates, and what circles every animal's head.
 python effects.py render [name...]  -> out/fx_<name>.png
 python effects.py ship ROOT         -> match/effects/effect_atlas.webp; prints the table of effect_sprites.gd
+python effects.py crate ROOT        -> ui/journey/art/: the crate a new teammate comes in
 Tinted ones are grey: dark stays ink, middle grey takes the colour, light becomes white."""
 import sys, os, subprocess, numpy as np; from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from sculpt import *; from shoot import shoot; from paintfx import paint
@@ -130,7 +131,7 @@ def crack(x, y):
 def streak(x, y): u = x/4; w = .80*np.clip(1-np.abs(u*.98+.35)/1.33, 0, 1)**.7*np.where(u > -.35, 1, np.sqrt(np.clip((u+1)/.65, 0, 1))); d = np.abs(y+.05*np.sin(u*4))-w; return np.where(d < -.16, np.where(d < -.30, 1., .62), .10), edge(d, .05)
 FLAT = dict(burst_a=(256,256,spikes(1,11,.70,.98)), burst_b=(256,256,spikes(6,14,.66,.98)), ring=(256,256,ring), splat=(256,256,splat), crack=(256,256,crack), streak=(192,48,streak))
 # --- the crate: boards in front, boards behind, a lid, and splinters
-def boards(w, h, rows, seed, dark=1., posts=True, paw=False):
+def boards(w, h, rows, seed, dark=1., posts=True, paw=False, out=1):
     r = rng(seed); ss = 3; W, H = w*ss, h*ss; im = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(im); m = 5*ss; ink = (38,24,18,255); wood = np.array([206,150,88])*dark
     def plank(x0, y0, x1, y1, c):
         j = lambda: r.uniform(-1.6,1.6)*ss; q = [(x0+j(), y0+j()), (x1+j(), y0+j()), (x1+j(), y1+j()), (x0+j(), y1+j())]; d.polygon(q, fill=ink); g = 2.6*ss; q = [(q[0][0]+g, q[0][1]+g), (q[1][0]-g, q[1][1]+g), (q[2][0]-g, q[2][1]-g), (q[3][0]+g, q[3][1]-g)]; d.polygon(q, fill=tuple(np.clip(c, 0, 255).astype(int))+(255,))
@@ -145,7 +146,7 @@ def boards(w, h, rows, seed, dark=1., posts=True, paw=False):
         n = rng(4).normal(size=(H//8+1, W//8+1)); n = np.array(Image.fromarray(n.astype(np.float32)).resize((W, H), Image.BICUBIC)); a *= np.clip(1.25-np.clip(n-.6, 0, 1)*1.6, 0, 1); I = np.array(im, float); I[..., :3] = I[..., :3]*(1-a[..., None]*.86)+np.array([150,28,22])*a[..., None]*.86; im = Image.fromarray(I.astype(np.uint8)); d = ImageDraw.Draw(im)
     if posts:
         for x in (m, W-m-30*ss): plank(x, m-ss, x+30*ss, H-m+ss, wood*1.05); [d.ellipse((x+15*ss-3*ss, y-3*ss, x+15*ss+3*ss, y+3*ss), fill=ink) for y in (m+hh*.5, H-m-hh*.5)]
-    return Image.fromarray(paint(np.array(im), 4)).resize((w, h), Image.LANCZOS)
+    return Image.fromarray(paint(np.array(im), 4)).resize((w*out, h*out), Image.LANCZOS)
 WOOD = dict(crate_front=(320,160,3,1,1.,True,True), crate_back=(320,160,3,2,.52,False,False), lid=(192,64,1,3,1.04,False,False), plank_a=(192,44,1,4,1.,False,False), plank_b=(192,44,1,5,.88,False,False))
 PLACE = dict(burst_a=(0,0), burst_b=(256,0), ring=(512,0), splat=(768,0), puff_a=(0,256,256), puff_b=(256,256,256), crack=(512,256), crate_front=(0,512), crate_back=(320,512), lid=(640,512), plank_a=(640,578), plank_b=(640,624), streak=(832,512))
 for i, n in enumerate('star twinkle drop shard_a shard_b balloon heart'.split()): PLACE[n] = (96*i, 672, 96)
@@ -167,6 +168,12 @@ def ship(root):
     from portraits import IMPORT
     if not os.path.exists(d+'/effect_atlas.webp.import'): open(d+'/effect_atlas.webp.import', 'w').write(IMPORT)
     print('\n'.join(rows))
+def crate(root):
+    """The crate a new teammate comes in (RecruitScreen): closed, and seen from close up."""
+    from portraits import IMPORT
+    for n, (w, h, rows, seed, dark, posts, paw) in dict(crate=(380,236,4,11,1.,True,True), crate_lid=(424,46,1,12,1.10,False,False)).items():
+        f = f'{root}/ui/journey/art/{n}.webp'; os.makedirs(os.path.dirname(f), exist_ok=True); boards(w, h, rows, seed, dark, posts, paw, 2).save(f, quality=92, method=6, exact=True)
+        if not os.path.exists(f+'.import'): open(f+'.import', 'w').write(IMPORT)
 if __name__ == '__main__':
-    if sys.argv[1] == 'ship': ship(sys.argv[2])
+    if sys.argv[1] in ('ship', 'crate'): globals()[sys.argv[1]](sys.argv[2])
     else: [render(n) for n in sys.argv[2:] or [*ITEMS, *SHAPES]]

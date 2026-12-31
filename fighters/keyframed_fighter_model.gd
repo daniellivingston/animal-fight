@@ -35,11 +35,11 @@ const CHEER_AFTER := 12
 const STATE_CLIPS: Array[StringName] = [
 	&"idle", &"walk", &"run", &"brake", &"jumpsquat", &"jump", &"air_jump", &"fall", &"helpless", &"land",
 	&"crouch", &"shield", &"roll", &"spot_dodge", &"air_dodge", &"hurt1", &"hurt2", &"tumble", &"ko", &"getup",
-	&"dizzy", &"ledge_hang", &"ledge_climb", &"hold", &"held", &"fidget", &"flourish",
+	&"dizzy", &"ledge_hang", &"ledge_climb", &"hold", &"held", &"fidget", &"flourish", &"dance",
 ]
 const _LOOPS: Array[StringName] = [
 	&"idle", &"walk", &"run", &"fall", &"helpless", &"crouch", &"shield", &"tumble", &"dizzy", &"ledge_hang",
-	&"hold", &"held",
+	&"hold", &"held", &"dance",
 ]
 
 ## Only for fighters whose special walks off with others (see [CarryState]).
@@ -162,8 +162,9 @@ func look_along(forward: Vector3, up: Vector3) -> void:
 	_skeleton.set_bone_pose_rotation(index, (parent.inverse() * wanted).get_rotation_quaternion())
 
 
-## The box around its joints as it stands now, in the space of this node.
-func bounds() -> AABB:
+## The box around its joints as it stands now, in the space of this node. The last joint
+## is in the head: [param to_nose] adds what's in front of it, which is a lot of a crocodile.
+func bounds(to_nose := false) -> AABB:
 	var here := _skeleton.transform
 	var node := _skeleton.get_parent_node_3d()
 	while node and node != self:
@@ -172,6 +173,11 @@ func bounds() -> AABB:
 	var box := AABB(here * _skeleton.get_bone_global_pose(0).origin, Vector3.ZERO)
 	for i in _skeleton.get_bone_count():
 		box = box.expand(here * _skeleton.get_bone_global_pose(i).origin)
+	if to_nose and _head >= 0 and not _meshes.is_empty():
+		# The mesh was made in the pose of rest, looking along x.
+		var rest := _skeleton.get_bone_global_rest(_head)
+		var nose := Vector3(_meshes[0].get_aabb().end.x, rest.origin.y, rest.origin.z)
+		box = box.expand(here * _skeleton.get_bone_global_pose(_head) * (rest.affine_inverse() * nose))
 	return box
 
 

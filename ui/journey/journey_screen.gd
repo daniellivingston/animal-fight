@@ -7,8 +7,7 @@ const ROUTE := JourneyProgress.DATA
 var _content := Control.new()
 var _scene := TextureRect.new()
 var _poster := JourneyPoster.new()
-var _unlock_badge := PanelContainer.new()
-var _unlock_count := Look.title("", 24, Look.AMBER)
+var _unlock_badge := UnlockBadge.new()
 var _action := SlantButton.new(SlantButton.Sign.NONE, _confirm, true, 30)
 var _grid: LeanGrid
 var _target: ChoiceTile
@@ -38,26 +37,8 @@ func _build() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(Look.fill(veil))
 	_root.move_child(veil, 1)
-	var capsule := Look.box(Color(Look.INK, 0.9), 24, 8)
-	capsule.content_margin_left = 16
-	capsule.content_margin_right = 16
-	capsule.set_border_width_all(1)
-	capsule.border_color = Color(Look.AMBER, 0.48)
-	capsule.shadow_color = Color(Look.INK, 0.4)
-	capsule.shadow_size = 3
-	capsule.shadow_offset = Vector2(0, 2)
-	_unlock_badge.add_theme_stylebox_override(&"panel", capsule)
-	_unlock_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_unlock_badge.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_unlock_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var badge_text := HBoxContainer.new()
-	badge_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge_text.add_theme_constant_override(&"separation", 8)
-	var caption := Look.title("Animals Unlocked:", 21)
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge_text.add_child(caption)
-	badge_text.add_child(_unlock_count)
-	_unlock_badge.add_child(badge_text)
 	_heading.get_parent().add_child(_unlock_badge)
 	_body.add_child(_content)
 	_content.add_child(_poster)
@@ -93,7 +74,7 @@ func _reset_grid(heading: String) -> void:
 		_content.remove_child(_grid)
 		_grid.queue_free()
 	_heading.text = heading
-	_unlock_count.text = "%d/%d" % [ROUTE.starters.size() + _match.progress.wins.size(), _match.roster.size()]
+	_unlock_badge.show_count(ROUTE.starters.size() + _match.progress.wins.size(), _match.roster.size())
 	_grid = LeanGrid.new(1)
 	_content.add_child(_grid)
 
