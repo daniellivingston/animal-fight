@@ -29,6 +29,7 @@ MUSIC = {
     "stage_yellowstone": ("Robo-Western", "Yellowstone", (.02, 39.35, True)),
     "stage_angkor": ("Mountain Emperor", "Angkor", (34.04, 72.01)),
     "stage_tokyo": ("Cyborg Ninja", "Tokyo", (2.74, 120.0)),
+    "stage_fenway": ("Happy Happy Game Show", "Fenway Bark", (7.62, 100.17)),
 }
 
 README = """# Music

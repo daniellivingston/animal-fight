@@ -25,3 +25,4 @@ which are also for stages without one. All but `victory` loop.
 | `stage_yellowstone` | [Robo-Western](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Robo-Western.mp3) | Yellowstone | 39 s | `ed491a253f76c178646d0381129407c33dbb61e1b47000350b4dfc272bb7024c` |
 | `stage_angkor` | [Mountain Emperor](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Mountain%20Emperor.mp3) | Angkor | 72 s | `5dd109bdeb8f206ec4ca276e47aa6b6b8ca96df4b5580e5e2f078f4a95a00f7b` |
 | `stage_tokyo` | [Cyborg Ninja](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cyborg%20Ninja.mp3) | Tokyo | 120 s | `b266d2ac6af6b295b8ac278dafc63cb6c336551b7cc3c66e824f9c1bda945f7a` |
+| `stage_fenway` | [Happy Happy Game Show](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Happy%20Happy%20Game%20Show.mp3) | Fenway Bark | 100 s | `640d808993c49165d9e7a88ff1925312220317b75ba847b74e664e9f01a87db6` |

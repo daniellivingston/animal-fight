@@ -294,20 +294,13 @@ func _test_sounds() -> void:
 	_check(sounds._place == _match._stage_data.folder() and sounds._turn == 1, "and it goes on when the card is gone")
 
 
-## Stages whose theme hasn't been chosen yet: the fight themes are heard there.
-const _NO_THEME: Array[String] = ["fenway"]
-
-
 ## Each stage has a theme, and the licence asks for the name of whoever wrote it.
 func _test_music_files() -> void:
 	var known: Array[String] = []
 	for names: Array in Sounds._FILES.values():
 		known.append_array(names)
 	for stage in _match.stages:
-		if stage.folder() in _NO_THEME:
-			_check(Sounds.music_file(Sounds._THEME + stage.folder()) == null, "%s still has no theme" % stage.folder())
-		else:
-			known.append(Sounds._THEME + stage.folder())
+		known.append(Sounds._THEME + stage.folder())
 	var titles := RegEx.create_from_string("\\| `(\\w+)` \\| \\[(.+?)\\]")
 	var credited: Dictionary[String, String] = {}
 	for row in titles.search_all(FileAccess.get_file_as_string("res://audio/music/README.md")):

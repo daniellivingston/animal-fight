@@ -14,6 +14,7 @@ const _LOGO := preload("res://ui/common/logo.webp")
 const _MUSIC: Array[String] = [
 	"World Vice", "Movement Proposition", "Dentaneosuchus Hunt", "There It Is", "Chee Zee Jungle", "Tafi Maradi no voice",
 	"River of Io", "Jalandhar", "Lord of the Rangs", "Robo-Western", "Mountain Emperor", "Cyborg Ninja",
+	"Happy Happy Game Show",
 ]
 const _MUSIC_LICENSE := "Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/\nCut to loops, and brought to the same loudness."
 const _FONT_LICENSE := "res://ui/theme/fonts/lilita_one_LICENSE.txt"
