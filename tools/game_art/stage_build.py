@@ -1,4 +1,4 @@
-"""Builds the seven stages from their concept scenes: meshes with the light and haze painted in, baked textures for what
+"""Builds the stages (all but the Amazon) from their concept scenes: meshes with the light and haze painted in, baked textures for what
 is fought on, the painted sky, and the Godot scene. Run: python stage_build.py <name> ... [scene]  ("scene": .tscn only)"""
 import os, sys, json, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter

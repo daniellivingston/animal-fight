@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://stages/yellowstone/yellowstone.tres" id="stage_yellowstone"]
 [ext_resource type="Resource" path="res://stages/angkor/angkor.tres" id="stage_angkor"]
 [ext_resource type="Resource" path="res://stages/tokyo/tokyo.tres" id="stage_tokyo"]
+[ext_resource type="Resource" path="res://stages/fenway/fenway.tres" id="stage_fenway"]
 [ext_resource type="PackedScene" path="res://fighters/fighter.tscn" id="3_fighter"]
 [ext_resource type="Resource" path="res://fighters/roster/gorilla/gorilla.tres" id="roster_gorilla"]
 [ext_resource type="Resource" path="res://fighters/roster/tiger/tiger.tres" id="roster_tiger"]
@@ -36,7 +37,7 @@
 
 [node name="Match" type="Node"]
 script = ExtResource("1_match")
-stages = Array[Resource]([ExtResource("stage_amazon"), ExtResource("stage_serengeti"), ExtResource("stage_arctic"), ExtResource("stage_himalaya"), ExtResource("stage_outback"), ExtResource("stage_yellowstone"), ExtResource("stage_angkor"), ExtResource("stage_tokyo")])
+stages = Array[Resource]([ExtResource("stage_amazon"), ExtResource("stage_serengeti"), ExtResource("stage_arctic"), ExtResource("stage_himalaya"), ExtResource("stage_outback"), ExtResource("stage_yellowstone"), ExtResource("stage_angkor"), ExtResource("stage_tokyo"), ExtResource("stage_fenway")])
 fighter_scene = ExtResource("3_fighter")
 roster = Array[Resource]([ExtResource("roster_gorilla"), ExtResource("roster_tiger"), ExtResource("roster_puma"), ExtResource("roster_rhino"), ExtResource("roster_croc"), ExtResource("roster_wolverine"), ExtResource("roster_grizzly"), ExtResource("roster_chimp"), ExtResource("roster_kangaroo"), ExtResource("roster_cassowary"), ExtResource("roster_eagle"), ExtResource("roster_cobra"), ExtResource("roster_sammy"), ExtResource("roster_toast"), ExtResource("roster_gnocci"), ExtResource("roster_huss")])
 

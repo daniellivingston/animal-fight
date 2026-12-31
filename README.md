@@ -2,12 +2,12 @@
 
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
-> Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, matches with stocks, a clock and sudden death, a field guide to the animals, CPU opponents at levels 1-9, online matches between two devices, training, and desktop, gamepad and touch controls.
+> Current state: twelve animals, four guests (somebody's pets, mostly) and nine places (eight real ones and a ballpark that is almost real), hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, matches with stocks, a clock and sudden death, a field guide to the animals, CPU opponents at levels 1-9, online matches between two devices, training, and desktop, gamepad and touch controls.
 > Not there yet: side and down specials for the guests, and sound.
 
 | Fighters | Stages (hazard) |
 |---|---|
-| Gorilla, tiger, puma, black rhino, saltwater crocodile, wolverine, grizzly bear, chimpanzee, red kangaroo, cassowary, golden eagle, king cobra | Amazon canopy (tree boa), Serengeti kopje (stampede), Arctic ice shelf (breaking ice, gusts), Himalayan ridge (crumbling ledges), Outback gorge (flash flood), Yellowstone geysers (geyser), Flooded Angkor (sinking stones), Tokyo rooftops (arcing neon sign) |
+| Gorilla, tiger, puma, black rhino, saltwater crocodile, wolverine, grizzly bear, chimpanzee, red kangaroo, cassowary, golden eagle, king cobra | Amazon canopy (tree boa), Serengeti kopje (stampede), Arctic ice shelf (breaking ice, gusts), Himalayan ridge (crumbling ledges), Outback gorge (flash flood), Yellowstone geysers (geyser), Flooded Angkor (sinking stones), Tokyo rooftops (arcing neon sign), Fenway Bark (fly balls from a green monster) |
 
 ## Running
 

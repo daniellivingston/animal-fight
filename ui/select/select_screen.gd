@@ -21,6 +21,8 @@ enum Page { FIGHTERS, STAGE }
 
 const _COLUMNS := 8
 const _PHONE_COLUMNS := 4
+const _STAGE_COLUMNS := 5
+const _PHONE_STAGE_COLUMNS := 3
 const _MARGIN := 24.0
 const _TOP := 14.0
 const _BAR := 58.0
@@ -55,7 +57,7 @@ var _bar := HBoxContainer.new()
 var _heading: Label
 var _hint: Label
 var _fighter_grid := LeanGrid.new(_COLUMNS)
-var _stage_grid := LeanGrid.new(_COLUMNS)
+var _stage_grid := LeanGrid.new(_STAGE_COLUMNS)
 var _cards: Array[FighterCard] = [FighterCard.new(0), FighterCard.new(1)]
 var _fighter_tiles: Array[ChoiceTile] = []
 var _stage_tiles: Array[ChoiceTile] = []
@@ -666,11 +668,12 @@ func _build_strip() -> void:
 
 
 ## Reconnect the focus paths on rotation, including the now exposed row edges.
-func _link_tiles(columns: int) -> void:
+func _link_tiles() -> void:
 	var grid := _fighter_grid if page == Page.FIGHTERS else _stage_grid
 	_link(_random, SIDE_RIGHT, grid.get_child(0) as Control)
-	_link(_next, SIDE_LEFT, grid.get_child(mini(columns, grid.get_child_count()) - 1) as Control)
+	_link(_next, SIDE_LEFT, grid.get_child(mini(grid.columns, grid.get_child_count()) - 1) as Control)
 	for tiles: Array[ChoiceTile] in [_fighter_tiles, _stage_tiles]:
+		var columns := (_fighter_grid if tiles == _fighter_tiles else _stage_grid).columns
 		for i in tiles.size():
 			var column := i % columns
 			tiles[i].focus_neighbor_top = NodePath()
@@ -708,11 +711,11 @@ func _step_out() -> void:
 func _lay_out() -> void:
 	var screen := _area.size
 	var portrait := _area.is_portrait()
-	var columns := _PHONE_COLUMNS if portrait else _COLUMNS
+	_fighter_grid.columns = _PHONE_COLUMNS if portrait else _COLUMNS
+	_stage_grid.columns = _PHONE_STAGE_COLUMNS if portrait else _STAGE_COLUMNS
 	for grid: LeanGrid in [_fighter_grid, _stage_grid]:
-		grid.columns = columns
 		grid.queue_sort()
-	_link_tiles(columns)
+	_link_tiles()
 	_hint.visible = not portrait
 	_random.add_theme_font_size_override(&"font_size", 28 if portrait else 22)
 	_back.custom_minimum_size.y = 64.0 if portrait else 54.0

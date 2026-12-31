@@ -274,6 +274,8 @@ func _run() -> void:
 		_test_cpu_crosses_gaps,
 		_test_outback_routes,
 		_test_tokyo_crane,
+		_test_fenway_batting,
+		_test_fenway_snacks,
 		_test_dummy,
 		_test_random_inputs,
 		_test_input_codec,
@@ -2533,6 +2535,8 @@ func _test_stage_hazards() -> void:
 		["yellowstone", 0, Vector2(3, 0), true, false], ["yellowstone", 0, Vector2(0, -0.56), false, false],
 		["tokyo", 0, Vector2(3.4, 2.8), true, true], ["tokyo", 0, Vector2(-3.4, 2.8), true, false], ["tokyo", 1, Vector2(-3.4, 2.8), true, true],
 		["tokyo", 0, Vector2(3.4, 0), true, false], ["tokyo", 0, Vector2(3.4, 2.8), false, false],
+		["fenway", 0, Vector2(-6.3, 0), true, true], ["fenway", 1, Vector2(6.3, 0), true, true], ["fenway", 0, Vector2(0, 0), true, false],
+		["fenway", 0, Vector2(-6.3, 0), false, false],
 		["himalaya", 0, Vector2(7.7, 3.1), true, false], ["angkor", 0, Vector2(-3.84, 0), true, false],
 	]
 	for case in cases:
@@ -3258,6 +3262,66 @@ func _test_amazon_towline() -> void:
 	boa.sync_visuals()
 	_check(raft.get_rect() == home and not boa.leaves.visible, "Amazon: loading a warning with hazards off stays quiet")
 	world.free()
+
+
+## A swing sends the ball at the other fighter, spares the batter, and replays the same.
+func _test_fenway_batting() -> void:
+	var world := _world(_stage_scene("fenway"))
+	var hazard := world.stage.hazard as FlyBallHazard
+	var strike := TimedHazard.wait_before(0) + TimedHazard.WARNING
+	hazard.frame = strike - 10
+	var hits: Array[String] = []
+	var batter := _add_fighter(world, CAT, Vector3(-0.2, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.smash = f == 28
+		return input)
+	batter.facing = -1
+	batter.hit_taken.connect(func(info: HitInfo) -> void: hits.append("batter by " + info.attacker_name))
+	var other := _add_fighter(world, CAT, Vector3(-7.4, 0.0, 0.0), func(_f: int) -> InputFrame: return _input())
+	other.hit_taken.connect(func(info: HitInfo) -> void: hits.append("other by " + info.attacker_name))
+	# The first bounce would hit the one who waits there.
+	hazard.struck = 1 << other.player_slot
+	var saved := []
+	for i in 70:
+		await physics_frame
+		if hazard.batter > 0:
+			saved = hazard.save_state()
+			break
+	_check(hazard.batter == batter.player_slot and hazard.bat_way == -1, "Fenway: a swing bats the ball the way the fighter faces")
+	_check(batter.hitlag_frames > 0, "Fenway: the batter feels it")
+	if saved.is_empty():
+		world.free()
+		return
+	await _frames(40)
+	_check(hits == (["other by Line drive"] as Array[String]), "Fenway: the line drive hits the other fighter, once, and not the batter (%s)" % [hits])
+	world.set_physics_process(false)
+	var ends: Array = []
+	for run in 2:
+		hazard.load_state(saved)
+		for i in 30:
+			hazard.step([], 1.0)
+		ends.append(hazard.save_state() + [hazard.ball_at(hazard.strike_frame())])
+	_check(ends[0] == ends[1], "Fenway: rollback replays the line drive")
+	for i in 60:
+		hazard.step([], 1.0)
+	_check(hazard.visit == 1 and hazard.batter == 0 and hazard.danger_in() == -1, "Fenway: afterwards the wall goes back to sleep")
+	world.free()
+
+
+## The snacks on balloons take their riders along, and stay put with hazards off.
+func _test_fenway_snacks() -> void:
+	for enabled: bool in [true, false]:
+		var world := _world(_stage_scene("fenway"))
+		var hazard := world.stage.hazard as FlyBallHazard
+		hazard.enabled = enabled
+		var rider := _add_fighter(world, CAT, Vector3(-5.2, 2.3, 0.0), func(_f: int) -> InputFrame: return _input())
+		await _frames(FlyBallHazard.DRIFT_FRAMES / 2)
+		var drift := FlyBallHazard.DRIFT if enabled else 0.0
+		_near(hazard.frank.offset.x, drift, 0.05, "Fenway: the hot dog drifts only with hazards on")
+		_near(hazard.roll.offset.x, -drift, 0.05, "Fenway: the lobster roll goes the other way")
+		_near(rider.global_position.x, -5.2 + Units.to_meters(drift), 0.02, "Fenway: the rider goes along")
+		_check(rider.grounded, "Fenway: and stays on the hot dog")
+		world.free()
 
 
 ## The training dummy is a CPU in one of Smash's training modes.
@@ -5234,6 +5298,7 @@ func _test_cpu_leaves_hazard() -> void:
 		["arctic", 0, Vector2(0.4, 0.0), Vector2(-6.5, 0.0)],
 		["yellowstone", 0, Vector2(0.3, -0.56), Vector2(-6.5, 0.0)],
 		["tokyo", 0, Vector2(3.4, 2.8), Vector2(-4.5, 0.0)],
+		["fenway", 0, Vector2(-6.0, 0.0), Vector2(6.5, 0.0)],
 	]
 	for case in cases:
 		var hit: Dictionary[int, int] = {}

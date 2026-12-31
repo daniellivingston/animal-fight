@@ -238,3 +238,47 @@ SPECS['tokyo'] = dict(title='Tokyo rooftops', danger='Neon sign', glimpse=0.6, s
     play=dict(blast=(29,-15,22), camera=(19,-9,13.5), solid=[(-5.5,5.5,-15,0), (-12.5,-8.5,-15,-1), (8.5,12.5,-15,TOKYO_EAST_ROOF)], ledges=[(-12.5,-1,-1),(-8.5,-1,1),(-5.5,0,-1),(5.5,0,1),(8.5,TOKYO_EAST_ROOF,-1),(12.5,TOKYO_EAST_ROOF,1)], spawns=[(-4.2,0),(4.2,0)],
         pieces=[('ScaffoldWest','soft',-3.4,2.8,3.46,.3,None), ('ScaffoldEast','soft',3.4,2.8,3.46,.3,None), ('Beam','soft',0,5.1,4.3,.3,'beam')], respawn=8.5), hazard=to_hazard)
 #endregion
+#region Fenway
+FE_MOUTH, FE_EYES, FE_WALL = (-7.8, 3.6), ((-10.7, 6.75), (-4.9, 6.75)), -13.3
+def fe_signs(out):
+    """Everything there is to read in the park."""
+    face = f'{ROOT}/ui/theme/fonts/lilita_one.woff2'; green, cream, yellow, red = '#22583d', '#f8efd4', '#ffd34a', '#d8362e'
+    def board(w, h, bg): im = Image.new('RGBA', (w, h), bg); return im, ImageDraw.Draw(im)
+    def text(d, at, words, size, c=cream, anchor='mm'): d.text(at, words, c, font=ImageFont.truetype(face, size), anchor=anchor)
+    def save(im, n): im.save(f'{out}/{n}.png', optimize=True)
+    im, d = board(1024, 124, green); d.rectangle((5,5,1018,118), outline=cream, width=5); text(d, (512,60), 'FENWAY BARK', 88); [text(d, (x,y), q, 26, yellow) for x, y, q in ((122,44,'EST. 1912'), (122,78,'(DOG YEARS)'), (902,44,'LEASH-FREE'), (902,78,'SINCE THEN'))]; save(im, 'name')
+    # The scoreboard is the monster's mouth: two halves, and the number plates that hang behind them are its teeth.
+    upper, d = board(1024, 124, green); d.rectangle((4,4,1019,119), outline='#3f8460', width=5); text(d, (26,62), 'CATS', 60, anchor='lm')
+    for i, q in enumerate('000090000'): d.rectangle((214+i*56,24,260+i*56,100), fill='#163a29'); text(d, (237+i*56,61), q, 58, yellow if q == '9' else cream)
+    for i, q in enumerate('BSO'): text(d, (762+i*86,61), q, 34); d.ellipse((780+i*86,38,828+i*86,86), fill='#163a29', outline='#3f8460', width=4)
+    save(upper, 'board_upper')
+    lower, d = board(1024, 124, green); d.rectangle((4,4,1019,119), outline='#3f8460', width=5); text(d, (26,62), 'DOGS', 60, anchor='lm')
+    for i, q in enumerate(('1','0','K9','0','2','0','0','0','0')): d.rectangle((214+i*56,24,260+i*56,100), fill='#163a29'); text(d, (237+i*56,61), q, 58 if len(q) == 1 else 38, yellow if q == 'K9' else cream)
+    text(d, (872,61), 'AT BAT: YOU', 40, yellow); save(lower, 'board_lower')
+    for n, down in (('teeth_upper',1), ('teeth_lower',0)):
+        im, d = board(1024, 124, (246,238,214,0))
+        for i in range(11):
+            x = 30+i*90; y = 26 if i % 3 else 8; box = (x,0,x+76,124-y) if down else (x,y,x+76,124); d.rectangle(box, fill='#f6eed6', outline='#b8a888', width=5); text(d, (x+38,(box[1]+box[3])/2), str((i*7+3) % 10), 66, '#4a3a34')
+        save(im, n)
+    im, d = board(512, 512, (0,0,0,0)); d.rectangle((16,92,496,500), fill='#f4e6d2', outline='#5a74a8', width=10); d.polygon(((256,128),(96,392),(416,392)), fill='#e8663c'); d.polygon(((186,222),(196,112),(250,150)), fill='#e8663c'); d.polygon(((326,222),(316,112),(262,150)), fill='#e8663c'); d.polygon(((256,232),(180,354),(332,354)), fill='#f29a5c'); [d.ellipse((x-9,268,x+9,292), fill='#5a2a24') for x in (238,274)]; text(d, (256,440), 'CATGO', 92, '#4a68a8'); save(im, 'catgo')
+    im, d = board(512, 200, '#fff3d0'); d.rectangle((6,6,505,193), outline='#c89a28', width=8); text(d, (256,68), "PAWSKY'S POLE", 60, '#2a3a5a'); text(d, (256,140), 'PLEASE DO NOT MARK', 40, red); save(im, 'pole')
+    im, d = board(1024, 130, '#fff3d6'); d.rectangle((0,0,1023,12), fill=red); d.rectangle((0,118,1023,129), fill=red); text(d, (512,65), 'SIT!  STAY!  SWING!  WHO IS A GOOD CROWD?', 48, '#2a4a86'); save(im, 'banner')
+def fe_hazard(sc):
+    art = 'stages/fenway/art/'; mine = lambda n, **p: paint(sc, 'Material_'+n, f'stages/fenway/{n}.gdshader', **p)
+    def sign(n, picture, at, size, parent='.', alpha=False): sheet(sc, n, at, size, sc.make('StandardMaterial3D', 'Material_'+n, shading_mode=0, albedo_texture=sc.res(f'{art}{picture}.png', 'Texture2D'), **(dict(transparency=2) if alpha else {})), parent)
+    sign('NameBoard', 'name', (0,-.90,1.70), (8.0,.97)); sign('Catgo', 'catgo', (12.5,13.2,-46), (8.0,8.0), alpha=True); sign('PoleSign', 'pole', (12.4,3.2,-9.3), (2.9,1.13))
+    x, y = FE_MOUTH; sheet(sc, 'Mouth', (x,y,FE_WALL-.12), (9.0,2.7), mine('monster_mouth')); half = 1.17
+    for n, s in (('JawUpper',1), ('JawLower',-1)):
+        sc.node(n, 'Node3D', position=vec(x, y+s*half/2, FE_WALL)); part = 'upper' if s > 0 else 'lower'; sign('Board', 'board_'+part, (0,0,.06), (9.66,half), n) if s > 0 else sign('BoardLower', 'board_'+part, (0,0,.06), (9.66,half), n); sign('Teeth'+part.capitalize(), 'teeth_'+part, (0,-s*.62,-.03-.02*s), (8.9,1.08), n, True)
+    lamp = sc.make('SphereMesh', 'Lamp', radius=.21, height=.42, radial_segments=12, rings=4)
+    for i, c in enumerate(('#7dff6a','#ffd84a','#ff4a3a')): sc.node(f'Lamp{i+1}', 'MeshInstance3D', 'JawUpper', position=vec((804+i*86-512)/1024*9.66,0,.1), cast_shadow=0, mesh=lamp, material_override=sc.make('StandardMaterial3D', f'Material_Lamp{i+1}', shading_mode=0, albedo_color=col(c)))
+    for n, (ex, ey), s in (('EyeLeft',FE_EYES[0],1), ('EyeRight',FE_EYES[1],-1)): sheet(sc, n, (ex,ey,FE_WALL), (3.3,2.5), paint(sc, 'Material_'+n, 'stages/fenway/monster_eye.gdshader', slant=float(s)))
+    hazard(sc, 'stages/fenway/fly_ball_hazard.gd', dict(frank='../Frank', roll='../Roll', eye_left='../EyeLeft', eye_right='../EyeRight', jaw_upper='../JawUpper', jaw_lower='../JawLower', lamps=[f'../JawUpper/Lamp{i}' for i in (1,2,3)], ball='Ball', shadow='BallShadow', dust='Dust', fireworks=[f'Firework{i}' for i in range(1,6)], crowd='../Set/crowd'))
+    sc.node('Ball', 'MeshInstance3D', 'Hazard', layers=2, mesh=sc.make('SphereMesh', 'Ball', radius=1.1, height=2.2, radial_segments=32, rings=16), material_override=mine('baseball')); sc.node('BallShadow', 'MeshInstance3D', 'Hazard', cast_shadow=0, mesh=sc.make('PlaneMesh', 'BallShadow', size=vec(2.5,2.5)), material_override=mine('ball_shadow'))
+    spray(sc, 'Dust', (0,.1,.3), 40, box=vec(.8,.05,.7), throw=vec(0,1.3,0), spread=vec(2.8,.8,.7), size=.7, growth=2., life=.6, gravity=1., color_a=rgbv('#e8b888'), color_b=rgbv('#b87848'), opacity=.8)
+    for i, (at, a, b) in enumerate((((-9,10.5,-20),'#ffe070','#ff8a3a'), ((4,11.5,-22),'#ff8a9a','#f04858'), ((-2,9.0,-20),'#b8f0ff','#5aa8ff'), ((10,10.0,-22),'#d8ff9a','#58c868'), ((-14,11.0,-20),'#ffd0f4','#c878e8'))): spray(sc, f'Firework{i+1}', at, 200, soft=.15, box=vec(.1,.1,.1), throw=vec(0,.6,0), spread=vec(7.,7.,2.), size=.85, growth=.4, life=1.2, gravity=3.2, color_a=rgbv(a), color_b=rgbv(b))
+SPECS['fenway'] = dict(title='Fenway Bark', danger='Fly balls', glimpse=0.36, hero=dict(fw_deck=(11000,2048), fw_frank=(2000,1024), fw_roll=(2200,1024), fw_bat=(1300,512)), files=(fe_signs,),
+    far=dict(fw_crowd=('crowd',None,0), fw_lights_w=('lamps',None,0)), ambient=('#a8b4c8', .95), sun=1.25, rim=.8, looks=dict(crowd=dict(shader='stages/fenway/crowd.gdshader'), lamps=dict(sway=0.)),
+    play=dict(blast=(25,-15,22), camera=(17,-8,13.5), solid=[(-8.5,8.5,-1,0), (-8.2,8.2,-12,-1)], ledges=pair(8.5), spawns=[(-3.6,0),(3.6,0)],
+        pieces=[('Frank','soft',-5.2,2.3,3.4,.3,'frank'), ('Roll','soft',5.0,3.3,3.4,.3,'roll'), ('Bat','soft',-.2,4.9,4.2,.3,'bat')], respawn=8.5), hazard=fe_hazard)
+#endregion

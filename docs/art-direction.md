@@ -1,6 +1,6 @@
 # Art direction
 
-**Status: built.** All twelve fighters, the four guests and eight stages are in the game. The images are in [`concepts/`](../concepts), which Godot ignores.
+**Status: built.** All twelve fighters, the four guests and nine stages are in the game. The images are in [`concepts/`](../concepts), which Godot ignores.
 
 ## Decisions
 
@@ -63,10 +63,13 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 | Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace with a stepped mineral bowl below the crown platform | Geyser launches fighters, then a harmless updraft lets them ride above the crown |
 | Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, broken lintel with a high west piece and low east piece | Pavers sink; a counterweight step can rise over the dry side |
 | Tokyo rooftops | Magenta, cyan; rain | 11 m centre roof, low ramen roof and raised penthouse across 3 m gaps; crane beam docks beside both alley rims | Neon sign arcs across a scaffold |
+| Fenway Bark | Wall green, brick; a summer afternoon | 17 m infield on top of the park; a hot dog low on the left and a lobster roll higher on the right drift on balloons, a bat hangs between them | The wall wakes up and spits a giant baseball that bounces across. Any attack bats it back |
 
 The numbers behind the hazards are in [physics.md](physics.md#stage-hazards).
 
 Angkor's stone faces and the Himalayan prayer flags are scenery only: never platforms, targets or breakable.
+
+Fenway Bark is the silly one, after Fenway Park in Boston. True: the wall with its scoreboard and ladder, the seats on top, the pole in right field, the one red seat in the bleachers, the brick front from 1912, and the ducklings from the Public Garden. Every sign is a joke of ours; there are no real logos or team names. It has more words and brighter toys than the other stages, so the wall and the stands behind the fighters stay hazy.
 
 The stages' small wildlife and moving scenery follow the same rule. These details live in separate `ambience` scenes. Their loops are independent of the fight and still play when stage hazards are off.
 
