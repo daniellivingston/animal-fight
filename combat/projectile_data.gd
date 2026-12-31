@@ -27,6 +27,11 @@ extends Resource
 @export var rolls := false
 ## Above 0: it isn't used up by hitting, but hits everybody again after this many frames.
 @export var rehit := 0
+## Above 0: a boomerang. It slows down for this many frames (or until it meets
+## solid ground), then flies back to whoever it belongs to, through everything,
+## and is caught. Use it with a long [member rehit]: it hits everybody once on each way.
+## Gravity, drag and bounces don't count.
+@export var returns_after := 0
 ## Whether attacks can knock it out of the air. Not a smell.
 @export var solid := true
 ## Whether a reflecting hitbox can send it back.
@@ -43,11 +48,14 @@ extends Resource
 
 ## Every position in flight from [param start] at [param speed], for [param frames]
 ## frames, with level ground at the height [param floor_y]: what CPUs expect (see [method Projectile.advance]).
-func path(start: Vector2, speed: Vector2, frames: int, floor_y: float) -> PackedVector2Array:
+## It has flown for [param age] frames, and one that returns goes to [param home].
+func path(start: Vector2, speed: Vector2, frames: int, floor_y: float, age: int, home: Vector2) -> PackedVector2Array:
 	var points: PackedVector2Array = [start]
 	var left := bounces
 	for i in frames:
-		speed = (speed - Vector2(0.0, gravity)) * (1.0 - drag)
+		if is_caught(start, age + i, home):
+			break
+		speed = next_velocity(start, speed, age + i + 1, home)
 		if start.y + speed.y < floor_y and left > 0:
 			speed = Vector2(speed.x, -speed.y) * bounce
 			left -= 1
@@ -55,6 +63,31 @@ func path(start: Vector2, speed: Vector2, frames: int, floor_y: float) -> Packed
 			start += speed
 		points.append(start)
 	return points
+
+
+## Its velocity on frame [param age] of its flight, from [param at] and with [param speed] the frame before.
+func next_velocity(at: Vector2, speed: Vector2, age: int, home: Vector2) -> Vector2:
+	if returns_after == 0:
+		return (speed - Vector2(0.0, gravity)) * (1.0 - drag)
+	var pace := velocity.length() / returns_after
+	if age <= returns_after:
+		return speed.move_toward(Vector2.ZERO, pace)
+	return (home - at).limit_length(minf(pace * (age - returns_after), velocity.length()))
+
+
+## Where one that returns goes: where [param owner] would fire it from now.
+func home_of(owner: Fighter) -> Vector2:
+	return Units.point_to_units(owner.global_position) + Vector2(offset.x * owner.facing, offset.y)
+
+
+## Whether one that returns is back at [param home].
+func is_caught(at: Vector2, age: int, home: Vector2) -> bool:
+	return returns_after > 0 and age > returns_after and at.distance_squared_to(home) < 0.01
+
+
+## How far it gets from where it's fired, at most.
+func distance() -> float:
+	return absf(velocity.x) * (returns_after * 0.5 if returns_after > 0 else float(lifetime))
 
 
 ## Share of its damage left after [param frames] frames in flight.

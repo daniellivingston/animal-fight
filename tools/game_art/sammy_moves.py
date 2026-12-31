@@ -12,7 +12,7 @@ def raw():
         up_tilt=dict(display_name='Up, Boy', total_frames=27, hitboxes=[hb(6,10,('handR',0,1),6.2,7.,92,34.,96.), hb(6,8,(10,7),5.,7.,92,34.,96.)]),
         down_tilt=dict(display_name='Play Bow', total_frames=20, hitboxes=[hb(5,6,('handR',2,0),4.4,5.5,70,36.,52.,near=.5)]),
         dash_attack=dict(display_name='Zoomies', total_frames=37, motion_start=1, motion_end=15, motion_velocity=(2.35,0.), hitboxes=[hb(6,14,(9,7),5.4,9.,58,56.,68.), hb(6,14,(1,6),5.,9.,58,56.,68.)]),
-        forward_smash=dict(display_name='Headstrong', total_frames=48, charge_frame=9, motion_start=13, motion_end=19, motion_velocity=(1.6,0.), hitboxes=[hb(16,19,(11,8),6.2,17.,361,30.,97.), hb(16,19,(4,7),5.2,15.,361,30.,94.)]),
+        forward_smash=dict(display_name='Headstrong', total_frames=52, charge_frame=9, hitboxes=[], projectiles=[dict(scene='bone', spawn_frame=16, offset=(10.,8.), velocity=(5.,0.), returns_after=16, rehit=999, lifetime=120, end_strength=.5, hit=dict(radius=3.8, damage=10., angle=361, base_knockback=34., knockback_growth=100.))]),
         up_smash=dict(display_name='Sit. Stay. Fly.', total_frames=44, charge_frame=6, hitboxes=[hb(11,14,(6.5,18),6.8,15.,88,32.,97.), hb(11,13,(8,9),5.4,15.,88,32.,97.)]),
         down_smash=dict(display_name='Wet Dog', total_frames=50, charge_frame=5, hitboxes=[hb(s, s+2, (x,6.5), 6.4, 2., 60, 0., 100., set_knockback=16., group=g, away=True) for g, s in enumerate((9,13,17)) for x in (6.5,-6.5)]+[hb(22,24,(x,6.5),7.4,8.5,34,40.,96.,group=3,away=True) for x in (7.5,-7.5)]),
         neutral_air=dict(display_name='Tail Chaser', total_frames=40, landing_lag=7, autocancel_before=4, autocancel_after=33, hitboxes=[hb(4,8,(0,7),9.4,7.5,361,20.,88.), hb(9,22,(0,7),8.2,5.,361,20.,85.)]),
@@ -32,7 +32,7 @@ def raw():
 def animate():
     global _r
     if _r: return _r
-    M = raw(); r = Kin('sammy', LIMBS, BASE, (-.06,.60,0), tail=['tail1','tail2'], front=.52, hind=.47, body=.52, jaw=(4.,1.1), flex=.7, mid=7.); r.flops = EARS; r.borrow(T, M); A = lambda n, *a, **k: r.anim(n, *((M[n]['total_frames'],) if n in M else ()), *a, **k); F = lambda *p, **k: {**r.fit(D(*p)), **r.norm(k)}
+    M = raw(); r = Kin('sammy', LIMBS, BASE, (-.06,.60,0), tail=['tail1','tail2'], front=.52, hind=.47, body=.52, jaw=(4.,1.1), flex=.7, mid=7.); r.flops = EARS; r.borrow(T, {q: m for q, m in M.items() if m['hitboxes']}); A = lambda n, *a, **k: r.anim(n, *((M[n]['total_frames'],) if n in M else ()), *a, **k); F = lambda *p, **k: {**r.fit(D(*p)), **r.norm(k)}
     wag = lambda t, a=1., f=4: {'tail1.1': a*20*S(f*t), 'tail2.1': a*26*S(f*t-.10), 'tail1.0': -6., 'hips.1': -a*2.6*S(f*t)}
     A('idle', 96, lambda t: F(H(.50,.23,.30,g=1), root=(0,-.008+.010*C(2*t),0), chest=1.4*S(2*t), neck=(1.5*S(2*t-.05),0,0), head=(2*S(2*t-.1), -7+5*S(t), 9*np.clip(1.6*S(t+.10),-1,1)), jaw=2+4*S(4*t), **wag(t)), loop=True)
     gait = r.lent['walk'][1]; A('walk', 24, lambda t: {**r.fit(gait(t)), **r.norm(dict(root=(0,-.02+.030*C(2*t),0), head=(4+3*S(2*t), -3*C(t), 0), jaw=5., **{k: v for k, v in wag(t, .9, 2).items() if k[0] == 't'}))}, loop=True)
@@ -42,8 +42,10 @@ def animate():
     # skull first
     wind = F(root=(-.13,-.05,0), hips=5, chest=4, neck=16, head=(16,0,0), jaw=9, tail1=(-14,0,0)); ram = F(H(.66,.23,.30,g=1), F2(-1.02,.10,.25,g=1), root=(.25,-.02,0), hips=-5, chest=-7, neck=-12, head=(-34,0,0), jaw=9, tail1=(20,0,0))
     A('jab', [(0,'l',{}), (3,'o',wind), (5,'x',ram), (8,'l',D(ram, F(root=(.27,-.03,0)))), (14,'s',F(root=(.08,-.02,0), neck=-2, head=(-6,0,0))), (22,'s',{})])
-    big = F(H(.36,.23,.32,g=1), F2(-.80,.10,.28,g=1), root=(-.26,-.12,0), hips=12, chest=6, neck=20, head=(22,0,0), jaw=4, tail1=(-24,0,0)); smash = F(H(.98,.42,.24), F2(-1.24,.12,.24,g=.7), root=(.36,.06,0), hips=-2, chest=-8, neck=-14, head=(-44,0,0), jaw=9, tail1=(24,0,0), tail2=(14,0,0))
-    A('forward_smash', [(0,'l',{}), (9,'o',big), (10,'l',D(big, F(root=(-.27,-.13,0)))), (13,'i',F(H(.50,.40,.26), root=(-.04,.04,0), hips=8, neck=6, head=(4,0,0))), (16,'o',smash), (20,'l',D(smash, F(root=(.37,.0,0), hips=-8))), (28,'o',F(H(.66,.23,.30,g=1), F2(-.90,.10,.25,g=1), root=(.12,-.10,0), neck=4, head=(-10,0,10))), (36,'s',F(root=(.03,-.03,0), head=(4,0,-14))), (48,'s',{})])
+    # throws a bone with a flick of the head, watches it go and snaps it out of the air when it comes back
+    big = F(H(.36,.23,.32,g=1), F2(-.80,.10,.28,g=1), root=(-.22,-.10,0), hips=10, chest=6, neck=18, head=(18,0,0), jaw=-7, tail1=(-24,0,0)); fling = F(H(.74,.23,.32,g=1), F2(-1.02,.10,.26,g=1), root=(.20,-.02,0), hips=2, chest=2, neck=4, head=(0,0,0), jaw=-28, tail1=(24,0,0), tail2=(14,0,0))
+    look = lambda i: D(F(H(.54,.23,.30,g=1), root=(0,-.05,0), neck=5, head=(4,0,0), jaw=-10), {'tail1.1': 24.*(-1)**i, 'tail2.1': 28.*(-1)**i})
+    A('forward_smash', [(0,'l',{}), (3,'o',F(jaw=-7)), (9,'o',big), (10,'l',D(big, F(root=(-.23,-.11,0)))), (16,'x',fling), (20,'l',D(fling, F(root=(.21,-.04,0)))), (27,'s',look(0)), (33,'s',look(1)), (39,'s',look(0)), (44,'s',D(look(1), F(jaw=-26, neck=2, head=(2,0,0)))), (47,'x',F(root=(.03,.01,0), hips=2, neck=6, head=(6,0,0), jaw=-7)), (49,'s',F(root=(-.04,-.02,0), hips=3, neck=9, head=(9,0,0), jaw=5)), (52,'s',{})])
     shake = lambda q, a: F(H(.62,.23,.36,g=1), F2(-.86,.10,.34,g=1), root=(0,-.06,0), hips=(0,0,-a*q*.6), spine=(0,0,a*q*.5), chest=(0,0,a*q*.6), neck=(-6,0,a*q*.7), head=(-6,0,a*q*.9), jaw=4, tail1=(0,a*q,0), tail2=(0,a*q,0))
     A('down_smash', 0 or [(0,'l',{}), (5,'o',shake(-1,14)), (6,'l',shake(-1,15)), *[(9+2*i,'s',shake((-1)**i,30)) for i in range(9)], (34,'s',shake(-1,10)), (50,'s',{})], tail=.5)
     leap = F(AIR, H(.96,.70,.24), F2(-1.20,-.02,.22,k=-60), hips=34, chest=6, neck=2, head=(8,0,0), jaw=-24, all=(.02,.30,0), tail1=(-20,0,0))

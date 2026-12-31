@@ -106,7 +106,7 @@ Any `MoveData` can fire `projectiles` (`ProjectileData`). One in flight is a `Pr
 | Mechanic | Values |
 |---|---|
 | Flight | `velocity`, then `gravity` every frame, for `lifetime` frames. It keeps flying while its owner is in hitlag, hit or KO'd. |
-| Ends | On solid ground (on soft platforms only while falling), outside the blast zone, on its first hit. |
+| Ends | On solid ground (on soft platforms only while falling), outside the blast zone, on its first hit (unless it has `rehit`), when its owner catches it (`returns_after`). |
 | Damage | Falls steadily to `end_strength` at the end of its life. Then staleness and the 1v1 multiplier, as usual. |
 | Limit | `max_alive`: with that many of its maker's in the air, the move comes out without one. |
 | Hitlag | Only the victim freezes. |
@@ -180,7 +180,7 @@ Neutral, side, up and down special are moveset slots like any other; an empty on
 | `HitboxData.only_grounded` | A quake: both have to stand on the ground. |
 | `HitboxData.wind` | Pushes everybody in it, shields included, and hits nobody. |
 
-**Projectiles** (`ProjectileData`): `drag`, `bounces` and `bounce`, `rolls` (follows the ground, falls off edges), `rehit` (stays and hits everybody again), `solid` (can be knocked out of the air), `decoy` (an empty skin: hits stop at it).
+**Projectiles** (`ProjectileData`): `drag`, `bounces` and `bounce`, `rolls` (follows the ground, falls off edges), `rehit` (stays and hits everybody again), `returns_after` (a boomerang: slows down for so many frames, then flies back to its owner through everything and is caught; hits everybody once on each way), `solid` (can be knocked out of the air), `decoy` (an empty skin: hits stop at it).
 
 | Special | Fighter | Made of |
 |---|---|---|
@@ -220,6 +220,7 @@ Neutral, side, up and down special are moveset slots like any other; an empty on
 | Spit Take | Cobra (neutral) | A projectile with `poison` |
 | Slip of the Tongue | Cobra (side) | A `low` dash along the ground into a bite |
 | No Skin Off My Nose | Cobra (down) | Intangible, leaves a `decoy` |
+| Headstrong | Sammy (forward smash) | A bone that `returns_after` 16 frames. Sent back, it returns to whoever sent it |
 | Bark | Sammy | Three hitboxes further and further out, all pushing `away` and `reflects`; the one at the nose barely pushes |
 | Buttered Cat Paradox | Toast | Four groups of `set_knockback` hits that hold the victim, a launching fifth, `continues_on_landing` |
 | Frame Mog | Gnocci | One very big hitbox, `only_if_watching`, `grown` |

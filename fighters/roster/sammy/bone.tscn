@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://combat/projectile_model.gd" id="script"]
+[ext_resource type="PackedScene" path="res://fighters/roster/sammy/bone.glb" id="model"]
+[ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+
+[node name="Bone" type="Node3D"]
+script = ExtResource("script")
+material = ExtResource("paint")
+tumble = Vector3(0, 0, -30)
+bursts = false
+
+[node name="Model" parent="." instance=ExtResource("model")]

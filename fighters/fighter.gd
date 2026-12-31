@@ -268,7 +268,7 @@ func _fly_projectiles() -> void:
 		return
 	var space := get_world_3d().direct_space_state
 	for shot: Projectile in projectiles.duplicate():
-		if not shot.advance(stage, space):
+		if not shot.advance(stage, space, self):
 			projectiles.erase(shot)
 
 

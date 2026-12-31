@@ -56,11 +56,15 @@ func _identify(p_maker: Fighter, p_slot: StringName, p_index: int) -> void:
 
 
 ## Flies one frame. Returns false when that ends it: too old, into the ground,
-## or out of the stage.
-func advance(stage: Stage, space: PhysicsDirectSpaceState3D) -> bool:
+## out of the stage, or caught by [param owner].
+func advance(stage: Stage, space: PhysicsDirectSpaceState3D, owner: Fighter) -> bool:
 	age += 1
 	previous = position
-	velocity = (velocity - Vector2(0.0, data.gravity)) * (1.0 - data.drag)
+	var home := data.home_of(owner)
+	velocity = data.next_velocity(position, velocity, age, home)
+	if data.returns_after > 0 and age == data.returns_after + 1:
+		# On its way back it hits everybody again.
+		_hit_at.clear()
 	if data.rolls:
 		_follow_ground(space)
 	position += velocity
@@ -69,9 +73,15 @@ func advance(stage: Stage, space: PhysicsDirectSpaceState3D) -> bool:
 	var to := Vector3(position.x, position.y, 0.0) / Units.PER_METER
 	if stage and not stage.blast_zone.has_point(Vector2(to.x, to.y)):
 		return false
+	if data.returns_after > 0 and age > data.returns_after:
+		return not data.is_caught(position, age, home)
 	# Soft platforms only stop what falls on them.
 	var ground := _touch(space, previous, position, velocity.y < 0.0)
 	if ground.is_empty():
+		return true
+	if data.returns_after > 0:
+		age = data.returns_after
+		position = previous
 		return true
 	if _bounces >= data.bounces:
 		return false
@@ -121,7 +131,10 @@ func damage() -> float:
 
 ## Sends it back the way [param facing] points, stronger and with its whole life ahead.
 func reflect(facing: int) -> void:
-	velocity = Vector2(absf(velocity.x) * REFLECT_SPEED * facing, maxf(velocity.y, 0.0))
+	# A boomerang may be about to turn around: it gets going again.
+	var speed := absf(data.velocity.x if data.returns_after > 0 else velocity.x)
+	velocity = Vector2(speed * REFLECT_SPEED * facing, maxf(velocity.y, 0.0))
+	_hit_at.clear()
 	strength = minf(strength * REFLECT_STRENGTH, MAX_STRENGTH)
 	age = 0
 

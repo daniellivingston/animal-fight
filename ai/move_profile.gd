@@ -218,7 +218,7 @@ func _init(p_slot: StringName, p_move: MoveData) -> void:
 	for shot in move.projectiles:
 		if shot.decoy:
 			continue
-		max_extent = maxf(max_extent, travel + absf(shot.offset.x) + absf(shot.velocity.x) * shot.lifetime + shot.hit.radius)
+		max_extent = maxf(max_extent, travel + absf(shot.offset.x) + shot.distance() + shot.hit.radius)
 
 
 ## Whether it can hit anyone, with a hitbox or a projectile.
@@ -325,7 +325,7 @@ func _first_shot_contact(origin: Vector2, attacker_path: PackedVector2Array, fac
 		var start := feet + Vector2(shot.offset.x * facing, shot.offset.y)
 		var touch := shot.hit.radius + hurt.z
 		var flight := shot.path(start, Vector2(shot.velocity.x * facing, shot.velocity.y),
-				clampi(target_path.size() - fired, 0, shot.lifetime), feet.y)
+				clampi(target_path.size() - fired, 0, shot.lifetime), feet.y, 0, start)
 		for k in flight.size():
 			var t := fired + k
 			if t >= target_path.size() or first >= 0 and t >= first:

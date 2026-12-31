@@ -44,6 +44,13 @@ def nut():
     s = Pal(dict(shell='#8a5226', cap='#d9b27c', dark='#3a2012')); s.ell((0,0,0),(.21,.185,.185), k=.02, col='shell'); s.cone((.12,0,0),(.255,0,0),.10,.018, k=.05, col='shell'); s.ell((-.135,0,0),(.095,.150,.150), k=.02, col='cap')
     def p(s, V, N, C): a = np.arctan2(V[:,2], V[:,1]); f = np.clip(s.reg['shell'], 0, 1); C = mixc(C, s.pal['dark'], smooth(.35,.95,np.cos(a*7+3*V[:,0]))*f*.55); return mixc(C, hexc('#fff1d8'), smooth(.93,.98,N @ U((.3,.75,.55)))*f)
     return s.build(.005).paint(pattern=p, dab=.05, dab_n=.2, chisel=.2, furry=()), 400
+def bone():
+    """The bone of every cartoon dog: a shaft with two knuckles at each end. Lies along x."""
+    s = Pal(dict(bone='#f3e6c8', shade='#c9ab78')); s.chain([(-.27,0,0,.068),(0,0,0,.052),(.27,0,0,.068)], k=.04, col='bone')
+    for x in (-1, 1):
+        for y in (-1, 1): s.ell((x*.325,y*.078,0),(.098,.094,.088), k=.035, col='bone')
+    def p(s, V, N, C): x, y, z = V.T; C = mixc(C, s.pal['shade'], smooth(.050,.0,np.abs(y))*smooth(.30,.42,np.abs(x))*.75); C = mixc(C, s.pal['shade'], smooth(.2,-.9,N[:,1])*.35); return mixc(C, hexc('#fffaf0'), smooth(.90,.97,N @ U((.3,.75,.55))))
+    return s.build(.005).paint(pattern=p, dab=.05, dab_n=.2, chisel=.12, furry=()), 700
 def stream():
     s = Pal(dict(coffee='#4a2612')); s.cone((0,0,0),(0,-.42,0),.030,.022, col='coffee'); return s.build(.005).paint(dab=.05, dab_n=.1, chisel=0, furry=()), 120
 def venom():

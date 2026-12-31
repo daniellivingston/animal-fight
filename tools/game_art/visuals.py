@@ -17,7 +17,9 @@ def sammy():
         return (*p, 0, 0, -23*f if f < 23 else 0, 1-ease(f, 40, 44))
     m = at('neutral_special', 15, 'jaw', BITE)
     return [dict(name='Rings', slot='neutral_special', frames=(14, 30), at=lambda f: (m[0]-1, m[1]+.6, 4, 4, 0, 0, 1), shader='waves', quad=(3.5, 3.5), left=True, set=dict(half_angle=.50)),
-            dict(name='Ball', slot='up_special', frames=(1, 44), at=ball, glb='ball', on_body=True)], []
+            dict(name='Ball', slot='up_special', frames=(1, 44), at=ball, glb='ball', on_body=True),
+            dict(name='Bone', slot='forward_smash', frames=(1, 15), at=lambda f: (*at('forward_smash', f, 'jaw', (.52,-.04,0)), 0, 90, 0, pop(f, 0, 4)), glb='bone', on_body=True)], \
+           [dict(name='bone', glb='bone', tumble=(0,0,-30), bursts=False)]
 BITE = (.47, -.03, 0)                                                                    # from the hinge of the jaw to between the front teeth
 def toast():
     return [dict(name='Toaster', slot='up_special', frames=(1, 24), at=lambda f: (3.8, -.8*(5 < f <= 8), 0, 0, 90+5*S(f/3)*(f > 8)*(1-ease(f, 9, 18)), 0, 1.2*pop(f, 0, 4)*(1-ease(f, 17, 24))), glb='toaster', stays=True, on_body=True),
