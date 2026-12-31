@@ -76,7 +76,8 @@ static func entries() -> Array[MainMenuEntry]:
 	var place := func(aside: float, foot: float, height: float, mirrored: bool = false) -> MainMenuEntry.Place:
 		return MainMenuEntry.Place.new(aside, foot, height, mirrored)
 	return [
-		MainMenuEntry.new("Campaign", Color("ffca42"), "Fenway Bark", 0.5, 0.3).with_front("HussHussHuss", place.call(0.0, 522.0, 330.0)),
+		MainMenuEntry.new("Campaign", Color("ff8a2a"), "Serengeti", 0.5, 0.3) \
+				.with_front("Tiger", place.call(-92.0, 536.0, 216.0)).with_back("Rhino", place.call(66.0, 480.0, 206.0)),
 		MainMenuEntry.new("Fight", Color("e0562c"), "Yellowstone", 0.5, -1.0) \
 				.with_front("Grizzly", place.call(0.0, 528.0, 360.0)),
 		MainMenuEntry.new("Field guide", Color("a45ce8"), "Tokyo", 0.78, -1.0) \
@@ -85,8 +86,8 @@ static func entries() -> Array[MainMenuEntry]:
 				.with_front("Chimpanzee", place.call(0.0, 530.0, 380.0)),
 		MainMenuEntry.new("Credits", Color("2fc4b2"), "Angkor", 0.3, 0.17) \
 				.with_front("Sammy", place.call(0.0, 528.0, 320.0)),
-		MainMenuEntry.new("Quick Match", Color("ff8a2a"), "Serengeti", 0.5, 0.3) \
-				.with_front("Tiger", place.call(-92.0, 536.0, 216.0)).with_back("Rhino", place.call(66.0, 480.0, 206.0)),
+		MainMenuEntry.new("Quick Match", Color("9a6cf0"), "Arctic", 0.5, 0.3) \
+				.with_front("Cassowary", place.call(-128.0, 532.0, 380.0)).with_back("Cobra", place.call(132.0, 516.0, 340.0, true)).with_row_scale(0.64),
 		MainMenuEntry.new("Training", Color("e0562c"), "Outback", 0.3, 0.3) \
 				.with_front("Kangaroo", place.call(0.0, 522.0, 366.0)),
 		MainMenuEntry.new("Online PvP", Color("4aa3e8"), "Himalaya", 0.62, 0.16) \
