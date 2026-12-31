@@ -242,6 +242,7 @@ func _run() -> void:
 		_test_special_nap,
 		_test_special_conditions,
 		_test_special_projectiles,
+		_test_boomerang,
 		_test_special_motions,
 		_test_aimed_motion,
 		_test_ko_and_respawn,
@@ -2048,6 +2049,88 @@ func _test_special_projectiles() -> void:
 	_check(hits.size() >= 2 and hits.size() <= 4, "it hits again and again, but not all the time (%d)" % hits.size())
 	await _frames(60)
 	_check(owner.projectiles.is_empty(), "and wears off")
+	world.free()
+
+
+## One that comes back: it hits everybody on both ways, follows its owner, turns
+## around at a wall, and belongs to whoever sends it back.
+func _test_boomerang() -> void:
+	var data := _gadget().duplicate() as FighterData
+	data.moveset = _gadget().moveset.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as Moveset
+	var bone := _shot(8, Vector2(8, 8), Vector2(5, 0), 0.0, 120, 3.0)
+	bone.returns_after = 16
+	bone.rehit = 999
+	bone.hit.set_knockback = 1.0
+	data.moveset.jab.projectiles = [bone]
+
+	var world := _world()
+	var owner := _add_fighter(world, data, Vector3(-3.0, 0.0, 0.0), _press({2: "attack"}))
+	var near := _add_fighter(world, BEAR, Vector3(-0.6, 0.0, 0.0), _press({}))
+	var far := _add_fighter(world, BEAR, Vector3(1.0, 0.0, 0.0), _press({}))
+	owner.facing = 1
+	var ways: Dictionary[Fighter, Array] = {near: [], far: []}
+	for victim: Fighter in ways:
+		victim.hit_taken.connect(func(_info: HitInfo) -> void: ways[victim].append(signf(owner.projectiles[0].velocity.x)))
+	await _frames(9)
+	var shot := owner.projectiles[0]
+	var expected := bone.path(shot.position, shot.velocity, 60, 0.0, shot.age, bone.home_of(owner))
+	var strays := 0.0
+	var furthest := 0.0
+	var flown := 0
+	while not owner.projectiles.is_empty() and flown < 60:
+		strays = maxf(strays, shot.position.distance_to(expected[mini(flown, expected.size() - 1)]))
+		furthest = maxf(furthest, shot.position.x + 30.0 - bone.offset.x)
+		await physics_frame
+		flown += 1
+	_check(flown < 40, "it comes back and is caught (after %d frames)" % flown)
+	_near(furthest, 37.5, 0.1, "after turning around where it should")
+	_check(strays < 0.1, "just as CPUs expect (%.2f units off)" % strays)
+	_check(ways[near] == [1.0, -1.0], "it hits on its way out and on its way back (%s)" % [ways[near]])
+	_check(ways[far].size() >= 1, "and goes through one fighter to the next (%s)" % [ways[far]])
+	world.free()
+
+	# Its owner walks away: it follows.
+	world = _world()
+	owner = _add_fighter(world, data, Vector3(1.0, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input(Vector2(-1.0, 0.0) if f > 30 else Vector2.ZERO)
+		input.attack = f == 2
+		return input)
+	owner.facing = 1
+	await _frames(20)
+	_check(owner.projectiles.size() == 1, "it's on its way")
+	await _frames(60)
+	_check(owner.projectiles.is_empty() and owner.global_position.x < 0.0, "it finds its owner somewhere else")
+	world.free()
+
+	world = _world()
+	owner = _add_fighter(world, data, Vector3(-2.0, 0.0, 0.0), _press({2: "attack"}))
+	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysicsLayers.WORLD
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	wall.add_child(shape)
+	wall.position = Vector3(1.0, 1.0, 0.0)
+	world.stage.add_child(wall)
+	owner.facing = 1
+	furthest = -INF
+	for i in 50:
+		await physics_frame
+		for flying in owner.projectiles:
+			furthest = maxf(furthest, flying.position.x)
+	_check(furthest < 5.1 and furthest > -5.0 and owner.projectiles.is_empty(), "a wall turns it around (%.1f)" % furthest)
+	world.free()
+
+	world = _world()
+	owner = _add_fighter(world, data, Vector3(-2.0, 0.0, 0.0), _press({2: "attack"}))
+	var other := _add_fighter(world, _gadget(), Vector3(1.5, 0.0, 0.0), _press({2: "special"}))
+	owner.facing = 1
+	other.facing = -1
+	var turned := false
+	for i in 80:
+		await physics_frame
+		turned = turned or not other.projectiles.is_empty()
+	_check(turned and owner.percent > 0.0 and other.percent == 0.0, "sent back, it hits whoever threw it")
+	_check(owner.projectiles.is_empty() and other.projectiles.is_empty(), "and returns to its new owner")
 	world.free()
 
 

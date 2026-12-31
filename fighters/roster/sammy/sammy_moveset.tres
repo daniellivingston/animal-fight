@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://combat/hitbox_data.gd" id="hitbox"]
 [ext_resource type="Script" path="res://combat/move_data.gd" id="move"]
 [ext_resource type="Script" path="res://fighters/moveset.gd" id="moveset"]
+[ext_resource type="Script" path="res://combat/projectile_data.gd" id="projectile"]
+[ext_resource type="PackedScene" path="res://fighters/roster/sammy/bone.tscn" id="bone"]
 
 [sub_resource type="Resource" id="jab_0"]
 script = ExtResource("hitbox")
@@ -155,38 +157,33 @@ motion_start = 1
 motion_end = 15
 motion_velocity = Vector2(2.35, 0)
 
-[sub_resource type="Resource" id="forward_smash_0"]
+[sub_resource type="Resource" id="forward_smash_shot_0_hit"]
 script = ExtResource("hitbox")
-start_frame = 16
-end_frame = 19
-offset = Vector2(11, 8)
-radius = 6.2
-damage = 19.5
+radius = 3.8
+damage = 11.5
 angle = 361
-base_knockback = 30.0
-knockback_growth = 97.0
+base_knockback = 34.0
+knockback_growth = 100.0
 
-[sub_resource type="Resource" id="forward_smash_1"]
-script = ExtResource("hitbox")
-id = 1
-start_frame = 16
-end_frame = 19
-offset = Vector2(4, 7)
-radius = 5.2
-damage = 17.2
-angle = 361
-base_knockback = 30.0
-knockback_growth = 94.0
+[sub_resource type="Resource" id="forward_smash_shot_0"]
+script = ExtResource("projectile")
+spawn_frame = 16
+offset = Vector2(10, 8)
+velocity = Vector2(5, 0)
+returns_after = 16
+rehit = 999
+lifetime = 120
+end_strength = 0.5
+hit = SubResource("forward_smash_shot_0_hit")
+scene = ExtResource("bone")
 
 [sub_resource type="Resource" id="forward_smash"]
 script = ExtResource("move")
 display_name = "Headstrong"
-total_frames = 48
-hitboxes = Array[ExtResource("hitbox")]([SubResource("forward_smash_0"), SubResource("forward_smash_1")])
+total_frames = 52
+hitboxes = Array[ExtResource("hitbox")]([])
+projectiles = Array[ExtResource("projectile")]([SubResource("forward_smash_shot_0")])
 charge_frame = 9
-motion_start = 13
-motion_end = 19
-motion_velocity = Vector2(1.6, 0)
 
 [sub_resource type="Resource" id="up_smash_0"]
 script = ExtResource("hitbox")

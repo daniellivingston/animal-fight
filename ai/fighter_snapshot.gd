@@ -22,20 +22,23 @@ class Shot:
 	var velocity := Vector2.ZERO
 	var age := 0
 	var damage := 0.0
+	## Where it goes if it returns.
+	var home := Vector2.ZERO
 
-	func _init(shot: Projectile) -> void:
+	func _init(shot: Projectile, owner: Fighter) -> void:
 		data = shot.data
 		id = shot.id
 		position = shot.position
 		velocity = shot.velocity
 		age = shot.age
 		damage = shot.damage()
+		home = data.home_of(owner)
 
 	## The first frame (counted from now) on which it touches a hurtbox pill
 	## [param hurt] with its feet on [param path], or -1. It was seen [param seen_ago] frames ago.
 	func first_contact(seen_ago: int, path: PackedVector2Array, hurt: Vector3) -> int:
 		var reach := data.hit.radius + hurt.z
-		var flight := data.path(position, velocity, mini(seen_ago + path.size(), maxi(data.lifetime - age, 0)), path[0].y)
+		var flight := data.path(position, velocity, mini(seen_ago + path.size(), maxi(data.lifetime - age, 0)), path[0].y, age, home)
 		for t in path.size():
 			var frames := seen_ago + t
 			if frames >= flight.size():
@@ -137,7 +140,7 @@ func capture(fighter: Fighter, p_index: int, p_frame: int, fighters: Array[Fight
 		# A new list: copies share the old one.
 		shots = []
 		for shot in fighter.projectiles:
-			shots.append(Shot.new(shot))
+			shots.append(Shot.new(shot, fighter))
 	stats = fighter.stats
 	moveset = fighter.moveset
 

@@ -53,7 +53,9 @@ func _show(shot: Projectile) -> void:
 		add_child(view)
 	if view:
 		view.position = at
-		view.rotation.y = 0.0 if shot.direction() > 0 else PI
+		# A boomerang keeps spinning the same way when it turns around.
+		if fresh or shot.data.returns_after == 0:
+			view.rotation.y = 0.0 if shot.direction() > 0 else PI
 		if view.has_method(_FLY):
 			view.call(_FLY, shot.age)
 		if fresh:

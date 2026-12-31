@@ -83,7 +83,7 @@ static func _reach(data: FighterData) -> float:
 		for box in move.hitboxes:
 			best = maxf(best, box.offset.x + box.radius)
 		for shot in move.projectiles:
-			best = maxf(best, minf(shot.offset.x + shot.velocity.x * shot.lifetime, _FAR))
+			best = maxf(best, minf(shot.offset.x + shot.distance(), _FAR))
 		sum += best
 	return sum / _FORWARD.size() - data.stats.half_width()
 
