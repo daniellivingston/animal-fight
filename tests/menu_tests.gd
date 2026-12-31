@@ -983,10 +983,26 @@ func _test_journey() -> void:
 	await _enter()
 	var page := _match._page as JourneyScreen
 	_check(page != null and page._story, "Journey tells its story")
+	await _press(&"p1_down")
+	_check(_focused() == page._target, "down on a single row stays on the current fight")
 	await _press(&"p1_right")
 	await _press(&"p1_attack")
 	_check(page._on_map and _focused() == page._grid.get_child(1), "locked stops only preview")
-	await _press(&"p1_left")
+	var original := get_window().size
+	get_window().size = Vector2i(390, 844)
+	await _frames(12)
+	_check(page._grid.columns == 3 and page._preview == page._grid.get_child(1), "rotation keeps rival preview")
+	_check(page._action.get_global_rect().end.y < page._grid.get_global_rect().position.y, "action clears the route")
+	await _tap(page._action)
+	_check(page._on_map and page._preview == page._target, "locked preview returns to current fight")
+	await _tap(page._action)
+	await _frames(20)
+	_check(not page._on_map and page._grid.columns == 4, "portrait picker opens from the action")
+	await _tap(page._back)
+	get_window().size = original
+	await _frames(24)
+	_check(page._grid.columns == 9, "route fits one row in landscape")
+	page._target.grab_focus()
 	for down: bool in [true, false]:
 		var button := InputEventJoypadButton.new()
 		button.button_index = JOY_BUTTON_A
@@ -994,7 +1010,7 @@ func _test_journey() -> void:
 		Input.parse_input_event(button)
 		await _frames(3)
 	_check(page._grid.get_child_count() == 7, "only starters")
-	await _press(&"p1_attack")
+	await _tap(page._action)
 	await _until(func() -> bool: return not _match._loading, 4)
 	_check(_match.stage.hazard.enabled and not _match.setup.training and _match.setup.rules.stocks == 2, "fixed campaign rules")
 	_match._pause_menu.open()

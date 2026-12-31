@@ -148,7 +148,7 @@ ui/              Training overlay, pause and online menus
   credits/       CreditsScreen
   guide/         GuideScreen (the field guide), GuideStage (one real fighter in a world of its own)
   hud/           Damage meters with stocks, clock, Announcer (3, 2, 1, go wild)
-  journey/       JourneyScreen (map, team picker and champions)
+  journey/       JourneyScreen (route and team selection), JourneyPoster (animated matchups and trophy)
   menu/          MainMenu, MenuSlice (one entry: scenery, animals and words, cut at the logo's angle), MainMenuEntry
   options/       OptionsScreen, ControlNames (what the keys of an action are called)
   results/       ResultsScreen
