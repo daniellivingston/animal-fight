@@ -651,6 +651,13 @@ func _test_move_visuals(data: FighterData) -> void:
 						var due := visual.slot == slot and frame >= visual.first_frame and frame <= visual.last_frame
 						wrong += int(visual.visible != due or not visual.global_transform.is_finite())
 						replaced = replaced or (due and visual.replaces_body)
+					var vine := child as VineVisual
+					if vine and vine.visible and fighter.current_attack().frame <= vine.let_go_frame:
+						var nearest := INF
+						for hand in vine.hands:
+							nearest = minf(nearest, vine.global_position.distance_to((fighter.model as KeyframedFighterModel).bone_point(hand, vine.palm)))
+						# Between two hands while they pass each other.
+						wrong += int(nearest > (0.01 if vine.hands.size() == 1 else 0.5))
 				wrong += int((fighter.model.get_node("Pivot") as Node3D).visible == replaced)
 				await _frames(1)
 			fighter.sync_visuals()

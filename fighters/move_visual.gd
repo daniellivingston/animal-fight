@@ -50,7 +50,7 @@ func _ready() -> void:
 		if material:
 			mesh.material_override = material
 			mesh.extra_cull_margin = 4.0
-		elif mesh.material_override is ShaderMaterial:
+		if mesh.material_override is ShaderMaterial:
 			# Its own copy: two of the same fighter can use the move at once.
 			mesh.material_override = mesh.material_override.duplicate() as ShaderMaterial
 			_shaders.append(mesh.material_override as ShaderMaterial)

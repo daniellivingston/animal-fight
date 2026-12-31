@@ -45,14 +45,14 @@ def animate():
     ball = F(AIR, H(1.12,.90,.90), F2(-.86,.40,.60,-20), hips=4, chest=-14, neck=-4, head=(-6,0,0), jaw=-24)
     A('neutral_air', [(0,'l',F(AIR)), (2,'o',F(AIR, H(.5,.8,.4), F2(-.2,.5,.3), chest=-24, jaw=0)), (4,'x',{**ball, 'spin': -40.}), (22,'l',{**ball, 'spin': -700.}), (28,'o',{**F(AIR), 'spin': -720.}), (40,'l',{**F(AIR), 'spin': -720.})])
     A('forward_air', [(0,'l',F(AIR)), (6,'o',F(AIR, R(-.35,2.0,.95,p=(-.5,.2,1)), L(1.0,.9,.5), F2(-.80,.10,.36,-45), hips=24, chest=(6,-34,0), head=(-10,30,0), jaw=0)), (9,'I',F(AIR, R(1.76,1.0,.10), L(.1,1.2,1.0), F2(-.30,.40,.36,0), hips=8, chest=(-8,36,0), head=(0,-34,0), root=(.10,.04,0), jaw=-22)), (12,'l',F(AIR, R(1.40,.40,-.20), L(.1,1.2,1.0), F2(-.30,.40,.36,0), hips=4, chest=(-14,46,0), head=(0,-40,0), root=(.10,.02,0), jaw=-18)), (20,'s',F(AIR, R(1.0,.5,.3), chest=(-6,18,0))), (36,'s',F(AIR))])
-    # hand over hand up a tree that is not there
+    # hand over hand up a vine (see visuals.py)
     def climb(i):
         a, b = (R, L) if i % 2 else (L, R); return F(AIR, a(.66,2.86,.36,p=(-.6,.2,1)), b(.62,1.30,.50), (FR if i % 2 else FL)(-.10,.60,.40,0), (FL if i % 2 else FR)(-.52,-.16,.36,-50), hips=46, chest=(6,(-1)**i*12.,0), neck=-10, head=(6,0,0), root=(.04,.16,0), jaw=-14)
     A('up_special', [(0,'l',{}), (4,'o',F(H(.60,.40,.70), F2(-.52,.16,.46), root=(0,-.26,0), chest=-8, jaw=2)), (7,'x',climb(1)), (13,'s',climb(0)), (19,'s',climb(1)), (25,'s',climb(0)), (31,'s',climb(1)), (39,'s',F(AIR, hips=14)), (48,'s',F(AIR, hips=0))])
     # bites it, gives up, throws it
     bite = lambda j, x=0: F(R(.66+x,1.60,.02,p=(-.6,-.6,1)), L(.70,1.40,.14,p=(-.6,-.6,1)), F2(-.44,.16,.46), hips=(26,0,0), chest=(-4,0,0), root=(-.02,-.02,0), head=(-6,0,8*x*20), jaw=j)
     A('neutral_special', [(0,'l',{}), (4,'o',bite(-22)), (6,'x',bite(-3)), (8,'l',bite(-2,.02)), (10,'l',bite(-4,-.02)), (13,'o',F(R(-.52,1.60,.95,p=(-.5,.4,1)), L(.95,.90,.60), F2(-.58,.16,.46), hips=(28,-18,0), chest=(8,-38,-8), root=(-.14,.04,0), head=(-14,42,0), jaw=-14)), (16,'I',F(R(1.52,1.62,.05), L(-.05,.95,1.0), F2(-.50,.16,.46), hips=(14,18,0), chest=(-6,38,6), root=(.26,.0,0), head=(-4,-42,0), jaw=-24)), (20,'l',F(R(1.38,.80,-.25), L(-.05,.95,1.0), F2(-.50,.16,.46), hips=(8,20,0), chest=(-10,46,8), root=(.30,-.03,0), head=(0,-48,0), jaw=-20)), (29,'s',F(R(1.0,.6,.2), chest=(-4,18,0), root=(.12,-.03,0), jaw=-6)), (42,'s',{})])
-    # there is a branch. You just can't see it from there.
+    # on a vine (see visuals.py). There is a branch. You just can't see it from there.
     swing = lambda a, legs, j=-22: {**F(AIR, R(.16,2.96,.14,p=(-.6,.2,1)), L(.66,1.50,.90), legs, hips=(54,0,0), chest=(8,16,0), neck=-8, head=(0,-14,0), root=(.02,.16,0), jaw=j), 'spin': float(a)}
     A('side_special', [(0,'l',{}), (4,'o',F(H(.60,.50,.70), F2(-.52,.16,.46), root=(0,-.26,0), chest=-8, jaw=2)), (9,'x',swing(-16, F2(-.60,-.10,.40,-50), -8)), (11,'l',swing(-34, F2(-.40,.10,.40,-30))), (18,'s',swing(-6, F2(.30,.40,.36,10))), (27,'s',swing(46, F2(.52,.56,.34,30))), (32,'o',{**F(AIR, H(.60,2.10,.70), F2(.30,.50,.40,10), hips=30, jaw=-20), 'spin': 34.}), (46,'s',F(AIR))])
     # hands up to the eyes like a pair of field glasses, and a grin; then the same again from the other side
