@@ -6,6 +6,7 @@ extends MenuPage
 enum _View { LIST, CONTROLS, TOUCH }
 
 const _TAP_JUMP: Array[String] = ["Auto", "On", "Off"]
+const _LAYOUTS: Array[String] = ["WASD", "Arrows"]
 ## What touch players do, by row of the table of controls.
 const _TIPS: Array[Array] = [
 	["Smash attack", "Flick and attack at once. Hold attack to charge it."],
@@ -22,6 +23,7 @@ const SettingsButton := preload("res://ui/options/settings_button.gd")
 
 var _shake := SettingsButton.new("Screen shake when hit heavy")
 var _tap_jump := SettingsButton.new("Tap to jump (touchscreen only)")
+var _layout := SettingsButton.new("Keyboard, when alone")
 var _fullscreen := SettingsButton.new("Fullscreen")
 var _touch := SettingsButton.new("Touch buttons", true)
 var _controls := SettingsButton.new("Controls", true)
@@ -36,6 +38,8 @@ var _list_columns: BoxContainer
 var _device := OptionButton.new()
 var _table := GridContainer.new()
 var _tips := GridContainer.new()
+## What player 1's keys are for, by the label that names them.
+var _key_labels: Dictionary[Label, Array] = {}
 var _controls_scroll := ScrollContainer.new()
 var _size := Stepper.new(110.0)
 var _touch_controls: TouchControls
@@ -91,7 +95,7 @@ func _adjust(focused: Control, direction: Vector2i) -> bool:
 	var row := focused as SettingsButton
 	if row and direction.y:
 		var rows: Array[Control] = []
-		for option in [_shake, _tap_jump, _fullscreen, _touch, _controls, _hitboxes, _info, _debug]:
+		for option in [_shake, _tap_jump, _layout, _fullscreen, _touch, _controls, _hitboxes, _info, _debug]:
 			if option.visible:
 				rows.append(option)
 		var next := rows.find(row) + direction.y
@@ -121,6 +125,10 @@ func _show_view(view: _View) -> void:
 func _refresh() -> void:
 	_shake.show_value("On" if GameOptions.screen_shake else "Off", GameOptions.screen_shake)
 	_tap_jump.show_value(_TAP_JUMP[GameInput.tap_jump], GameInput.tap_jump != GameInput.TapJump.OFF)
+	_layout.show_value(_LAYOUTS[GameOptions.keyboard_layout])
+	for label in _key_labels:
+		var actions: Array[StringName] = _key_labels[label]
+		label.text = ControlNames.keys(actions)
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	_fullscreen.show_value("On" if full else "Off", full)
 	_touch.show_value("Arrange")
@@ -176,7 +184,7 @@ func _build_list() -> Control:
 	_list_columns = BoxContainer.new()
 	_list_columns.add_theme_constant_override(&"separation", 24)
 	_list_contents.add_child(_list_columns)
-	for group in [[_shake, _tap_jump, _fullscreen, _touch], [_controls, _hitboxes, _info, _debug]]:
+	for group in [[_shake, _tap_jump, _layout, _fullscreen, _touch], [_controls, _hitboxes, _info, _debug]]:
 		var column := VBoxContainer.new()
 		column.custom_minimum_size.x = 516
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -187,6 +195,7 @@ func _build_list() -> Control:
 
 	area.resized.connect(_fit_list.bind(area))
 	_list_panel.minimum_size_changed.connect(_fit_list.bind(area))
+	_layout.visible = not OS.has_feature("mobile")
 	_fullscreen.visible = not OS.has_feature("mobile")
 	_touch.visible = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or GameInput.device == GameInput.Device.TOUCH
 	_shake.stepped.connect(func(_by: int) -> void:
@@ -194,6 +203,10 @@ func _build_list() -> Control:
 		_refresh())
 	_tap_jump.stepped.connect(func(by: int) -> void:
 		GameInput.tap_jump = posmod(GameInput.tap_jump + by, _TAP_JUMP.size()) as GameInput.TapJump
+		_refresh())
+	_layout.stepped.connect(func(by: int) -> void:
+		GameOptions.keyboard_layout = posmod(GameOptions.keyboard_layout + by, _LAYOUTS.size()) as KeyboardLayout.Layout
+		_match.refresh_keyboard()
 		_refresh())
 	_fullscreen.stepped.connect(func(_by: int) -> void:
 		Match.toggle_fullscreen()
@@ -295,11 +308,13 @@ func _show_device(index: int) -> void:
 
 func _add_control(table: GridContainer, what: String, one: Array[StringName], two: Array[StringName], touch: String) -> void:
 	table.add_child(Look.title(what, 21))
+	var first := table.get_child_count()
 	for text: String in [ControlNames.keys(one), ControlNames.keys(two), ControlNames.pad(one), touch]:
 		var label := Look.body(text, 19)
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		table.add_child(label)
+	_key_labels[table.get_child(first) as Label] = one
 
 
 ## The buttons themselves are the real ones: [TouchControls] lets them be moved meanwhile.

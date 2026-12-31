@@ -348,6 +348,7 @@ func _next_kind(side: int) -> void:
 		slot.cpu_mode = next[1]
 	_active = 0
 	_chosen = [false, false]
+	_match.refresh_keyboard()
 	_reset_inputs()
 	_refresh()
 
@@ -497,7 +498,7 @@ func _hint_text() -> String:
 		GameInput.Device.GAMEPAD:
 			return _KEYS_HINT % ["A", "B"]
 		GameInput.Device.KEYBOARD_MOUSE:
-			return "P1: WASD, J, K     P2: arrows, comma, period" if _has_two_cursors() else _KEYS_HINT % ["Enter", "Esc"]
+			return "P1: WASD, J, K     P2: arrows, comma, period (or Num 4, 5)" if _has_two_cursors() else _KEYS_HINT % ["Enter", "Esc"]
 	return ""
 
 

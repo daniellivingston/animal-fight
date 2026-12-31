@@ -15,7 +15,7 @@ var _failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Match.settings_path = _settings
-	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
+	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_keyboard, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
 			_test_touch, _test_online_choices, _test_settings, _test_portrait, _test_journey, _test_locks]
 	var shard := _shard()
 	for i in tests.size():
@@ -31,7 +31,7 @@ func _ready() -> void:
 		await _frames(3)
 		print("%s" % test.get_method())
 		if test != _test_title and test != _test_portrait:
-			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits", "_test_journey"])
+			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_keyboard", "_test_touch_buttons", "_test_credits", "_test_journey"])
 		await test.call()
 		_match.queue_free()
 		get_tree().paused = false
@@ -288,6 +288,69 @@ func _test_options() -> void:
 	await _press(&"ui_cancel")
 	_check(not _match._pause_menu.visible and not get_tree().paused, "and then to the fight")
 	GameOptions.reset()
+
+
+func _test_keyboard() -> void:
+	_check(_does(KEY_A, &"p1_left") and _does(KEY_J, &"p1_attack") and not _does(KEY_LEFT, &"p1_left"), "player 1 has WASD")
+	_match._menu.open_inside(MainMenu.Entry.OPTIONS)
+	_match.open_page(OptionsScreen.new())
+	await _frames(3)
+	var options := _match._page as OptionsScreen
+	options._layout.grab_focus()
+	await _key(KEY_J)
+	_check(GameOptions.keyboard_layout == KeyboardLayout.Layout.ARROWS and options._layout._value.text == "Arrows", "the options have another layout")
+	_check(_does(KEY_LEFT, &"p1_left") and _does(KEY_Z, &"p1_attack") and _does(KEY_SPACE, &"p1_jump"), "with the arrow keys and Z")
+	_check(not _does(KEY_J, &"p1_attack") and not _does(KEY_D, &"p1_right"), "instead of the usual ones")
+	_check(InputMap.action_get_events(&"p1_attack").any(func(event: InputEvent) -> bool: return event is InputEventJoypadButton), "the gamepad stays")
+	_check(options._key_labels.keys()[1].text == "Z", "the page about the controls knows")
+	await _key(KEY_LEFT)
+	_check(GameOptions.keyboard_layout == KeyboardLayout.Layout.WASD, "an arrow key goes back a value, once")
+	await _key(KEY_D)
+	_check(GameOptions.keyboard_layout == KeyboardLayout.Layout.ARROWS and not Input.is_action_pressed(&"p1_right"), "a key that loses its meaning isn't stuck")
+	await _key(KEY_X)
+	_check(_match._page == null, "X leads back")
+	GameOptions.reset()
+	_match.load_settings()
+	_check(GameOptions.keyboard_layout == KeyboardLayout.Layout.ARROWS, "it's remembered")
+
+	# The arrow keys belong to player 2 as soon as there is one.
+	var select := _match._select
+	_match.slots[1].kind = PlayerSlot.Kind.CPU
+	_match.training = false
+	_match.open_select()
+	await _frames(2)
+	_check(_does(KEY_LEFT, &"p1_left"), "alone against a CPU, they're player 1's")
+	select._next_kind(1)
+	_check(_match.slots[1].kind == PlayerSlot.Kind.HUMAN and _does(KEY_A, &"p1_left") and not _does(KEY_LEFT, &"p1_left"), "with two people, player 1 has WASD")
+	_check_no_shared_keys()
+	await _start()
+	_check(_does(KEY_J, &"p1_attack") and not _does(KEY_LEFT, &"p1_left"), "in the fight too")
+	for pair: Array in [[KEY_KP_4, &"p2_attack"], [KEY_KP_5, &"p2_special"], [KEY_KP_6, &"p2_shield"], [KEY_KP_7, &"p2_grab"],
+			[KEY_KP_8, &"p2_smash"], [KEY_KP_0, &"p2_jump"], [KEY_KP_ADD, &"p2_walk"], [KEY_COMMA, &"p2_attack"]]:
+		_check(_does(pair[0], pair[1]), "%s is %s" % [OS.get_keycode_string(pair[0]), pair[1]])
+	_check(ControlNames.keys([&"p2_attack"]).ends_with(" or Num 4") and ControlNames.keys([&"p2_walk"]) == "Right Shift or Num +", "the keypad has names")
+	_match.open_main_menu(MainMenu.Entry.FIGHT)
+	_check(_does(KEY_LEFT, &"p1_left"), "back in the menu, the arrow keys return")
+	GameOptions.reset()
+	_match.refresh_keyboard()
+	_check(_does(KEY_A, &"p1_left") and _does(KEY_J, &"p1_attack") and not _does(KEY_Z, &"p1_attack"), "and the usual keys, when they're chosen")
+
+
+func _check_no_shared_keys() -> void:
+	var taken: Array[InputEvent] = []
+	for slot in [1, 2]:
+		for action in PlayerActions.new(slot).all():
+			for event in InputMap.action_get_events(action):
+				if event is InputEventKey:
+					_check(not taken.any(event.is_match), "%s has a key of its own" % action)
+					taken.append(event)
+
+
+func _does(key: Key, action: StringName) -> bool:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	return event.is_action(action)
 
 
 func _test_touch_buttons() -> void:
@@ -869,6 +932,16 @@ func _start() -> void:
 
 
 ## A short press of an action's button.
+func _key(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _frames(2)
+
+
 func _press(action: StringName) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventAction.new()

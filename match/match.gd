@@ -268,6 +268,7 @@ func apply_controllers() -> void:
 			cpu.setup(ai_world, CpuController.seed_for(match_seed, i), fighters[i].data.cpu_profile)
 			fighters[i].controller = cpu
 	_hud.refresh_labels()
+	refresh_keyboard()
 
 
 func save_settings() -> void:
@@ -343,6 +344,25 @@ func refresh_menus() -> void:
 	_hud.visible = simulation != null and not covered
 	# Nothing of the stage shows behind those.
 	get_viewport().disable_3d = covered
+	refresh_keyboard()
+
+
+## Gives player 1 the keys from the options, or the usual ones while player 2 needs
+## the arrow keys. Call after changing who plays, or the option.
+func refresh_keyboard() -> void:
+	KeyboardLayout.use(KeyboardLayout.Layout.WASD if _is_keyboard_shared() else GameOptions.keyboard_layout)
+
+
+func _is_keyboard_shared() -> bool:
+	if is_online():
+		return false
+	if _select.visible:
+		return _select.mode <= SelectScreen.Mode.TRAINING and _are_two_people(slots)
+	return setup != null and not _title and not _menu.is_open() and _are_two_people(setup.slots)
+
+
+func _are_two_people(players: Array[PlayerSlot]) -> bool:
+	return players.all(func(player: PlayerSlot) -> bool: return player.kind == PlayerSlot.Kind.HUMAN)
 
 
 ## Whether something is open on top of the select or results screen, and takes the input.
