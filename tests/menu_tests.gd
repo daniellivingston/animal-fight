@@ -66,6 +66,8 @@ func _test_title() -> void:
 	var notice := _match._title._notice
 	_check(notice.visible and get_viewport().get_visible_rect().encloses(notice.get_global_rect()), "with the small print at the bottom")
 	_check(notice.get_global_rect().position.y > _match._title._prompt.get_global_rect().position.y + 26.0, "below the prompt")
+	var version := _version_label(_match._title)
+	_check(version != null and version.is_visible_in_tree() and get_viewport().get_visible_rect().encloses(version.get_global_rect()), "the build version is on the title screen")
 	# A round begins while this player is still here.
 	_match.online.characters.assign([4, 11])
 	_match.online._begin_round(1)
@@ -289,6 +291,8 @@ func _test_credits() -> void:
 	await _frames(2)
 	await _enter()
 	var credits := _match._page as CreditsScreen
+	var version := _version_label(credits._roll)
+	_check(version != null and version.is_visible_in_tree() and credits._roll.get_global_rect().encloses(version.get_global_rect()), "the same build version is at the start of the credits")
 	await _until(func() -> bool: return credits._roll.scroll_vertical > 20, 5.0)
 	_check(credits._roll.scroll_vertical > 20, "they roll")
 	await _press(&"p1_down")
@@ -303,6 +307,13 @@ func _test_credits() -> void:
 	_check(_match._page == credits and credits._roll.visible, "back leads to the credits")
 	await _press(&"p1_special")
 	_check(_match._page == null, "and then out")
+
+
+func _version_label(screen: Node) -> Label:
+	for label: Label in screen.find_children("*", "Label", true, false):
+		if label.text == BuildVersion.current():
+			return label
+	return null
 
 
 func _test_one_player() -> void:
