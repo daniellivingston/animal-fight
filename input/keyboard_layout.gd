@@ -24,13 +24,21 @@ static func use(layout: Layout) -> void:
 		for event in InputMap.action_get_events(action):
 			if event is InputEventKey:
 				InputMap.action_erase_event(action, event)
-		if layout == Layout.ARROWS:
-			var key := InputEventKey.new()
-			key.device = -1
-			key.physical_keycode = _ARROWS[action]
+		for key in keys(action, layout):
 			InputMap.action_add_event(action, key)
-			continue
-		var usual: Dictionary = ProjectSettings.get_setting("input/%s" % action)
-		for event: InputEvent in usual["events"]:
-			if event is InputEventKey:
-				InputMap.action_add_event(action, event)
+
+
+## The keys of [param action] with [param layout], whether it's in use or not.
+static func keys(action: StringName, layout: Layout) -> Array[InputEventKey]:
+	var found: Array[InputEventKey] = []
+	if layout == Layout.ARROWS and action in _ARROWS:
+		var key := InputEventKey.new()
+		key.device = -1
+		key.physical_keycode = _ARROWS[action]
+		found.append(key)
+		return found
+	var usual: Dictionary = ProjectSettings.get_setting("input/%s" % action)
+	for event: InputEvent in usual["events"]:
+		if event is InputEventKey:
+			found.append(event)
+	return found

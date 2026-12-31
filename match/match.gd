@@ -350,10 +350,11 @@ func refresh_menus() -> void:
 ## Gives player 1 the keys from the options, or the usual ones while player 2 needs
 ## the arrow keys. Call after changing who plays, or the option.
 func refresh_keyboard() -> void:
-	KeyboardLayout.use(KeyboardLayout.Layout.WASD if _is_keyboard_shared() else GameOptions.keyboard_layout)
+	KeyboardLayout.use(KeyboardLayout.Layout.WASD if is_keyboard_shared() else GameOptions.keyboard_layout)
 
 
-func _is_keyboard_shared() -> bool:
+## Whether two people play on this device, so that player 2 needs the arrow keys.
+func is_keyboard_shared() -> bool:
 	if is_online():
 		return false
 	if _select.visible:

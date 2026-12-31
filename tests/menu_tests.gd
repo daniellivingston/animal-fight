@@ -15,7 +15,7 @@ var _failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Match.settings_path = _settings
-	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_keyboard, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
+	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_keyboard, _test_controls, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
 			_test_touch, _test_online_choices, _test_settings, _test_portrait, _test_journey, _test_locks]
 	var shard := _shard()
 	for i in tests.size():
@@ -31,7 +31,7 @@ func _ready() -> void:
 		await _frames(3)
 		print("%s" % test.get_method())
 		if test != _test_title and test != _test_portrait:
-			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_keyboard", "_test_touch_buttons", "_test_credits", "_test_journey"])
+			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_keyboard", "_test_controls", "_test_touch_buttons", "_test_credits", "_test_journey"])
 		await test.call()
 		_match.queue_free()
 		get_tree().paused = false
@@ -242,8 +242,8 @@ func _test_options() -> void:
 	_check(GameInput.tap_jump == GameInput.TapJump.ON and _focused() == options._tap_jump, "right goes on")
 	options._controls.pressed.emit()
 	await _frames(2)
-	_check(options._views[OptionsScreen._View.CONTROLS].visible and _focused() == options._back, "the controls have a page")
-	_check(get_viewport().get_visible_rect().encloses(options._views[OptionsScreen._View.CONTROLS].get_child(0).get_global_rect()), "which fits")
+	_check(options._views[OptionsScreen._View.CONTROLS].visible and _focused() == options._guide._tabs[0], "the controls have a page")
+	_check(get_viewport().get_visible_rect().encloses(options._guide._cards[7].get_global_rect()), "which fits")
 	await _press(&"p1_special")
 	_check(_match._page == options and options._views[OptionsScreen._View.LIST].visible, "back leads to the list")
 	await _press(&"p1_special")
@@ -302,7 +302,6 @@ func _test_keyboard() -> void:
 	_check(_does(KEY_LEFT, &"p1_left") and _does(KEY_Z, &"p1_attack") and _does(KEY_SPACE, &"p1_jump"), "with the arrow keys and Z")
 	_check(not _does(KEY_J, &"p1_attack") and not _does(KEY_D, &"p1_right"), "instead of the usual ones")
 	_check(InputMap.action_get_events(&"p1_attack").any(func(event: InputEvent) -> bool: return event is InputEventJoypadButton), "the gamepad stays")
-	_check(options._key_labels.keys()[1].text == "Z", "the page about the controls knows")
 	await _key(KEY_LEFT)
 	_check(GameOptions.keyboard_layout == KeyboardLayout.Layout.WASD, "an arrow key goes back a value, once")
 	await _key(KEY_D)
@@ -328,12 +327,67 @@ func _test_keyboard() -> void:
 	for pair: Array in [[KEY_KP_4, &"p2_attack"], [KEY_KP_5, &"p2_special"], [KEY_KP_6, &"p2_shield"], [KEY_KP_7, &"p2_grab"],
 			[KEY_KP_8, &"p2_smash"], [KEY_KP_0, &"p2_jump"], [KEY_KP_ADD, &"p2_walk"], [KEY_COMMA, &"p2_attack"]]:
 		_check(_does(pair[0], pair[1]), "%s is %s" % [OS.get_keycode_string(pair[0]), pair[1]])
-	_check(ControlNames.keys([&"p2_attack"]).ends_with(" or Num 4") and ControlNames.keys([&"p2_walk"]) == "Right Shift or Num +", "the keypad has names")
+	_check(ControlNames.keys([&"p2_attack"]).ends_with(" or Num 4") and ControlNames.keys([&"p2_walk"]) == "Shift or Num +", "the keypad has names")
 	_match.open_main_menu(MainMenu.Entry.FIGHT)
 	_check(_does(KEY_LEFT, &"p1_left"), "back in the menu, the arrow keys return")
 	GameOptions.reset()
 	_match.refresh_keyboard()
 	_check(_does(KEY_A, &"p1_left") and _does(KEY_J, &"p1_attack") and not _does(KEY_Z, &"p1_attack"), "and the usual keys, when they're chosen")
+
+
+func _test_controls() -> void:
+	_match._menu.open_inside(MainMenu.Entry.OPTIONS)
+	_match.open_page(OptionsScreen.new())
+	await _frames(3)
+	var options := _match._page as OptionsScreen
+	options._controls.pressed.emit()
+	await _frames(20)
+	var guide := options._guide
+	_check(guide._keyboard.is_visible_in_tree() and _focused() == guide._tabs[0], "a keyboard sees a keyboard, and nothing moves by itself")
+	_check(_key_for(guide, KEY_J) == ControlGuide.ATTACK and _key_for(guide, KEY_LEFT).is_empty(), "with the usual keys painted")
+	guide._choices[ControlsView.Keys.ARROWS].pressed.emit()
+	_check(GameOptions.keyboard_layout == KeyboardLayout.Layout.ARROWS and _does(KEY_Z, &"p1_attack"), "choosing the arrow keys uses them")
+	_check(_key_for(guide, KEY_Z) == ControlGuide.ATTACK and _key_for(guide, KEY_J).is_empty(), "and paints them")
+	_check(guide._cards[2].buttons() == PackedStringArray(["Z"]) and guide._cards[0].buttons() == PackedStringArray(["Arrows"]), "the cards say so too")
+	guide._choices[ControlsView.Keys.TWO].pressed.emit()
+	_check(GameOptions.keyboard_layout == KeyboardLayout.Layout.ARROWS, "looking at two players changes nothing")
+	_check(_key_for(guide, KEY_J) == ControlGuide.ATTACK and _key_for(guide, KEY_KP_4) == ControlGuide.ATTACK, "both players' keys are there")
+	_check(guide._cards[2].buttons() == PackedStringArray(["J", ",", "Num 4"]), "on the cards as well")
+	await _frames(5)
+	_check(guide.device == ControlGuide.Device.KEYBOARD and _focused() == guide._tabs[0], "the tab stays")
+	await _press(&"p1_right")
+	await _press(&"p1_attack")
+	_check(guide._gamepad.is_visible_in_tree() and not guide._keyboard.visible, "the next tab has the gamepad")
+	_check(guide._cards[5].buttons() == PackedStringArray(["RB"]), "with its buttons")
+	await _press(&"p1_down")
+	await _press(&"p1_down")
+	var card := _focused() as ControlCard
+	_check(card != null and guide._gamepad.shown == card.what, "a card with the focus is shown on the picture")
+	guide._tabs[0].grab_focus()
+	await _tap(guide._tabs[2])
+	_check(guide._touch.is_visible_in_tree(), "and there's a phone")
+	var places := guide._touch._places()
+	for what: StringName in [&"Attack", &"Jump", &"Pause"]:
+		var at := guide._touch._screen.position + places[what].get_center() * guide._touch._zoom
+		_check(guide._touch._find(at) == TouchPicture._BUTTONS[what] or DisplayServer.get_name() == "headless" and guide._touch._screen.size == Vector2.ZERO, "%s is where it's drawn" % what)
+	guide._arrange.pressed.emit()
+	await _frames(2)
+	_check(options._touch_controls.arranging, "the buttons can be moved from there")
+	options.go_back()
+	await _frames(2)
+	_check(options._view == OptionsScreen._View.CONTROLS and not options._touch_controls.arranging, "and back leads to the picture")
+	options.go_back()
+	options.leave()
+	GameOptions.reset()
+	_match.refresh_keyboard()
+
+
+## What the keyboard on the page about the controls says that [param code] does.
+func _key_for(guide: ControlsView, code: Key) -> StringName:
+	for key in guide._keyboard._keys:
+		if key.code == code:
+			return key.what
+	return &""
 
 
 func _check_no_shared_keys() -> void:
@@ -801,7 +855,8 @@ func _test_portrait() -> void:
 		await _tap(options._controls)
 		window.size = Vector2i(390, 664)
 		await _frames(5)
-		_check(options._device.is_visible_in_tree() and options._table.columns == 2, "portrait Controls keeps its device picker")
+		_check(options._guide._tabs[2].is_visible_in_tree() and options._guide._grid.columns == 2, "portrait Controls keeps its tabs")
+		_check(get_viewport().get_visible_rect().encloses(options._guide._cards[7].get_global_rect()), "and all cards fit")
 		await _tap(options._back)
 		await _tap(options._back)
 	_match._pause_menu.close()

@@ -7,15 +7,6 @@ enum _View { LIST, CONTROLS, TOUCH }
 
 const _TAP_JUMP: Array[String] = ["Auto", "On", "Off"]
 const _LAYOUTS: Array[String] = ["WASD", "Arrows"]
-## What touch players do, by row of the table of controls.
-const _TIPS: Array[Array] = [
-	["Smash attack", "Flick and attack at once. Hold attack to charge it."],
-	["Fast fall", "Flick down in the air. On a platform, that drops through it."],
-	["Dodge", "Shield and flick sideways to roll, down to sidestep. In the air, shield alone."],
-	["Grab", "Goes through shields. Attack to pummel, a direction to throw."],
-	["Tech", "Shield just before landing, when you've been sent flying."],
-	["Way home", "Jump again, then special and up. Ledges catch you if you face them."],
-]
 
 var _view := _View.LIST
 var _views: Array[Control] = [null, null, null]
@@ -35,12 +26,9 @@ var _header_parent: Container
 var _list_panel: PanelContainer
 var _list_contents: VBoxContainer
 var _list_columns: BoxContainer
-var _device := OptionButton.new()
-var _table := GridContainer.new()
-var _tips := GridContainer.new()
-## What player 1's keys are for, by the label that names them.
-var _key_labels: Dictionary[Label, Array] = {}
-var _controls_scroll := ScrollContainer.new()
+var _guide: ControlsView
+## The view that arranging the touch buttons goes back to.
+var _arranging_from := _View.LIST
 var _size := Stepper.new(110.0)
 var _touch_controls: TouchControls
 
@@ -66,12 +54,19 @@ func _shade_over_menu() -> float:
 
 
 func _first() -> Control:
-	return _shake if _view == _View.LIST else _back
+	match _view:
+		_View.LIST:
+			return _shake
+		_View.CONTROLS:
+			return _guide.first()
+	return _back
 
 
 func go_back() -> void:
 	if _view == _View.LIST:
 		leave()
+	elif _view == _View.TOUCH and _arranging_from == _View.CONTROLS:
+		_show_view(_View.CONTROLS)
 	else:
 		var from := _touch if _view == _View.TOUCH else _controls
 		_show_view(_View.LIST)
@@ -109,11 +104,14 @@ func _adjust(focused: Control, direction: Vector2i) -> bool:
 
 func _show_view(view: _View) -> void:
 	_view = view
+	_arranging_from = _View.LIST
 	var header_parent: Container = _list_contents if view == _View.LIST else _header_parent
 	if _header.get_parent() != header_parent:
 		_header.reparent(header_parent, false)
 		header_parent.move_child(_header, 0)
-	_fit_header(get_viewport().get_visible_rect().size.aspect() < 1.0)
+	var portrait := get_viewport().get_visible_rect().size.aspect() < 1.0
+	_fit_header(portrait)
+	_place_tabs(portrait)
 	for i in _views.size():
 		_views[i].visible = i == view
 	_heading.text = ["Options", "Controls", "Touch buttons"][view]
@@ -126,9 +124,6 @@ func _refresh() -> void:
 	_shake.show_value("On" if GameOptions.screen_shake else "Off", GameOptions.screen_shake)
 	_tap_jump.show_value(_TAP_JUMP[GameInput.tap_jump], GameInput.tap_jump != GameInput.TapJump.OFF)
 	_layout.show_value(_LAYOUTS[GameOptions.keyboard_layout])
-	for label in _key_labels:
-		var actions: Array[StringName] = _key_labels[label]
-		label.text = ControlNames.keys(actions)
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	_fullscreen.show_value("On" if full else "Off", full)
 	_touch.show_value("Arrange")
@@ -212,7 +207,9 @@ func _build_list() -> Control:
 		Match.toggle_fullscreen()
 		_refresh())
 	_touch.pressed.connect(_show_view.bind(_View.TOUCH))
-	_controls.pressed.connect(_show_view.bind(_View.CONTROLS))
+	_controls.pressed.connect(func() -> void:
+		_guide.open(_match.is_keyboard_shared())
+		_show_view(_View.CONTROLS))
 	_hitboxes.stepped.connect(_toggle.bind(InputActions.TOGGLE_HITBOXES))
 	_info.stepped.connect(_toggle.bind(InputActions.TOGGLE_TRAINING_INFO))
 	_debug.stepped.connect(_toggle.bind(InputActions.TOGGLE_AI_DEBUG))
@@ -233,88 +230,24 @@ func _fit_list(area: Control) -> void:
 
 
 func _build_controls() -> Control:
-	_controls_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_controls_scroll.follow_focus = true
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_controls_scroll.add_child(center)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel := _panel(20.0)
-	center.add_child(panel)
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override(&"separation", 14)
-	panel.add_child(rows)
-	_device.custom_minimum_size.y = 72.0
-	_device.item_selected.connect(func(index: int) -> void:
-		_show_device(index)
-		_controls_scroll.scroll_vertical = 0)
-	rows.add_child(_device)
-	var table := _table
-	table.add_theme_constant_override(&"h_separation", 30)
-	table.add_theme_constant_override(&"v_separation", 5)
-	rows.add_child(table)
-	for heading: String in ["", "Keyboard, player 1", "Keyboard, player 2", "Gamepad", "Touch"]:
-		if not heading.is_empty():
-			_device.add_item(heading)
-		table.add_child(Look.title(heading, 21, Look.AMBER))
-	_device.select(3)
-	var one := PlayerActions.new(1)
-	var two := PlayerActions.new(2)
-	var move := func(by: PlayerActions) -> Array[StringName]: return [by.up, by.left, by.down, by.right]
-	var strong := func(by: PlayerActions) -> Array[StringName]: return [by.smash, by.cstick_up, by.cstick_left]
-	_add_control(table, "Move", move.call(one), move.call(two), "Stick, anywhere on the left")
-	_add_control(table, "Attack", [one.attack], [two.attack], "Attack")
-	_add_control(table, "Special", [one.special], [two.special], "Special")
-	_add_control(table, "Jump", [one.jump], [two.jump], "Jump, or flick up")
-	_add_control(table, "Shield, dodge", [one.shield], [two.shield], "Shield")
-	_add_control(table, "Grab", [one.grab], [two.grab], "Grab")
-	_add_control(table, "Smash attack", strong.call(one), strong.call(two), "Flick and attack")
-	_add_control(table, "Walk", [one.walk], [two.walk], "Tilt the stick a little")
-	_add_control(table, "Pause", [InputActions.PAUSE], [], "II, at the top")
-	var tips := _tips
-	tips.add_theme_constant_override(&"h_separation", 28)
-	tips.add_theme_constant_override(&"v_separation", 6)
-	rows.add_child(tips)
-	for tip in _TIPS:
-		var words := VBoxContainer.new()
-		words.add_theme_constant_override(&"separation", -2)
-		words.custom_minimum_size.x = 500.0
-		words.add_child(Look.title(tip[0], 19, Look.AMBER))
-		words.add_child(Look.body(tip[1], 17, Look.SAND))
-		tips.add_child(words)
-	return _controls_scroll
+	_guide = ControlsView.new(_touch_controls, _match.stages[_match.stage_index].picture)
+	_guide.layout_chosen.connect(func(layout: KeyboardLayout.Layout) -> void:
+		GameOptions.keyboard_layout = layout
+		_match.refresh_keyboard())
+	_guide.arrange_pressed.connect(func() -> void:
+		_show_view(_View.TOUCH)
+		_arranging_from = _View.CONTROLS)
+	return _guide
 
 
 func _layout_page(portrait: bool) -> void:
 	_fit_header(portrait)
 	_fit_list(_views[_View.LIST])
-	_device.visible = portrait
-	_tips.columns = 1 if portrait else 2
-	_show_device(_device.selected)
+	_place_tabs(portrait)
 
 
-## Keep every mapping available without requiring horizontal scrolling.
-func _show_device(index: int) -> void:
-	var portrait := _device.visible
-	_table.columns = 2 if portrait else 5
-	for i in _table.get_child_count():
-		var cell := _table.get_child(i) as Label
-		cell.visible = not portrait or (i >= 5 and i % 5 in [0, index + 1])
-		if i >= 5 and i % 5 != 0:
-			cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
-			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
-
-
-func _add_control(table: GridContainer, what: String, one: Array[StringName], two: Array[StringName], touch: String) -> void:
-	table.add_child(Look.title(what, 21))
-	var first := table.get_child_count()
-	for text: String in [ControlNames.keys(one), ControlNames.keys(two), ControlNames.pad(one), touch]:
-		var label := Look.body(text, 19)
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		table.add_child(label)
-	_key_labels[table.get_child(first) as Label] = one
+func _place_tabs(portrait: bool) -> void:
+	_guide.layout(portrait, _header if _view == _View.CONTROLS else null)
 
 
 ## The buttons themselves are the real ones: [TouchControls] lets them be moved meanwhile.

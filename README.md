@@ -57,6 +57,8 @@ A fight has:
 
 Global keys: Esc / Start pauses, F1 toggles hitboxes, F2 toggles the training overlay, F3 toggles the AI debug view, F5 / Back starts over in training.
 
+Options → **Controls** shows all of this on a picture of the keyboard, the gamepad or the phone.
+
 **Smash-style inputs.** Flick the stick to dash; flick and press attack together for a smash attack, or tilt gently for a tilt attack. Hold attack to charge a smash.
 Tap down in the air to fast fall. Flick down on a platform to drop through. Shield and flick sideways to roll, or flick down to spot dodge. Shield in the air to air dodge, toward a direction for a directional air dodge.
 Press shield just before landing while tumbling to tech.
