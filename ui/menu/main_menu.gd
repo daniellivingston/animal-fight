@@ -89,7 +89,7 @@ static func entries() -> Array[MainMenuEntry]:
 				.with_front("Tiger", place.call(-92.0, 536.0, 216.0)).with_back("Rhino", place.call(66.0, 480.0, 206.0)),
 		MainMenuEntry.new("Training", Color("e0562c"), "Outback", 0.3, 0.3) \
 				.with_front("Kangaroo", place.call(0.0, 522.0, 366.0)),
-		MainMenuEntry.new("Online", Color("4aa3e8"), "Himalaya", 0.62, 0.16) \
+		MainMenuEntry.new("Online PvP", Color("4aa3e8"), "Himalaya", 0.62, 0.16) \
 				.with_front("Eagle", place.call(0.0, 520.0, 380.0, true)),
 	]
 
