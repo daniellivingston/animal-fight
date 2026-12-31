@@ -81,7 +81,7 @@ func _map() -> void:
 	_on_map = true
 	_champions = false
 	var won := _match.progress.wins.size()
-	_reset_grid("Journey")
+	_reset_grid("Campaign")
 	for i in ROUTE.fights.size():
 		var stop := ROUTE.fights[i]
 		var tile := ChoiceTile.new(stop.stage.picture, Color.WHITE, Look.LEAN, Vector2(stop.stage.glimpse, 0.5))

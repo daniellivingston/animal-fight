@@ -113,7 +113,7 @@ func _show(index: int) -> void:
 	_latin.text = "%s · %s" % [data.kind(), data.latin_name] if data.is_guest() else data.latin_name
 	var width := _latin.get_theme_font(&"font").get_string_size(_latin.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	_latin.add_theme_font_size_override(&"font_size", floori(18.0 * minf(1.0, (_PANEL - 2.0 * _PADDING - 4.0) / maxf(width, 1.0))))
-	_style.text = ("" if _match.progress.is_unlocked(data) else "Recruit in Journey\n") + data.style()
+	_style.text = ("" if _match.progress.is_unlocked(data) else "Recruit in Campaign\n") + data.style()
 	_home.text = data.home
 	_note.text = data.wild_note
 	for i in _bars.size():

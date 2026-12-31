@@ -53,13 +53,13 @@ func _test_title() -> void:
 	_check(_match._title == title and not title.is_playing(), "the first button only skips the intro")
 	await _press(&"toggle_hitboxes")
 	_check(_match._title == null and _match._menu.is_active() and not _match._select.visible, "the next one leads to the main menu")
-	_check(_match._menu.entry == MainMenu.Entry.FIGHT, "and does nothing else there")
+	_check(_match._menu.entry == MainMenu.Entry.CAMPAIGN, "and does nothing else there")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
 	_check(_title_count() == 0, "then the title is gone")
 	await _press(&"p1_special")
 	_check(_match._title != null and not _match._title.is_playing() and not _match._menu.is_open(), "back leads to it again, without the intro")
 	await _click(Vector2(40.0, 40.0), false)
-	_check(_match._title == null and _match._menu.is_active() and _match._menu.entry == MainMenu.Entry.FIGHT, "a click starts too")
+	_check(_match._title == null and _match._menu.is_active() and _match._menu.entry == MainMenu.Entry.CAMPAIGN, "a click starts too")
 	_match.open_title(true)
 	await _frames(2)
 	await _click(Vector2(40.0, 40.0), true)
@@ -86,7 +86,17 @@ func _test_main_menu() -> void:
 	await _press(&"p1_left")
 	_check(menu.entry == MainMenu.Entry.CREDITS, "it goes around")
 	await _press(&"ui_right")
+	_check(menu.entry == MainMenu.Entry.CAMPAIGN, "to the campaign, which comes first")
 	await _press(&"p1_right")
+	await _enter_fights()
+	_check(menu.is_active() and menu.entry == MainMenu.Entry.QUICK_MATCH and not _match._select.visible, "fight offers a quick match first")
+	_check(menu._back.is_visible_in_tree() and not menu._logo.visible, "with a way back")
+	await _press(&"p1_left")
+	_check(menu.entry == MainMenu.Entry.ONLINE, "these go around too")
+	await _press(&"p1_special")
+	await _until(menu.is_active, 1.0)
+	_check(menu.is_active() and menu.entry == MainMenu.Entry.FIGHT and _match._title == null, "back leads to the main row")
+	await _enter_fights()
 	await _press(&"p1_right")
 	_check(menu.entry == MainMenu.Entry.TRAINING, "with the stick and the arrow keys")
 	await _press(&"p1_down")
@@ -98,13 +108,11 @@ func _test_main_menu() -> void:
 	await _until(menu.is_active, 1.0)
 	_check(menu.entry == MainMenu.Entry.TRAINING, "where it was")
 	await _press(&"p1_left")
-	await _press(&"p1_left")
 	await _enter()
-	_check(_match._select.is_active() and _match._select.mode == SelectScreen.Mode.FIGHT, "fight chooses them for a fight")
+	_check(_match._select.is_active() and _match._select.mode == SelectScreen.Mode.FIGHT, "a quick match chooses them for a fight")
 	await _press(&"ui_cancel")
 	await _until(menu.is_active, 1.0)
-	_check(menu.entry == MainMenu.Entry.FIGHT, "Escape leads back too")
-	await _press(&"p1_right")
+	_check(menu.entry == MainMenu.Entry.QUICK_MATCH, "Escape leads back too")
 	await _press(&"p1_right")
 	await _press(&"p1_right")
 	await _enter()
@@ -113,10 +121,12 @@ func _test_main_menu() -> void:
 	await _until(menu.is_active, 1.0)
 	_check(not _match._online_menu.visible and menu.is_active() and menu.entry == MainMenu.Entry.ONLINE, "and closes again")
 	await _press(&"p1_special")
+	await _until(menu.is_active, 1.0)
+	await _press(&"p1_special")
 	_check(_match._title != null and not menu.is_open(), "back once more leads to the title")
 	await _start_game(false)
 	# A round begins while this player reads.
-	for i in 4:
+	for i in 2:
 		await _press(&"p1_right")
 	await _enter()
 	_check(_match._page is GuideScreen, "the field guide opens")
@@ -132,10 +142,10 @@ func _test_main_menu_by_touch() -> void:
 	var menu := _match._menu
 	var screen := get_viewport().get_visible_rect().size
 	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
-	for i in menu._slices.size():
+	for i in menu._row:
 		_check(menu.entry_at(menu._slices[i].position + menu._slices[i].size * 0.5) == i, "slice %d is where it's drawn" % i)
 	GameInput.device = GameInput.Device.TOUCH
-	await _drag(Vector2(100.0, 400.0), Vector2(screen.x * 0.66, 400.0), true)
+	await _drag(Vector2(100.0, 400.0), Vector2(screen.x * 0.5, 400.0), true)
 	_check(menu.entry == MainMenu.Entry.GUIDE and menu.is_active(), "a finger that moves on only looks around")
 	await _frames(40)
 	await _click(menu._slices[MainMenu.Entry.OPTIONS].position + menu._slices[MainMenu.Entry.OPTIONS].size * 0.5, true)
@@ -146,6 +156,13 @@ func _test_main_menu_by_touch() -> void:
 	await _tap(_match._page._back)
 	await _until(menu.is_active, 1.0)
 	_check(menu.is_active() and _match._page == null, "Back leaves again")
+	await _tap(menu._slices[MainMenu.Entry.FIGHT])
+	await _until(func() -> bool: return menu._row == MainMenu._FIGHTS and menu._entered >= MainMenu._ENTRANCE, 2.0)
+	for i in menu._row:
+		_check(menu.entry_at(menu._slices[i].position + menu._slices[i].size * 0.5) == i, "way to fight %d is where it's drawn" % i)
+	await _tap(menu._back)
+	await _until(menu.is_active, 1.0)
+	_check(menu.is_active() and menu.entry == MainMenu.Entry.FIGHT and not menu._back.is_visible_in_tree(), "a tap on Back leaves the ways to fight")
 
 
 func _test_guide() -> void:
@@ -629,10 +646,10 @@ func _test_portrait() -> void:
 	var menu := _match._menu
 	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
 	GameInput.device = GameInput.Device.TOUCH
-	for i in menu._slices.size():
+	for i in menu._row:
 		var tile := menu._slices[i]
 		_check(menu.entry_at(tile.position + tile.size * 0.5) == i, "portrait slice %d responds where drawn" % i)
-	await _drag(Vector2(320, 200), Vector2(320, 940), true)
+	await _drag(Vector2(320, 200), Vector2(320, 750), true)
 	_check(menu.is_active() and menu.entry == MainMenu.Entry.GUIDE, "a vertical swipe browses")
 	await _frames(40)
 	await _tap(menu._slices[MainMenu.Entry.GUIDE])
@@ -644,6 +661,13 @@ func _test_portrait() -> void:
 		await _tap(guide._back)
 	await _until(menu.is_active, 1.0)
 	menu.open(MainMenu.Entry.FIGHT)
+	await _frames(4)
+	await _enter_fights()
+	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
+	_check(menu._back.get_global_rect().end.y < menu._edge(0), "Back clears the ways to fight in portrait")
+	for i in menu._row:
+		var tile := menu._slices[i]
+		_check(menu.entry_at(tile.position + tile.size * 0.5) == i, "portrait way to fight %d responds where drawn" % i)
 	await _frames(4)
 	await _enter()
 	var select := _match._select
@@ -861,7 +885,16 @@ func _start_game(to_select: bool = true) -> void:
 	await _press(&"p1_attack")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
 	if to_select:
+		await _press(&"p1_right")
+		await _enter_fights()
 		await _enter()
+
+
+## Goes from the main row to the ways to fight.
+func _enter_fights() -> void:
+	await _press(&"p1_attack")
+	await _until(func() -> bool: return _match._menu._row == MainMenu._FIGHTS, 1.0)
+	await _frames(3)
 
 
 ## Goes into the chosen entry of the main menu.
@@ -979,10 +1012,9 @@ func _test_journey() -> void:
 	_match.training = true
 	_match.stage_index = 6
 	_match.rules = MatchRules.new(4, 8)
-	await _press(&"p1_right")
 	await _enter()
 	var page := _match._page as JourneyScreen
-	_check(page != null and page._story, "Journey tells its story")
+	_check(page != null and page._story, "Campaign tells its story")
 	await _press(&"p1_down")
 	_check(_focused() == page._target, "down on a single row stays on the current fight")
 	await _press(&"p1_right")

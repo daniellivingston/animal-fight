@@ -379,7 +379,7 @@ func open_title(intro: bool = false) -> void:
 func _on_title_started() -> void:
 	# It fades out and frees itself.
 	_title = null
-	open_main_menu(MainMenu.Entry.FIGHT)
+	open_main_menu(MainMenu.Entry.CAMPAIGN)
 
 
 ## Shows the main menu. [param from_inside]: coming back from what's behind [param entry].
@@ -393,9 +393,9 @@ func open_main_menu(entry: MainMenu.Entry, from_inside: bool = false) -> void:
 
 func _on_menu_chosen(entry: MainMenu.Entry) -> void:
 	match entry:
-		MainMenu.Entry.JOURNEY:
+		MainMenu.Entry.CAMPAIGN:
 			open_page(JourneyScreen.new())
-		MainMenu.Entry.FIGHT, MainMenu.Entry.TRAINING:
+		MainMenu.Entry.QUICK_MATCH, MainMenu.Entry.TRAINING:
 			training = entry == MainMenu.Entry.TRAINING
 			_menu.fade()
 			open_select()
@@ -471,7 +471,7 @@ func _on_select_cancelled() -> void:
 	if _select.mode > SelectScreen.Mode.TRAINING:
 		_return_from_online_select()
 	else:
-		open_main_menu(MainMenu.Entry.TRAINING if _select.mode == SelectScreen.Mode.TRAINING else MainMenu.Entry.FIGHT, true)
+		open_main_menu(MainMenu.Entry.TRAINING if _select.mode == SelectScreen.Mode.TRAINING else MainMenu.Entry.QUICK_MATCH, true)
 
 
 func _return_from_online_select() -> void:
@@ -526,7 +526,7 @@ func open_journey(pick := -1, ending := false) -> void:
 	_pause_menu.close()
 	_results.close()
 	setup = null
-	_menu.open_inside(MainMenu.Entry.JOURNEY)
+	_menu.open_inside(MainMenu.Entry.CAMPAIGN)
 	var page := JourneyScreen.new()
 	page.pick = pick
 	page.ending_view = ending
