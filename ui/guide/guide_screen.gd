@@ -23,6 +23,7 @@ var _details: Control
 var _stage: GuideStage
 var _tiles: Array[ChoiceTile] = []
 var _name: Label
+var _kind: Label
 var _latin: Label
 var _style: Label
 var _home: Label
@@ -110,9 +111,15 @@ func _show(index: int) -> void:
 		_tiles[i].refresh()
 	_stage.show_fighter(data, _match.roster[(index + 1) % _match.roster.size()])
 	_name.text = data.display_name
-	_latin.text = "%s · %s" % [data.kind(), data.latin_name] if data.is_guest() else data.latin_name
-	var width := _latin.get_theme_font(&"font").get_string_size(_latin.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	_latin.add_theme_font_size_override(&"font_size", floori(18.0 * minf(1.0, (_PANEL - 2.0 * _PADDING - 4.0) / maxf(width, 1.0))))
+	_kind.text = data.kind() + " · " if data.is_guest() else ""
+	_kind.visible = data.is_guest()
+	_latin.text = data.latin_name
+	var width := 0.0
+	for label: Label in [_kind, _latin]:
+		width += label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var font_size := floori(18.0 * minf(1.0, (_PANEL - 2.0 * _PADDING - 4.0) / maxf(width, 1.0)))
+	for label: Label in [_kind, _latin]:
+		label.add_theme_font_size_override(&"font_size", font_size)
 	_style.text = ("" if _match.progress.is_unlocked(data) else "Recruit in Campaign\n") + data.style()
 	_home.text = data.home
 	_note.text = data.wild_note
@@ -178,9 +185,15 @@ func _build_panel() -> Control:
 	panel.add_child(column)
 	_name = Look.title("", 42)
 	column.add_child(_name)
+	var names := HBoxContainer.new()
+	names.add_theme_constant_override(&"separation", 0)
+	column.add_child(names)
+	_kind = Look.body("", 18, Look.AMBER)
 	_latin = Look.body("", 18, Look.AMBER)
-	_latin.autowrap_mode = TextServer.AUTOWRAP_OFF
-	column.add_child(_latin)
+	_latin.add_theme_font_override(&"font", Look.italic())
+	for label: Label in [_kind, _latin]:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		names.add_child(label)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override(&"separation", 8)
 	column.add_child(tabs)

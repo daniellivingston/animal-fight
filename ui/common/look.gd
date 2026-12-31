@@ -40,6 +40,13 @@ static func body(text: String, size: int = 18, color: Color = CREAM) -> Label:
 	return label
 
 
+## The font for reading in italics, for Latin names.
+static func italic() -> Font:
+	var font := FontVariation.new()
+	font.variation_transform = Transform2D(Vector2(1.0, LEAN), Vector2(0.0, 1.0), Vector2.ZERO)
+	return font
+
+
 ## A button for thumbs. [param primary] is the one that goes on.
 static func button(text: String, action: Callable, primary: bool = false, size: int = 24) -> Button:
 	var button := Button.new()
