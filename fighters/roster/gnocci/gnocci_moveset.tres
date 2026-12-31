@@ -130,9 +130,9 @@ hitboxes = Array[ExtResource("hitbox")]([SubResource("down_tilt_0"), SubResource
 [sub_resource type="Resource" id="dash_attack_0"]
 script = ExtResource("hitbox")
 start_frame = 7
-end_frame = 14
-offset = Vector2(5, 3)
-radius = 5.4
+end_frame = 15
+offset = Vector2(5, 4)
+radius = 5.8
 damage = 10.6
 angle = 56
 base_knockback = 56.0
@@ -142,9 +142,9 @@ knockback_growth = 68.0
 script = ExtResource("hitbox")
 id = 1
 start_frame = 7
-end_frame = 14
-offset = Vector2(2, 6)
-radius = 5.4
+end_frame = 15
+offset = Vector2(3, 12)
+radius = 5.8
 damage = 10.6
 angle = 56
 base_knockback = 56.0
@@ -152,12 +152,15 @@ knockback_growth = 68.0
 
 [sub_resource type="Resource" id="dash_attack"]
 script = ExtResource("move")
-display_name = "Morning Rush"
-total_frames = 38
+display_name = "Drive-By Mogging"
+total_frames = 42
 hitboxes = Array[ExtResource("hitbox")]([SubResource("dash_attack_0"), SubResource("dash_attack_1")])
 motion_start = 1
-motion_end = 15
-motion_velocity = Vector2(2.2, 0)
+motion_end = 20
+motion_velocity = Vector2(1.8, 0)
+grown = 1.25
+grown_from = 4
+grown_to = 31
 
 [sub_resource type="Resource" id="forward_smash_0"]
 script = ExtResource("hitbox")

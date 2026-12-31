@@ -161,20 +161,11 @@ func _build_roll() -> Control:
 	_line(roll, "Claude Opus 5.6")
 	_line(roll, "ChatGPT 6.2 Sol")
 	_line(roll, "ChatGPT 6.3 Astra")
-	_part(roll, "Starring")
-	var guests: Array[FighterData] = []
+	_part(roll, "Guest stars")
 	for data in _match.roster:
 		if data.is_guest():
-			guests.append(data)
-		else:
 			_line(roll, data.display_name, 24)
-	_part(roll, "Guest stars")
-	for data in guests:
-		_line(roll, data.display_name, 24)
 	_small(roll, "as themselves")
-	_part(roll, "On location")
-	for stage in _match.stages:
-		_line(roll, stage.display_name, 22)
 	_part(roll, "Music")
 	_line(roll, "Kevin MacLeod", 30)
 	for title in _MUSIC:

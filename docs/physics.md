@@ -224,7 +224,8 @@ Neutral, side, up and down special are moveset slots like any other; an empty on
 | Bark | Sammy | Three hitboxes further and further out, all pushing `away` and `reflects`; the one at the nose barely pushes |
 | Buttered Cat Paradox | Toast | Four groups of `set_knockback` hits that hold the victim, a launching fifth, `continues_on_landing` |
 | Frame Mog | Gnocci | One very big hitbox, `only_if_watching`, `grown` |
-| 67 | HussHussHuss | Four held hits, then a launch with `jackpot_percent` 67 |
+| Drive-By Mogging | Gnocci (dash attack) | Another body for its length, `grown` |
+| 67 | Huss | Four held hits, then a launch with `jackpot_percent` 67 |
 | Espresso Shot | Gnocci (jab) | A projectile with gravity, `supply` 3, `refill` |
 | Caffeine Rush | Gnocci (up) | `motion_aim_speed` |
 

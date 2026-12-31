@@ -552,7 +552,7 @@ func _test_roster() -> void:
 		if data.is_guest():
 			guests.append(data.display_name)
 	guests.sort()
-	_check(guests == (["Gnocci", "HussHussHuss", "Sammy", "Toast"] as Array[String]), "only the guests have names of their own (%s)" % ", ".join(guests))
+	_check(guests == (["Gnocci", "Huss", "Sammy", "Toast"] as Array[String]), "only the guests have names of their own (%s)" % ", ".join(guests))
 	_test_ratings(roster)
 	for data in roster:
 		_test_model(data)
