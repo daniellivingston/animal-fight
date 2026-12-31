@@ -46,6 +46,7 @@ CPU players in docs/ai.md; online play in docs/netcode.md; how hits, shields and
 - The rules of a fight live in `FightSimulation.step()`, shared by training, online play and tests. `Match` only adds controllers, camera and UI.
   Start a fight with `simulation.begin(rules)`; phases, clock and winner are in the last entry of a snapshot, the hazard in the one before. `Fighter.locked` and `out` are set from the phase each step, not saved.
 - Whether the game is paused follows from which menus are open: open and close them through their methods, which call `Match.refresh_menus()`. Never set `get_tree().paused` elsewhere.
+- Player 1's keys can change while the game runs (`KeyboardLayout`), and the arrow keys are only theirs while one person plays. After changing who plays, call `Match.refresh_keyboard()`. Name keys through `ControlNames`, never by hand.
 - Menus are driven by the fighting controls (`MenuInput`) and by touch. Colours, font and buttons come from `Look` and the theme.
 - Online, the host's stage and rules count, and a new round needs both players (`OnlineSession.request_round()` is a vote).
 - y is up in all gameplay math. `Vector2.UP` is `(0, -1)` in Godot, so write `Vector2(0, 1)`.

@@ -2,8 +2,8 @@ class_name PlayerActions
 extends RefCounted
 ## The Input Map action names for one local player slot.
 ##
-## Slot 1 is keyboard (WASD) + gamepad 0 + touch; slot 2 is keyboard (arrows)
-## + gamepad 1. See README "Controls".
+## Slot 1 is keyboard (WASD, or see [KeyboardLayout]) + gamepad 0 + touch; slot 2 is
+## keyboard (arrows) + gamepad 1. See README "Controls".
 
 var slot: int
 var left: StringName

@@ -15,21 +15,27 @@ const _PAD_AXES: Dictionary[int, String] = {
 const _ARROWS: Array[Key] = [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
 
 
-## The keys of [param actions], in their order: "W A S D", or "Arrow keys".
+## The keys of [param actions], in their order: "W A S D", "Arrow keys", or
+## ", or Num 4" with the keypad.
 static func keys(actions: Array[StringName]) -> String:
 	var names := PackedStringArray()
+	var keypad := PackedStringArray()
 	var arrows := 0
 	for action in actions:
 		for event in InputMap.action_get_events(action):
 			var key := event as InputEventKey
 			if not key:
 				continue
+			if key.physical_keycode >= KEY_KP_MULTIPLY and key.physical_keycode <= KEY_KP_9:
+				keypad.append(_keypad_name(key.physical_keycode))
+				continue
 			if key.physical_keycode in _ARROWS:
 				arrows += 1
 			var name := _key_name(key)
 			if not name in names:
 				names.append(name)
-	return "Arrow keys" if arrows == _ARROWS.size() else " ".join(names)
+	var text := "Arrow keys" if arrows == _ARROWS.size() else " ".join(names)
+	return text if keypad.is_empty() else "%s or %s" % [text, " ".join(keypad)]
 
 
 ## The gamepad buttons and sticks of [param actions]: "Left stick, d-pad".
@@ -46,6 +52,10 @@ static func pad(actions: Array[StringName]) -> String:
 				names.append(name)
 	var text := ", ".join(names)
 	return text.left(1).to_upper() + text.substr(1)
+
+
+static func _keypad_name(code: Key) -> String:
+	return "Num +" if code == KEY_KP_ADD else OS.get_keycode_string(code).replace("Kp", "Num")
 
 
 static func _key_name(key: InputEventKey) -> String:

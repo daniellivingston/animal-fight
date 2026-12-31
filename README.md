@@ -47,13 +47,13 @@ A fight has:
 | Action  | Keyboard P1 | Keyboard P2 | Gamepad (P1 = pad 0, P2 = pad 1) | Touch (P1) |
 |---------|-------------|-------------|----------------------------------|------------|
 | Move    | WASD        | Arrows      | Left stick / d-pad               | Floating stick (left side) |
-| Attack  | J           | ,           | A (bottom)                       | Attack |
-| Special | K           | .           | B (right)                        | Special |
-| Jump    | Space       | Enter       | X / Y                            | Jump, or flick up |
-| Shield / dodge | L    | /           | LB / triggers                    | Shield |
-| Grab    | U           | '           | RB                               | Grab |
-| Smash attack | I (+ direction) | ; | Right stick (C-stick)            | Flick + Attack |
-| Walk / tilt | Left Shift | Right Shift | (analog)                      | (analog) |
+| Attack  | J           | , or Num 4  | A (bottom)                       | Attack |
+| Special | K           | . or Num 5  | B (right)                        | Special |
+| Jump    | Space       | Enter or Num 0 | X / Y                            | Jump, or flick up |
+| Shield / dodge | L    | / or Num 6  | LB / triggers                    | Shield |
+| Grab    | U           | ' or Num 7  | RB                               | Grab |
+| Smash attack | I (+ direction) | ; or Num 8 | Right stick (C-stick)            | Flick + Attack |
+| Walk / tilt | Left Shift | Right Shift or Num + | (analog)                      | (analog) |
 
 Global keys: Esc / Start pauses, F1 toggles hitboxes, F2 toggles the training overlay, F3 toggles the AI debug view, F5 / Back starts over in training.
 
@@ -65,6 +65,8 @@ Press shield just before landing while tumbling to tech.
 If you're grabbed, mash buttons and stick directions to escape sooner. You're held longer the more damage you have.
 
 **Keyboards.** Every key press goes straight to full tilt, so a direction plus attack would always be a flick. Hold **Shift** to walk and tilt, and use **I** for smash attacks.
+**Arrow keys, when alone.** Options → **Keyboard, when alone** moves player 1 to the arrow keys, with Z attack, X special, C shield, A grab and S smash (jump and walk stay on Space and Left Shift). With two people on one device, player 1 has WASD regardless.
+
 Tap jump (jumping by flicking up) is off on keyboards by default and on for gamepad and touch; the options can change it.
 
 **Touch layout.** A floating analog stick on the left appears under your thumb and follows it, so a quick swipe is a flick (dash, smash attack, tap jump).
