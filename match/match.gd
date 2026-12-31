@@ -359,7 +359,9 @@ func refresh_menus() -> void:
 ## The results keep what they came with: the victory, and then nothing. A new teammate
 ## brings its own.
 func _choose_music() -> void:
-	if _title or _menu.is_open() or _select.visible:
+	if _title:
+		Sounds.music(Sounds.Track.TITLE)
+	elif _menu.is_open() or _select.visible:
 		Sounds.music(Sounds.Track.MENU)
 	elif not _results.visible and not _recruit:
 		# Behind the versus card, the stage to come isn't there yet.
@@ -420,7 +422,7 @@ func open_title(intro: bool = false) -> void:
 
 func _on_title_started() -> void:
 	# It fades out and frees itself.
-	Sounds.confirm()
+	Sounds.play(&"start")
 	_title = null
 	open_main_menu(MainMenu.Entry.CAMPAIGN)
 

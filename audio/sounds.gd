@@ -11,7 +11,7 @@ extends Node
 ## Something was played, for tests.
 signal played(sound: StringName)
 
-enum Track { NONE, MENU, FIGHT, VICTORY }
+enum Track { NONE, TITLE, MENU, FIGHT, VICTORY }
 
 const MOVE := &"menu_move"
 const CONFIRM := &"menu_confirm"
@@ -25,6 +25,8 @@ const _THEME := "stage_"
 const _FORMATS: Array[String] = [".ogg", ".mp3"]
 const _FILES: Dictionary[Track, Array] = {
 	Track.NONE: [],
+	# Once, and then the menu's.
+	Track.TITLE: ["title"],
 	Track.MENU: ["menu"],
 	# They take turns with the stage's own.
 	Track.FIGHT: ["fight_a", "fight_b"],
@@ -35,13 +37,13 @@ const _FILES: Dictionary[Track, Array] = {
 const _LEVELS: Dictionary[StringName, float] = {
 	&"swing": -11.8, &"hit_light": -4.1, &"hit_heavy": -0.5, &"slam": -6.6, &"shield_hit": -4.9, &"shield_break": -0.5,
 	&"knockout": 2.1, &"special": -7.7, &"jump": -10.4, &"land": -7.3, &"dodge": -7.3,
-	&"hazard_warning": -13.2, &"hazard_strike": -3.4, &"countdown": -2.8, &"go": -4.2, MOVE: -9.1, CONFIRM: -13.1,
+	&"hazard_warning": -13.2, &"hazard_strike": -3.4, &"countdown": -2.8, &"go": -4.2, &"start": -1.6, MOVE: -9.1, CONFIRM: -13.1,
 	&"voice_cassowary": -3.6, &"voice_chimp": -14.3, &"voice_cobra": -10.0, &"voice_croc": -5.2, &"voice_eagle": -10.3,
 	&"voice_gnocci": -10.4, &"voice_gorilla": -3.3, &"voice_grizzly": -7.2, &"voice_huss": -2.3, &"voice_kangaroo": -5.8,
 	&"voice_puma": -7.7, &"voice_rhino": -3.8, &"voice_sammy": -3.5, &"voice_tiger": -8.5, &"voice_toast": -7.0, &"voice_wolverine": -1.3,
 }
 ## These are signals: they always sound the same.
-const _STEADY: Array[StringName] = [MOVE, CONFIRM, &"countdown", &"go", &"hazard_warning"]
+const _STEADY: Array[StringName] = [MOVE, CONFIRM, &"countdown", &"go", &"start", &"hazard_warning"]
 ## How far the pitch of the others wanders, and that of voices.
 const _WANDER := 0.07
 const _VOICE_WANDER := 0.03
@@ -112,6 +114,7 @@ func _ready() -> void:
 	# between two frames, so it gets a long buffer (audio/driver/output_latency.web). Effects
 	# are samples there and don't wait for it.
 	_music.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	_music.finished.connect(_on_music_finished)
 	add_child(_music)
 	apply_volumes()
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
@@ -222,7 +225,10 @@ func _on_focus_changed(control: Control) -> void:
 ## Changes to [param track], unless it's on already. Without a file for it, it's quiet.
 ## For fights, [param place] is the folder of the stage.
 static func music(track: Track, place: String = "") -> void:
-	if _instance and (_instance._track != track or track == Track.FIGHT and _instance._place != place):
+	if _instance and _instance._track == Track.TITLE and track == Track.MENU:
+		# What started on the title goes on in the menu.
+		_instance._track = track
+	elif _instance and (_instance._track != track or track == Track.FIGHT and _instance._place != place):
 		_instance._change_track(track, place)
 
 
@@ -256,6 +262,12 @@ func _change_track(track: Track, place: String) -> void:
 			_music.play())
 
 
+func _on_music_finished() -> void:
+	if _track in [Track.TITLE, Track.MENU]:
+		_music.stream = _next_stream(Track.MENU)
+		_music.play()
+
+
 func _next_stream(track: Track) -> AudioStream:
 	var streams: Array[AudioStream] = []
 	for file: String in _FILES[track]:
@@ -273,7 +285,7 @@ func _next_stream(track: Track) -> AudioStream:
 		return null
 	var stream := streams[(_turn - 1) % streams.size()] if track == Track.FIGHT else streams[0]
 	# Whatever the import settings say.
-	stream.set(&"loop", track != Track.VICTORY)
+	stream.set(&"loop", not track in [Track.TITLE, Track.VICTORY])
 	return stream
 
 

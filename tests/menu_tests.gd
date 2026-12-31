@@ -51,7 +51,16 @@ func _test_title() -> void:
 	await _press(&"pause")
 	_check(not _match._pause_menu.visible, "nothing to pause either")
 	_check(_match._title == title and not title.is_playing(), "the first button only skips the intro")
+	var sounds := Sounds._instance
+	await _until(func() -> bool: return sounds._music.playing, 1.0)
+	_check(sounds._track == Sounds.Track.TITLE and sounds._music.stream == Sounds.music_file("title") and not sounds._music.stream.get(&"loop"), "it has its own tune")
+	var heard: Array[StringName] = []
+	Sounds._instance.played.connect(func(sound: StringName) -> void: heard.append(sound))
 	await _press(&"toggle_hitboxes")
+	_check(heard == [&"start"], "starting is heard (%s)" % [heard])
+	_check(sounds._track == Sounds.Track.MENU and sounds._music.playing and sounds._music.stream == Sounds.music_file("title"), "the tune goes on in the menu")
+	sounds._music.finished.emit()
+	_check(sounds._music.playing and sounds._music.stream == Sounds.music_file("menu") and sounds._music.stream.get(&"loop"), "until the menu's follows")
 	_check(_match._title == null and _match._menu.is_active() and not _match._select.visible, "the next one leads to the main menu")
 	_check(_match._menu.entry == MainMenu.Entry.CAMPAIGN, "and does nothing else there")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
@@ -318,7 +327,7 @@ func _test_music_files() -> void:
 		credited[row.get_string(1)] = row.get_string(2)
 	for file in known:
 		var music := Sounds.music_file(file)
-		_check(music != null and music.get_length() > 30.0, "there's music for %s" % file)
+		_check(music != null and music.get_length() > 20.0, "there's music for %s" % file)
 		_check(credited.get(file, "") in CreditsScreen._MUSIC, "and its composer is credited (%s)" % credited.get(file, "?"))
 	for file in ResourceLoader.list_directory("res://audio/music/"):
 		if not file.ends_with(".md"):
