@@ -5,19 +5,19 @@ extends RefCounted
 
 const PACKED_PATH := "res://build_version.txt"
 
-static var _current := ""
+static var _label := ""
 
 
-## Reads the version baked into an export, or resolves it once in a source run.
-static func current() -> String:
-	if _current.is_empty():
+## Labels the version baked into an export, or resolves it once in a source run.
+static func label() -> String:
+	if _label.is_empty():
+		var version := ""
 		if FileAccess.file_exists(PACKED_PATH):
-			_current = FileAccess.get_file_as_string(PACKED_PATH).strip_edges()
+			version = FileAccess.get_file_as_string(PACKED_PATH).strip_edges()
 		elif OS.has_feature("editor"):
-			_current = from_git()
-		if _current.is_empty():
-			_current = "Version unavailable"
-	return _current
+			version = from_git()
+		_label = "Build unavailable" if version.is_empty() else "Build " + version
+	return _label
 
 
 ## Formats the checked-out commit's date and abbreviated SHA for a reproducible version.

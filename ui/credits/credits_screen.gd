@@ -143,7 +143,7 @@ func _build_roll() -> Control:
 	logo.custom_minimum_size.y = 170.0
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roll.add_child(logo)
-	_small(roll, BuildVersion.current())
+	_small(roll, BuildVersion.label())
 	_part(roll, "Idea and direction")
 	_line(roll, "Daniel Livingston")
 	_part(roll, "Sculpting, painting, animation and code")

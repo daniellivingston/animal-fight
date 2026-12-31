@@ -311,7 +311,7 @@ func _test_credits() -> void:
 
 func _version_label(screen: Node) -> Label:
 	for label: Label in screen.find_children("*", "Label", true, false):
-		if label.text == BuildVersion.current():
+		if label.text == BuildVersion.label():
 			return label
 	return null
 

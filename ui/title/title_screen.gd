@@ -279,7 +279,7 @@ func _on_device_changed(device: GameInput.Device) -> void:
 func _add_small_print() -> void:
 	_safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_safe)
-	var version := _small_print(BuildVersion.current())
+	var version := _small_print(BuildVersion.label())
 	_safe.add_child(version)
 	version.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
