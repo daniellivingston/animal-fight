@@ -101,6 +101,7 @@ static func draw_slanted(on: Control, style: StyleBoxFlat, grown: float = 0.0) -
 ## The button in the upper left corner that leads back, with an arrow.
 static func back_button(action: Callable) -> Button:
 	var button := button("Back", action)
+	button.pressed.connect(Sounds.back)
 	for state: StringName in [&"normal", &"hover", &"pressed"]:
 		var style := button.get_theme_stylebox(state).duplicate() as StyleBox
 		style.content_margin_left = 44.0

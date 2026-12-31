@@ -168,6 +168,7 @@ func _build_heads() -> Control:
 		tile.custom_minimum_size = Vector2(68.0, 68.0)
 		tile.tooltip_text = data.display_name
 		tile.pressed.connect(_show.bind(i))
+		tile.pressed.connect(func() -> void: Sounds.choose(_match.roster[i]))
 		# Walking over the heads turns the pages.
 		tile.focus_entered.connect(func() -> void:
 			if _shown != i:

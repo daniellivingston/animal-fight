@@ -25,6 +25,13 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+## What the countdown of [param of] is at, or 0 when no number is up.
+static func number(of: FightSimulation) -> int:
+	if of.phase != FightSimulation.Phase.COUNTDOWN or of.sudden_death or of.countdown_left() >= _COUNT * 3:
+		return 0
+	return of.countdown_left() / _COUNT + 1
+
+
 func _process(_delta: float) -> void:
 	var before := [_text, _age]
 	_read()
@@ -43,8 +50,8 @@ func _read() -> void:
 			var left := simulation.countdown_left()
 			if simulation.sudden_death:
 				_say("Sudden death", Look.ALERT, 120, frame + 60)
-			elif left < _COUNT * 3:
-				_say(str(left / _COUNT + 1), Look.CREAM, 230, _COUNT - 1 - left % _COUNT)
+			elif number(simulation) > 0:
+				_say(str(number(simulation)), Look.CREAM, 230, _COUNT - 1 - left % _COUNT)
 		FightSimulation.Phase.FIGHT:
 			if not simulation.rules.is_endless() and frame < _GO_FRAMES:
 				_say("Go!" if simulation.sudden_death else "Go wild!", Look.AMBER, 170, frame)

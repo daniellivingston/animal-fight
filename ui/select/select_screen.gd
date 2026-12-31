@@ -140,6 +140,7 @@ func _input(event: InputEvent) -> void:
 				_pick(1, _second_cursor)
 				return
 			MenuInput.Press.BACK:
+				Sounds.back()
 				_chosen[1] = false
 				_refresh()
 				return
@@ -152,6 +153,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				_focus_start()
 		MenuInput.Press.BACK:
+			Sounds.back()
 			_step_back()
 
 
@@ -193,6 +195,7 @@ func _move_second(direction: Vector2i) -> void:
 	var column := posmod(_second_cursor % columns + direction.x, columns)
 	var row := posmod(_second_cursor / columns + direction.y, rows)
 	_second_cursor = mini(row * columns + column, _fighter_tiles.size() - 1)
+	Sounds.move()
 	_look_at(1, _second_cursor)
 
 
@@ -245,6 +248,7 @@ func _pick(side: int, index: int) -> void:
 	_chosen[side] = true
 	_preview[side] = -1
 	_fighter_tiles[index].pop()
+	Sounds.choose(_match.roster[index])
 	if side == 1:
 		_second_cursor = index
 	if _has_two_cursors():

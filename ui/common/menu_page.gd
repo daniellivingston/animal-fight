@@ -161,6 +161,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				_first().grab_focus()
 		MenuInput.Press.BACK:
+			Sounds.back()
 			go_back()
 
 

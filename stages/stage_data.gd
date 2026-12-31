@@ -16,3 +16,8 @@ extends Resource
 
 func load_scene() -> PackedScene:
 	return load(scene_path) as PackedScene
+
+
+## The name of the folder it's in. Its music is called after it.
+func folder() -> String:
+	return scene_path.get_base_dir().get_file()

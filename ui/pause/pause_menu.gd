@@ -279,6 +279,7 @@ func _process(delta: float) -> void:
 	if not focused:
 		_resume_button.grab_focus()
 	elif direction.x and focused is OptionRow:
+		Sounds.move()
 		focused.stepped.emit(direction.x)
 	elif direction.x > 0 and not _home.vertical and _match.setup.training:
 		_control_select.grab_focus()
@@ -297,6 +298,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(InputActions.PAUSE) or _input_device.press(event) == MenuInput.Press.BACK:
 		get_viewport().set_input_as_handled()
+		Sounds.back()
 		if _stats:
 			_hide_stats()
 		else:

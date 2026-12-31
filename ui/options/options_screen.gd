@@ -13,6 +13,8 @@ var _views: Array[Control] = [null, null, null]
 const SettingsButton := preload("res://ui/options/settings_button.gd")
 
 var _shake := SettingsButton.new("Screen shake when hit heavy")
+var _music := SettingsButton.new("Music")
+var _effects := SettingsButton.new("Sound effects")
 var _tap_jump := SettingsButton.new("Tap to jump (touchscreen only)")
 var _layout := SettingsButton.new("Keyboard, when alone")
 var _fullscreen := SettingsButton.new("Fullscreen")
@@ -90,7 +92,7 @@ func _adjust(focused: Control, direction: Vector2i) -> bool:
 	var row := focused as SettingsButton
 	if row and direction.y:
 		var rows: Array[Control] = []
-		for option in [_shake, _tap_jump, _layout, _fullscreen, _touch, _controls, _hitboxes, _info, _debug]:
+		for option in [_shake, _music, _effects, _tap_jump, _layout, _fullscreen, _touch, _controls, _hitboxes, _info, _debug]:
 			if option.visible:
 				rows.append(option)
 		var next := rows.find(row) + direction.y
@@ -99,6 +101,7 @@ func _adjust(focused: Control, direction: Vector2i) -> bool:
 	if direction.x == 0 or not row or row == _touch or row == _controls:
 		return false
 	row.stepped.emit(direction.x)
+	Sounds.move()
 	return true
 
 
@@ -122,6 +125,8 @@ func _show_view(view: _View) -> void:
 
 func _refresh() -> void:
 	_shake.show_value("On" if GameOptions.screen_shake else "Off", GameOptions.screen_shake)
+	_music.show_value(_percent(GameOptions.music_volume), GameOptions.music_volume > 0.0)
+	_effects.show_value(_percent(GameOptions.effects_volume), GameOptions.effects_volume > 0.0)
 	_tap_jump.show_value(_TAP_JUMP[GameInput.tap_jump], GameInput.tap_jump != GameInput.TapJump.OFF)
 	_layout.show_value(_LAYOUTS[GameOptions.keyboard_layout])
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -136,6 +141,10 @@ func _refresh() -> void:
 	_info.show_value("On" if DebugSettings.show_training_info else "Off", DebugSettings.show_training_info)
 	_debug.show_value("On" if DebugSettings.show_ai_debug else "Off", DebugSettings.show_ai_debug)
 	_size.show_value("%d%%" % roundi(GameOptions.touch_scale * 100.0))
+
+
+static func _percent(volume: float) -> String:
+	return "%d%%" % roundi(volume * 100.0) if volume > 0.0 else "Off"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -179,7 +188,7 @@ func _build_list() -> Control:
 	_list_columns = BoxContainer.new()
 	_list_columns.add_theme_constant_override(&"separation", 24)
 	_list_contents.add_child(_list_columns)
-	for group in [[_shake, _tap_jump, _layout, _fullscreen, _touch], [_controls, _hitboxes, _info, _debug]]:
+	for group in [[_shake, _music, _effects, _tap_jump, _layout, _fullscreen], [_touch, _controls, _hitboxes, _info, _debug]]:
 		var column := VBoxContainer.new()
 		column.custom_minimum_size.x = 516
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -195,6 +204,14 @@ func _build_list() -> Control:
 	_touch.visible = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or GameInput.device == GameInput.Device.TOUCH
 	_shake.stepped.connect(func(_by: int) -> void:
 		GameOptions.screen_shake = not GameOptions.screen_shake
+		_refresh())
+	_music.stepped.connect(func(by: int) -> void:
+		GameOptions.music_volume = GameOptions.step_volume(GameOptions.music_volume, by)
+		Sounds.apply_volumes()
+		_refresh())
+	_effects.stepped.connect(func(by: int) -> void:
+		GameOptions.effects_volume = GameOptions.step_volume(GameOptions.effects_volume, by)
+		Sounds.apply_volumes()
 		_refresh())
 	_tap_jump.stepped.connect(func(by: int) -> void:
 		GameInput.tap_jump = posmod(GameInput.tap_jump + by, _TAP_JUMP.size()) as GameInput.TapJump

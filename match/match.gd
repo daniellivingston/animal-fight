@@ -61,6 +61,7 @@ var ai_world: AiWorld
 var _local_controls := PlayerController.new(1)
 var _projectiles := ProjectileViews.new()
 var _effects := FightEffects.new()
+var _fight_sounds := FightSounds.new()
 # The entry of [member stages] that [member stage] was made from.
 var _stage_data: StageData
 ## Null, unless it's what the player sees.
@@ -109,7 +110,7 @@ func _fit_window() -> void:
 func _ready() -> void:
 	_default_slots()
 	load_settings()
-	for node: Node in [_projectiles, _effects, _closing_walls, _select, _results, _versus, _menu]:
+	for node: Node in [Sounds.new(), _projectiles, _effects, _fight_sounds, _closing_walls, _select, _results, _versus, _menu]:
 		add_child(node)
 	var ai_debug := AiDebugDraw.new()
 	add_child(ai_debug)
@@ -231,6 +232,7 @@ func _create_fighters(players: Array[PlayerSlot]) -> void:
 	_hud.setup(simulation, players, setup and setup.training and not is_online())
 	_closing_walls.setup(simulation)
 	_effects.setup(fighters, stage, _camera)
+	_fight_sounds.setup(simulation)
 
 
 ## Starts over on the same stage, with new choices by the CPUs.
@@ -248,6 +250,7 @@ func _begin(by: MatchRules) -> void:
 	for fighter in fighters:
 		fighter.sync_visuals()
 	_effects.reset()
+	_fight_sounds.reset()
 
 
 ## Gives each fighter the controller its slot asks for. Humans take the Input
@@ -295,6 +298,7 @@ func load_settings() -> void:
 		return
 	progress.load_from(config, roster)
 	GameOptions.load_from(config)
+	Sounds.apply_volumes()
 	_touch_controls.arrange()
 	GameInput.tap_jump = clampi(config.get_value("match", "tap_jump", 0), 0, GameInput.TapJump.size() - 1) as GameInput.TapJump
 	hazards = config.get_value("match", "hazards", hazards)
@@ -327,6 +331,7 @@ func _physics_process(_delta: float) -> void:
 		fighter.sync_visuals()
 	_projectiles.sync(fighters)
 	_effects.tick()
+	_fight_sounds.tick()
 	if stage.hazard:
 		stage.hazard.sync_visuals()
 	ai_world.capture()
@@ -345,6 +350,19 @@ func refresh_menus() -> void:
 	# Nothing of the stage shows behind those.
 	get_viewport().disable_3d = covered
 	refresh_keyboard()
+	# On the way from one screen to the next, there's a moment with neither.
+	_choose_music.call_deferred()
+
+
+## The results keep what they came with: the victory, and then nothing.
+func _choose_music() -> void:
+	if _title or _menu.is_open() or _select.visible:
+		Sounds.music(Sounds.Track.MENU)
+	elif not _results.visible:
+		# Behind the versus card, the stage to come isn't there yet.
+		var data := stages[setup.stage_index] if _loading and setup and not is_online() else _stage_data
+		if data:
+			Sounds.music(Sounds.Track.FIGHT, data.folder())
 
 
 ## Gives player 1 the keys from the options, or the usual ones while player 2 needs
@@ -399,6 +417,7 @@ func open_title(intro: bool = false) -> void:
 
 func _on_title_started() -> void:
 	# It fades out and frees itself.
+	Sounds.confirm()
 	_title = null
 	open_main_menu(MainMenu.Entry.CAMPAIGN)
 
@@ -520,6 +539,7 @@ func _watch_end() -> void:
 		for i in fighters.size():
 			tags.append(_hud.tag(i))
 		_results.open(simulation, tags, _stage_data.display_name)
+		Sounds.music(Sounds.Track.VICTORY)
 		refresh_menus()
 	elif not over and _results_shown:
 		# Online: the other device knew better.
@@ -652,6 +672,7 @@ func _tick_online() -> void:
 	_projectiles.sync(fighters)
 	if advanced:
 		_effects.tick()
+		_fight_sounds.tick()
 	if stage.hazard and advanced:
 		stage.hazard.sync_visuals()
 	_watch_end()
@@ -662,6 +683,8 @@ func _tick_online() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(InputActions.PAUSE):
 		_open_menu()
+		if is_menu_above():
+			Sounds.confirm()
 	elif event.is_action_pressed(InputActions.RESET_MATCH):
 		if setup and setup.training and not is_online():
 			reset()
