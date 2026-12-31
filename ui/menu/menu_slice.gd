@@ -102,14 +102,14 @@ func _place_row(slant: float, opened: float, grown: float, time: float) -> void:
 	var drift := sin(time * 0.21 + entry.focus * 9.0) * 6.0 * (1.0 - opened)
 	var x := clampf(size.x * 0.5 - entry.focus * scenery.x + drift, size.x - scenery.x, 0.0)
 	_paint.set_shader_parameter(&"scenery_at", Vector4(x, (size.y - scenery.y) * 0.5, scenery.x, scenery.y))
-	var unit := minf(size.x / 680.0, (size.y - slant) / 356.0 + 0.22)
+	var unit := minf(size.x / 680.0, (size.y - slant) / 356.0 + 0.22) * entry.row_scale
 	var middle := size.x * lerpf(0.76, 0.5, opened)
 	var front := _stand(_front, entry.front, middle, grown, unit)
 	front.y = size.y * 0.5 - front.w * 0.56
 	_paint.set_shader_parameter(&"front_at", front)
 	if _back:
 		var back := _stand(_back, entry.back, middle, grown, unit)
-		back.y = size.y * 0.5 - back.w * 0.75
+		back.y = front.y + front.w + (entry.back.foot - entry.front.foot) * unit - back.w
 		_paint.set_shader_parameter(&"back_at", back)
 
 	var room := size.x * 0.54

@@ -29,6 +29,8 @@ var back: Place
 ## Where the animals are, as a share of the screen's width, once the slice has taken
 ## it over. Below 0 they leave.
 var opened_at := 0.2
+## Size of the animals in a horizontal slice, where a wide pair has only the half beside the words.
+var row_scale := 1.0
 
 
 func _init(p_title: String, p_color: Color, p_stage: String, p_focus: float, p_opened_at: float) -> void:
@@ -42,6 +44,11 @@ func _init(p_title: String, p_color: Color, p_stage: String, p_focus: float, p_o
 func with_front(fighter: String, place: Place) -> MainMenuEntry:
 	front_fighter = fighter
 	front = place
+	return self
+
+
+func with_row_scale(value: float) -> MainMenuEntry:
+	row_scale = value
 	return self
 
 
