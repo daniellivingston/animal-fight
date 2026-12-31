@@ -78,10 +78,9 @@ func _draw() -> void:
 	var width := 0.9 if tall else 0.49
 	_word(stage, center, 0.055 if tall else 0.15, width, 31, Look.AMBER)
 	_word(_stop.rival.display_name, center, 0.157 if tall else 0.33, width, 84)
-	_word("“%s”" % _stop.line, center, 0.715 if tall else 0.51, width, 31)
 	var rules := "Lv. %d    •    %d stocks    •    %d min    •    Hazards on" % [
 			_stop.level, _stop.stocks, _stop.minutes]
-	_word(rules, center, 0.805 if tall else 0.68, width, 25, Look.AMBER, true)
+	_word(rules, center, 0.805 if tall else 0.55, width, 25, Look.AMBER, true)
 	if _story:
 		_word("Fenway Bark hosts the first World Animal Fight.", center, 0.9 if tall else 0.85, width, 22)
 		_word("Beat rivals to bring them along!", center, 0.95 if tall else 0.93, width, 22)
