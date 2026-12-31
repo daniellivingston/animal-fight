@@ -146,8 +146,12 @@ func _build_roll() -> Control:
 	_small(roll, BuildVersion.label())
 	_part(roll, "Idea and direction")
 	_line(roll, "Daniel Livingston")
-	_part(roll, "Sculpting, painting, animation and code")
-	_line(roll, "Claude")
+	_part(roll, "Character and Set Design")
+	_line(roll, "Claude Opus 5.6")
+	_part(roll, "Programming")
+	_line(roll, "Claude Opus 5.6")
+	_line(roll, "ChatGPT 6.2 Sol")
+	_line(roll, "ChatGPT 6.3 Astra")
 	_part(roll, "Starring")
 	var guests: Array[FighterData] = []
 	for data in _match.roster:
