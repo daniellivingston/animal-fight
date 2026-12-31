@@ -420,12 +420,14 @@ func _test_keyboard() -> void:
 
 	# The arrow keys belong to player 2 as soon as there is one.
 	var select := _match._select
+	_match.slots[0].kind = PlayerSlot.Kind.CPU
 	_match.slots[1].kind = PlayerSlot.Kind.CPU
 	_match.training = false
 	_match.open_select()
 	await _frames(2)
+	_check(not _match.slots[0].is_cpu() and not select._cards[0]._kind_row.visible, "Quick Match keeps P1 human even after Training")
 	_check(_does(KEY_LEFT, &"p1_left"), "alone against a CPU, they're player 1's")
-	select._next_kind(1)
+	select._cards[1]._kind_previous.pressed.emit()
 	_check(_match.slots[1].kind == PlayerSlot.Kind.HUMAN and _does(KEY_A, &"p1_left") and not _does(KEY_LEFT, &"p1_left"), "with two people, player 1 has WASD")
 	_check_no_shared_keys()
 	await _start()
@@ -651,9 +653,17 @@ func _test_strip(select: SelectScreen) -> void:
 	_check(_focused() == select._random, "random is left of the first fighter")
 	await _press(&"p1_right")
 	await _press(&"p1_up")
-	_check(_focused() == select._cards[0]._kind, "who plays is above")
+	_check(_focused() == select._cards[0]._tag, "the P1 tag is above the roster")
 	await _press(&"p1_up")
 	_check(_focused() == select._back, "and the way back above that")
+	select._fighter_tiles[4].grab_focus()
+	await _press(&"p1_up")
+	_check(_focused() == select._cards[1]._kind, "the P2 selector is above the roster")
+	await _press(&"p1_left")
+	_check(_focused() == select._cards[1]._kind_previous, "the previous option has its own button")
+	await _press(&"p1_right")
+	await _press(&"p1_right")
+	_check(_focused() == select._cards[1]._kind_next, "the next option has its own button")
 	select._fighter_tiles[7].grab_focus()
 	await _press(&"p1_right")
 	_check(_focused() == select._next, "the last one leads to the button that goes on")
@@ -752,12 +762,17 @@ func _test_training() -> void:
 	_match.slots[1].kind = PlayerSlot.Kind.CPU
 	_match.slots[1].cpu_mode = CpuController.Mode.STAND
 	select._refresh()
+	select._cards[0]._kind_next.pressed.emit()
+	_check(_match.slots[0].is_cpu(), "Training still allows a P1 CPU")
+	select._cards[0]._kind_previous.pressed.emit()
 	_check(select._cards[1]._kind.text == "Dummy", "training offers a dummy")
-	select._next_kind(1)
+	select._cards[1]._kind_next.pressed.emit()
 	_check(_match.slots[1].kind == PlayerSlot.Kind.HUMAN, "or a human")
-	select._next_kind(1)
+	select._cards[1]._kind_previous.pressed.emit()
+	_check(select._cards[1]._kind.text == "Dummy", "previous wraps from Human to Dummy")
+	select._cards[1]._kind_previous.pressed.emit()
 	_check(select._cards[1]._kind.text == "CPU", "or a CPU that fights")
-	select._next_kind(1)
+	select._cards[1]._kind_next.pressed.emit()
 	select._go_on()
 	select._go_on()
 	_check(_match.training, "it starts training")

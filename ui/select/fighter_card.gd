@@ -6,7 +6,7 @@ extends Control
 
 ## Clicked or tapped: this side wants to choose.
 signal picked
-signal kind_pressed
+signal kind_stepped(by: int)
 signal level_stepped(by: int)
 
 const _NAME_SIZE := 58
@@ -20,7 +20,10 @@ const _BAR_AFTER := 0.045
 var side := 0
 var _words: LeanBox
 var _tag := Button.new()
+var _kind_row := HBoxContainer.new()
+var _kind_previous: Button
 var _kind: Button
+var _kind_next: Button
 var _level := Stepper.new(46.0, 42.0)
 var _animal_view := LivingAnimal.new()
 var _stand := Control.new()
@@ -65,7 +68,7 @@ func show_fighter(data: FighterData, rating: PackedFloat32Array, recruit_at := "
 
 ## Where a stick arrives from the roster.
 func first_button() -> Control:
-	return _kind
+	return _kind if _kind_row.visible and not _kind.disabled else _tag
 
 
 ## The one shown was chosen, and it's flattered.
@@ -89,11 +92,13 @@ func show_turn(now: bool, later: bool) -> void:
 	_refresh_tag()
 
 
-## Who plays this side: "Human", "CPU" or "Dummy", and the CPU's level (0 hides it).
-func show_player(player_name: String, kind: String, level: int) -> void:
+## Who plays this side: "Human", "CPU" or "Dummy". An empty kind hides the selector; level 0 hides the level.
+func show_player(player_name: String, kind: String, level: int, can_step: bool) -> void:
 	_player_name = player_name
 	_kind.text = kind
-	_kind.visible = not kind.is_empty()
+	_kind_row.visible = not kind.is_empty()
+	for button: Button in [_kind_previous, _kind, _kind_next]:
+		button.disabled = not can_step
 	_level.visible = level > 0
 	_level.show_value("Lv %d" % level, PlayerSlot.level_color(level).lightened(0.45))
 	_refresh_tag()
@@ -117,15 +122,27 @@ func _build_words() -> Control:
 	_tag.add_theme_font_size_override(&"font_size", 24)
 	_tag.custom_minimum_size = Vector2(58.0, 52.0)
 	_tag.pressed.connect(func() -> void: picked.emit())
-	_kind = Look.button("", func() -> void: kind_pressed.emit(), false, 22)
-	_kind.custom_minimum_size.y = 52.0
+	_kind_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kind_row.add_theme_constant_override(&"separation", 3)
+	_kind_previous = Look.button("<", func() -> void: kind_stepped.emit(-1))
+	_kind = Look.button("", func() -> void: kind_stepped.emit(1), false, 22)
+	_kind.custom_minimum_size.x = 106.0
+	_kind_next = Look.button(">", func() -> void: kind_stepped.emit(1))
+	for button: Button in [_kind_previous, _kind, _kind_next]:
+		_kind_row.add_child(button)
+	_kind.focus_neighbor_left = _kind.get_path_to(_kind_previous)
+	_kind.focus_neighbor_right = _kind.get_path_to(_kind_next)
+	_kind_previous.focus_neighbor_right = _kind_previous.get_path_to(_kind)
+	_kind_next.focus_neighbor_left = _kind_next.get_path_to(_kind)
 	_level.stepped.connect(func(by: int) -> void: level_stepped.emit(by))
-	var parts: Array[Control] = [_tag, _kind, _level]
+	var parts: Array[Control] = [_tag, _kind_row]
 	if side == 1:
 		parts.reverse()
 		row.alignment = BoxContainer.ALIGNMENT_END
 	for part in parts:
 		row.add_child(part)
+	_level.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if side == 0 else Control.SIZE_SHRINK_END
+	column.add_child(_level)
 	column.add_child(_space)
 	_space.item_rect_changed.connect(_place_stand)
 	_name = Look.title("", _NAME_SIZE, Look.CREAM, 14)
@@ -161,7 +178,7 @@ func _lay_out() -> void:
 	var screen := get_viewport_rect().size
 	_portrait = screen.y > screen.x
 	_words.lean = 0.0 if _portrait else Look.LEAN
-	for control: Control in [_tag, _kind, _level]:
+	for control: Control in [_tag, _kind_previous, _kind, _kind_next, _level]:
 		control.custom_minimum_size.y = 70.0 if _portrait else 52.0
 	for label: Label in [_name, _animal]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _portrait else (HORIZONTAL_ALIGNMENT_LEFT if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT)

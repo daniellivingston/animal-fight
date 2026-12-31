@@ -110,6 +110,8 @@ func open(p_mode: Mode, p_page: Page = Page.FIGHTERS, p_can_go_back: bool = fals
 	_stage_preview = -1
 	_active = 0
 	_second_cursor = _match.slots[1].character
+	if mode == Mode.FIGHT:
+		_match.slots[0].kind = PlayerSlot.Kind.HUMAN
 	if _match.slots[1].kind == PlayerSlot.Kind.HUMAN and not _can_be_two():
 		_match.slots[1].kind = PlayerSlot.Kind.CPU
 	_backdrop.paint(_ground(0), _ground(1), _split(), 0.0)
@@ -334,19 +336,23 @@ func _on_stage_pressed(index: int) -> void:
 
 ## Who plays a side: humans need controls of their own, so on a touch screen the
 ## second player is a CPU unless there's a gamepad.
-func _next_kind(side: int) -> void:
+func _step_kind(by: int, side: int) -> void:
+	if not _can_choose_kind(side):
+		return
 	var slot := _match.slots[side]
 	var options: Array[Array] = [[PlayerSlot.Kind.HUMAN, CpuController.Mode.FIGHT], [PlayerSlot.Kind.CPU, CpuController.Mode.FIGHT]]
 	if mode == Mode.TRAINING and side == 1:
 		options.append([PlayerSlot.Kind.CPU, _DUMMY])
 	if side == 1 and not _can_be_two():
 		options.pop_front()
+	if options.size() == 1 and slot.is_cpu():
+		return
 	var now := -1
 	for i in options.size():
 		if options[i][0] == slot.kind and (slot.kind == PlayerSlot.Kind.HUMAN or options[i][1] == slot.mode(mode == Mode.TRAINING) \
 				or options[i][1] == _DUMMY and slot.mode(mode == Mode.TRAINING) != CpuController.Mode.FIGHT):
 			now = i
-	var next := options[(now + 1) % options.size()]
+	var next := options[posmod(now + by if now >= 0 else (0 if by > 0 else -1), options.size())]
 	slot.kind = next[0]
 	if mode == Mode.TRAINING:
 		slot.cpu_mode = next[1]
@@ -355,6 +361,11 @@ func _next_kind(side: int) -> void:
 	_match.refresh_keyboard()
 	_reset_inputs()
 	_refresh()
+	_link_tiles()
+
+
+func _can_choose_kind(side: int) -> bool:
+	return mode == Mode.TRAINING or (mode == Mode.FIGHT and side == 1)
 
 
 static func _can_be_two() -> bool:
@@ -450,8 +461,10 @@ func _refresh() -> void:
 		var kind := "Human"
 		if slot.is_cpu():
 			kind = "CPU" if slot.mode(training) == CpuController.Mode.FIGHT else "Dummy"
-		card.show_player(_player_name(side), kind if _sides() == 2 else "",
-				slot.cpu_level if kind == "CPU" and _sides() == 2 else 0)
+		var choose_kind := _can_choose_kind(side)
+		var can_step := training or _can_be_two() or not slot.is_cpu()
+		card.show_player(_player_name(side), kind if choose_kind else "",
+				slot.cpu_level if kind == "CPU" and choose_kind else 0, can_step)
 		_pair_tiles[side].show_picture(_match.roster[slot.character].head, _match.roster[slot.character].color)
 		_pair_tiles[side].tags[side] = _player_name(side) if kind == "Human" else kind
 		_pair_tiles[side].refresh()
@@ -574,7 +587,8 @@ func _build() -> void:
 	_build_bar()
 	GameInput.device_changed.connect(func(_device: GameInput.Device) -> void:
 		if visible:
-			_refresh())
+			_refresh()
+			_link_tiles())
 
 
 ## Darkens the screen between two heights, where text stands.
@@ -613,7 +627,7 @@ func _build_fighters() -> void:
 	for side in 2:
 		var card := _cards[side]
 		card.picked.connect(_activate.bind(side))
-		card.kind_pressed.connect(_next_kind.bind(side))
+		card.kind_stepped.connect(_step_kind.bind(side))
 		card.level_stepped.connect(_step_level.bind(side))
 		_area.add_child(card)
 	for i in _match.roster.size():
@@ -695,7 +709,8 @@ func _link_tiles() -> void:
 			if i >= columns:
 				_link(tiles[i], SIDE_TOP, tiles[i - columns])
 			elif tiles == _fighter_tiles:
-				_link(tiles[i], SIDE_TOP, _cards[0 if column < columns / 2 else 1].first_button())
+				var side := 0 if _sides() == 1 or column < columns / 2 else 1
+				_link(tiles[i], SIDE_TOP, _cards[side].first_button())
 			if i + columns < tiles.size():
 				_link(tiles[i], SIDE_BOTTOM, tiles[i + columns])
 
