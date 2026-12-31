@@ -1338,6 +1338,7 @@ func _test_journey() -> void:
 	await _enter()
 	var page := _match._page as JourneyScreen
 	_check(page != null and page._story, "Campaign tells its story")
+	_check(page._unlock_count.text == "7/16", "unlock badge starts with the seven starters")
 	await _press(&"p1_down")
 	_check(_focused() == page._target, "down on a single row stays on the current fight")
 	await _press(&"p1_right")
@@ -1347,6 +1348,9 @@ func _test_journey() -> void:
 	get_window().size = Vector2i(390, 844)
 	await _frames(12)
 	_check(page._grid.columns == 3 and page._preview == page._grid.get_child(1), "rotation keeps rival preview")
+	var badge := page._unlock_badge.get_global_rect()
+	_check(get_viewport().get_visible_rect().encloses(badge) and badge.position.y >= page._back.get_global_rect().end.y,
+			"unlock badge fits below the portrait header")
 	_check(page._action.get_global_rect().end.y < page._grid.get_global_rect().position.y, "action clears the route")
 	await _tap(page._action)
 	_check(page._on_map and page._preview == page._target, "locked preview returns to current fight")
@@ -1357,6 +1361,7 @@ func _test_journey() -> void:
 	get_window().size = original
 	await _frames(24)
 	_check(page._grid.columns == 9, "route fits one row in landscape")
+	_check(page._unlock_badge.get_parent() == page._heading.get_parent(), "unlock badge returns to the landscape header")
 	page._target.grab_focus()
 	for down: bool in [true, false]:
 		var button := InputEventJoypadButton.new()
@@ -1425,6 +1430,7 @@ func _test_journey() -> void:
 		await _tap(_match._results._rematch)
 	page = _match._page as JourneyScreen
 	_check(page._heading.text == "World Champions" and page._grid.get_child_count() == 16, "ending")
+	_check(page._unlock_count.text == "16/16", "unlock badge counts the full roster after the final win")
 	await _tap(page._back)
 	_match.progress = JourneyProgress.new()
 	_match.online.is_host = true
