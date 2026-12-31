@@ -1,4 +1,4 @@
-"""Kick Drum: frame data and performance. All percussion: the beak keeps time, the feet are the point."""
+"""Cassowary: frame data and performance. All percussion: the beak keeps time, the feet are the point."""
 from rig import Rig
 from common import *
 LIMBS = {f'f{q}': dict(chain=[f'thigh{q}',f'shin{q}',f'hock{q}',f'foot{q}'], pole=(1,.3,.1), hock=True) for q in 'RL'}

@@ -110,7 +110,7 @@ func _show(index: int) -> void:
 		_tiles[i].refresh()
 	_stage.show_fighter(data, _match.roster[(index + 1) % _match.roster.size()])
 	_name.text = data.display_name
-	_latin.text = "%s · %s" % [data.kind(), data.latin_name]
+	_latin.text = "%s · %s" % [data.kind(), data.latin_name] if data.is_guest() else data.latin_name
 	var width := _latin.get_theme_font(&"font").get_string_size(_latin.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	_latin.add_theme_font_size_override(&"font_size", floori(18.0 * minf(1.0, (_PANEL - 2.0 * _PADDING - 4.0) / maxf(width, 1.0))))
 	_style.text = data.style()
@@ -159,7 +159,7 @@ func _build_heads() -> Control:
 		var data := _match.roster[i]
 		var tile := ChoiceTile.new(data.head, data.color)
 		tile.custom_minimum_size = Vector2(68.0, 68.0)
-		tile.tooltip_text = data.menu_name()
+		tile.tooltip_text = data.display_name
 		tile.pressed.connect(_show.bind(i))
 		# Walking over the heads turns the pages.
 		tile.focus_entered.connect(func() -> void:

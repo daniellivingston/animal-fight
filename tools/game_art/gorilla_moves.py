@@ -1,4 +1,4 @@
-"""Silver Lining: frame data and performance. Move frame f plays at animation frame f."""
+"""Silverback Gorilla: frame data and performance. Move frame f plays at animation frame f."""
 import numpy as np
 from rig import Rig
 S, C = lambda t: float(np.sin(2*np.pi*t)), lambda t: float(np.cos(2*np.pi*t))

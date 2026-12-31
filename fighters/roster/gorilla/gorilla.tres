@@ -47,9 +47,9 @@ air_dodge_speed = 2.35
 
 [resource]
 script = ExtResource("data")
-display_name = "Silver Lining"
+display_name = "Silverback Gorilla"
 species = "Gorilla"
-description = "Gorilla. Grappler: long arms, armfuls of throws and an overhead smash that ends stocks. Heavy, but slow to start and easy to juggle."
+description = "Silverback gorilla. Grappler: long arms, armfuls of throws and an overhead smash that ends stocks. Heavy, but slow to start and easy to juggle."
 latin_name = "Gorilla gorilla"
 home = "Rainforests of Central Africa"
 wild_note = "Beats its chest with cupped hands, not fists, and the sound carries about a kilometre. Builds itself a fresh bed of leaves nearly every evening."

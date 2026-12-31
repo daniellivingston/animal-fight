@@ -155,10 +155,10 @@ func _build_roll() -> Control:
 	_part(roll, "Starring")
 	var guests: Array[FighterData] = []
 	for data in _match.roster:
-		if data.species == data.display_name:
+		if data.is_guest():
 			guests.append(data)
 		else:
-			_line(roll, "%s as %s" % [_article(data.species), data.display_name], 24)
+			_line(roll, data.display_name, 24)
 	_part(roll, "Guest stars")
 	for data in guests:
 		_line(roll, data.display_name, 24)
@@ -178,10 +178,6 @@ func _build_roll() -> Control:
 	_line(roll, "(by Claude)", 24)
 	roll.add_child(_space(150.0))
 	return roll
-
-
-static func _article(species: String) -> String:
-	return ("An " if species.left(1) in "AEIOU" else "A ") + species.to_lower()
 
 
 static func _part(roll: Control, title: String) -> void:

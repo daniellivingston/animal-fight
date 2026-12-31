@@ -1,4 +1,4 @@
-"""Moot Point: frame data and performance. Everything he has to say, he says with the horn."""
+"""Black Rhino: frame data and performance. Everything he has to say, he says with the horn."""
 from kin import *
 import tiger_moves as T
 from tiger_moves import R, L, H, FR, FL, F2, AIR, LIMBS

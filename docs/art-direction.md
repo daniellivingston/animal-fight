@@ -19,22 +19,24 @@
 
 ## Cast
 
+The animals are called what they are, with no nicknames: only the guests have names of their own.
+
 Heights are of the concept pose, in Smash units (10 = 1 m). In-game stats: [fighter-stats.md](fighter-stats.md#the-roster).
 
-| Fighter | Name | Role | Weight | Height | Mark |
-|---|---|---|---|---|---|
-| Gorilla | Silver Lining | Grappler | 118 | 19.5 | Scarred, cocked brow |
-| Tiger | Symmetry | Rushdown | 100 | 14 | Scar through the cheek stripes |
-| Chimpanzee | Shenanigan | Trickster | 82 | 17.5 (arm raised) | Torn ear |
-| Puma | Hush | Hit and run | 87 | 13 | Claw rake on the shoulder |
-| Grizzly bear | Overbear | Bruiser | 122 | 23 (reared) | Claw scars down both shoulders |
-| Golden eagle | Talon Show | Flyer | 74 | 21 (wings raised) | Missing flight feather |
-| Saltwater crocodile | Snap Judgment | Trapper | 110 | 11.5 | Gap where a tooth was knocked out |
-| Black rhino | Moot Point | Super-heavy | 127 | 18.5 | Snapped second horn, oxpecker |
-| Red kangaroo | Jab Hopkins | Boxer | 96 | 22 | Notched ear, chest scar |
-| King cobra | Hoodwink | Zoner | 80 | 17 | One band broken on top |
-| Wolverine | Short Fuse | Berserker | 79 | 10.5 | Blond mask and blaze |
-| Cassowary | Kick Drum | Kicker | 92 | 21 | Chipped casque |
+| Fighter | Role | Weight | Height | Mark |
+|---|---|---|---|---|
+| Silverback gorilla | Grappler | 118 | 19.5 | Scarred, cocked brow |
+| Tiger | Rushdown | 100 | 14 | Scar through the cheek stripes |
+| Chimpanzee | Trickster | 82 | 17.5 (arm raised) | Torn ear |
+| Puma | Hit and run | 87 | 13 | Claw rake on the shoulder |
+| Grizzly bear | Bruiser | 122 | 23 (reared) | Claw scars down both shoulders |
+| Golden eagle | Flyer | 74 | 21 (wings raised) | Missing flight feather |
+| Saltwater crocodile | Trapper | 110 | 11.5 | Gap where a tooth was knocked out |
+| Black rhino | Super-heavy | 127 | 18.5 | Snapped second horn, oxpecker |
+| Red kangaroo | Boxer | 96 | 22 | Notched ear, chest scar |
+| King cobra | Zoner | 80 | 17 | One band broken on top |
+| Wolverine | Berserker | 79 | 10.5 | Blond mask and blaze |
+| Cassowary | Kicker | 92 | 21 | Chipped casque |
 
 ### Guests
 

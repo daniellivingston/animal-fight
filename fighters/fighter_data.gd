@@ -3,8 +3,9 @@ extends Resource
 ## Everything that makes one character: name, look, stats and moves. Add a
 ## character by making a new FighterData (see fighters/roster/).
 
+## The animal's common name in full, or the name of a guest.
 @export var display_name := ""
-## What animal it is, for menus.
+## The animal in one word.
 @export var species := ""
 ## One line describing how the character plays, shown in menus.
 @export_multiline var description := ""
@@ -41,6 +42,6 @@ func style() -> String:
 	return description.trim_prefix(kind() + ". ")
 
 
-## How it's listed in menus: the names are puns, so the animal comes first.
-func menu_name() -> String:
-	return "%s · %s" % [species, display_name] if species and species != display_name else display_name
+## Whether it's a guest with a name of its own, and not just called what it is.
+func is_guest() -> bool:
+	return display_name.to_lower() != kind().to_lower()
