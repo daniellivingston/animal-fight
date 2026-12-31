@@ -208,6 +208,7 @@ func _run() -> void:
 		_test_stick_thresholds,
 		_test_stick_sources,
 		_test_roster,
+		_test_journey,
 		_test_font_has_every_character,
 		_test_short_hop_airtime,
 		_test_soft_platforms,
@@ -5553,3 +5554,33 @@ func _test_serengeti_herd_replay() -> void:
 		_check(hazard.danger_zones().is_empty() and not animal.visible and not hazard.dust_left.visible and not hazard.dust_right.visible
 				and not hazard.dust_packs[0].visible and not hazard.dust_packs[1].visible, "hazards off hides the stampede and its warning")
 		world.free()
+
+
+func _test_journey() -> void:
+	var progress := JourneyProgress.new()
+	var route := JourneyProgress.DATA
+	var roster := _load_roster()
+	var remaining := roster.duplicate()
+	var places := _load_stages()
+	_check(route.starters.size() == 7 and route.fights.size() == 9, "seven starters and nine stops")
+	for animal in route.starters:
+		_check(progress.is_unlocked(animal) and animal in remaining, "unique starter")
+		remaining.erase(animal)
+	for stop in route.fights:
+		_check(stop.stage in places and stop.rival in remaining, "unique place and rival")
+		places.erase(stop.stage)
+		remaining.erase(stop.rival)
+		_check(not progress.is_unlocked(stop.rival) and progress.recruit(stop), "first win")
+		_check(progress.is_unlocked(stop.rival) and not progress.recruit(stop), "replay")
+	_check(places.is_empty() and remaining.is_empty(), "whole roster and every stage")
+	progress.last = route.fights.back().rival
+	var config := ConfigFile.new()
+	progress.save(config)
+	progress.load_from(config, roster)
+	_check(progress.wins.size() == 9 and progress.last == route.fights.back().rival, "progress round trip")
+	config.set_value("journey", "wins", ["unknown", "rhino", "rhino", "huss"])
+	progress.load_from(config, roster)
+	_check(progress.wins.size() == 1 and progress.last in route.starters, "no skipped stops or locked picks")
+	config.set_value("journey", "wins", 42)
+	progress.load_from(config, roster)
+	_check(progress.wins.is_empty(), "malformed wins")

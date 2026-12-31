@@ -1,0 +1,116 @@
+[gd_resource type="Resource" script_class="JourneyData" format=3]
+
+[ext_resource type="Script" path="res://journey/journey_data.gd" id="data"]
+[ext_resource type="Script" path="res://journey/journey_fight.gd" id="fight"]
+[ext_resource type="Script" path="res://fighters/fighter_data.gd" id="animal"]
+[ext_resource type="Resource" path="res://fighters/roster/tiger/tiger.tres" id="tiger"]
+[ext_resource type="Resource" path="res://fighters/roster/kangaroo/kangaroo.tres" id="kangaroo"]
+[ext_resource type="Resource" path="res://fighters/roster/chimp/chimp.tres" id="chimp"]
+[ext_resource type="Resource" path="res://fighters/roster/gorilla/gorilla.tres" id="gorilla"]
+[ext_resource type="Resource" path="res://fighters/roster/cassowary/cassowary.tres" id="cassowary"]
+[ext_resource type="Resource" path="res://fighters/roster/sammy/sammy.tres" id="sammy"]
+[ext_resource type="Resource" path="res://fighters/roster/toast/toast.tres" id="toast"]
+[ext_resource type="Resource" path="res://fighters/roster/rhino/rhino.tres" id="rhino"]
+[ext_resource type="Resource" path="res://fighters/roster/gnocci/gnocci.tres" id="gnocci"]
+[ext_resource type="Resource" path="res://fighters/roster/croc/croc.tres" id="croc"]
+[ext_resource type="Resource" path="res://fighters/roster/eagle/eagle.tres" id="eagle"]
+[ext_resource type="Resource" path="res://fighters/roster/cobra/cobra.tres" id="cobra"]
+[ext_resource type="Resource" path="res://fighters/roster/wolverine/wolverine.tres" id="wolverine"]
+[ext_resource type="Resource" path="res://fighters/roster/grizzly/grizzly.tres" id="grizzly"]
+[ext_resource type="Resource" path="res://fighters/roster/puma/puma.tres" id="puma"]
+[ext_resource type="Resource" path="res://fighters/roster/huss/huss.tres" id="huss"]
+[ext_resource type="Resource" path="res://stages/serengeti/serengeti.tres" id="serengeti"]
+[ext_resource type="Resource" path="res://stages/tokyo/tokyo.tres" id="tokyo"]
+[ext_resource type="Resource" path="res://stages/outback/outback.tres" id="outback"]
+[ext_resource type="Resource" path="res://stages/himalaya/himalaya.tres" id="himalaya"]
+[ext_resource type="Resource" path="res://stages/angkor/angkor.tres" id="angkor"]
+[ext_resource type="Resource" path="res://stages/arctic/arctic.tres" id="arctic"]
+[ext_resource type="Resource" path="res://stages/yellowstone/yellowstone.tres" id="yellowstone"]
+[ext_resource type="Resource" path="res://stages/amazon/amazon.tres" id="amazon"]
+[ext_resource type="Resource" path="res://stages/fenway/fenway.tres" id="fenway"]
+
+[sub_resource type="Resource" id="stop0"]
+script = ExtResource("fight")
+stage = ExtResource("serengeti")
+rival = ExtResource("rhino")
+level = 1
+stocks = 2
+minutes = 5
+line = "Let me get straight to the point."
+
+[sub_resource type="Resource" id="stop1"]
+script = ExtResource("fight")
+stage = ExtResource("tokyo")
+rival = ExtResource("gnocci")
+level = 2
+stocks = 2
+minutes = 5
+line = "One moment. I'm finishing my espresso."
+
+[sub_resource type="Resource" id="stop2"]
+script = ExtResource("fight")
+stage = ExtResource("outback")
+rival = ExtResource("croc")
+level = 3
+stocks = 2
+minutes = 5
+line = "Court is now in session."
+
+[sub_resource type="Resource" id="stop3"]
+script = ExtResource("fight")
+stage = ExtResource("himalaya")
+rival = ExtResource("eagle")
+level = 3
+stocks = 2
+minutes = 5
+line = "You're standing on my stage."
+
+[sub_resource type="Resource" id="stop4"]
+script = ExtResource("fight")
+stage = ExtResource("angkor")
+rival = ExtResource("cobra")
+level = 4
+stocks = 3
+minutes = 7
+line = "Closer. I don't bite. Much."
+
+[sub_resource type="Resource" id="stop5"]
+script = ExtResource("fight")
+stage = ExtResource("arctic")
+rival = ExtResource("wolverine")
+level = 5
+stocks = 3
+minutes = 7
+line = "WHAT are you looking at?"
+
+[sub_resource type="Resource" id="stop6"]
+script = ExtResource("fight")
+stage = ExtResource("yellowstone")
+rival = ExtResource("grizzly")
+level = 5
+stocks = 3
+minutes = 7
+line = "You woke me up for this?"
+
+[sub_resource type="Resource" id="stop7"]
+script = ExtResource("fight")
+stage = ExtResource("amazon")
+rival = ExtResource("puma")
+level = 6
+stocks = 3
+minutes = 7
+line = "You didn't hear me arrive, did you?"
+
+[sub_resource type="Resource" id="stop8"]
+script = ExtResource("fight")
+stage = ExtResource("fenway")
+rival = ExtResource("huss")
+level = 7
+stocks = 3
+minutes = 7
+line = "Guess how many of you I've beaten."
+
+[resource]
+script = ExtResource("data")
+starters = Array[ExtResource("animal")]([ExtResource("tiger"), ExtResource("kangaroo"), ExtResource("chimp"), ExtResource("gorilla"), ExtResource("cassowary"), ExtResource("sammy"), ExtResource("toast")])
+fights = Array[ExtResource("fight")]([SubResource("stop0"), SubResource("stop1"), SubResource("stop2"), SubResource("stop3"), SubResource("stop4"), SubResource("stop5"), SubResource("stop6"), SubResource("stop7"), SubResource("stop8")])

@@ -50,13 +50,14 @@ func _init(p_side: int) -> void:
 
 
 ## Shows [param data], who hops in if it's somebody else, and its [param rating] (see [FighterRating]).
-func show_fighter(data: FighterData, rating: PackedFloat32Array) -> void:
+func show_fighter(data: FighterData, rating: PackedFloat32Array, recruit_at := "") -> void:
+	var note := "Beat it in Campaign: " + recruit_at if recruit_at else data.kind() if data.is_guest() else ""
+	_write(_animal, note, _KIND_SIZE)
+	_animal.visible = not note.is_empty()
 	if data == _shown:
 		return
 	_shown = data
 	_write(_name, data.display_name, 42 if _portrait else _NAME_SIZE)
-	_write(_animal, data.kind() if data.is_guest() else "", _KIND_SIZE)
-	_animal.visible = data.is_guest()
 	for i in _bars.size():
 		_bars[i].show_value(rating[i], data.color.lightened(0.12), i * _BAR_AFTER)
 	_animal_view.show_animal(data)

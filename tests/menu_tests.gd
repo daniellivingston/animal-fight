@@ -16,7 +16,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Match.settings_path = _settings
 	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
-			_test_touch, _test_online_choices, _test_settings, _test_portrait]
+			_test_touch, _test_online_choices, _test_settings, _test_portrait, _test_journey, _test_locks]
 	var shard := _shard()
 	for i in tests.size():
 		if i % shard.y != shard.x - 1:
@@ -25,10 +25,13 @@ func _ready() -> void:
 		DirAccess.remove_absolute(_settings)
 		_match = (load("res://match/match.tscn") as PackedScene).instantiate() as Match
 		add_child(_match)
+		if test not in [_test_journey, _test_locks]:
+			for stop in JourneyProgress.DATA.fights:
+				_match.progress.recruit(stop)
 		await _frames(3)
 		print("%s" % test.get_method())
 		if test != _test_title and test != _test_portrait:
-			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits"])
+			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits", "_test_journey"])
 		await test.call()
 		_match.queue_free()
 		get_tree().paused = false
@@ -50,13 +53,13 @@ func _test_title() -> void:
 	_check(_match._title == title and not title.is_playing(), "the first button only skips the intro")
 	await _press(&"toggle_hitboxes")
 	_check(_match._title == null and _match._menu.is_active() and not _match._select.visible, "the next one leads to the main menu")
-	_check(_match._menu.entry == MainMenu.Entry.FIGHT, "and does nothing else there")
+	_check(_match._menu.entry == MainMenu.Entry.CAMPAIGN, "and does nothing else there")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
 	_check(_title_count() == 0, "then the title is gone")
 	await _press(&"p1_special")
 	_check(_match._title != null and not _match._title.is_playing() and not _match._menu.is_open(), "back leads to it again, without the intro")
 	await _click(Vector2(40.0, 40.0), false)
-	_check(_match._title == null and _match._menu.is_active() and _match._menu.entry == MainMenu.Entry.FIGHT, "a click starts too")
+	_check(_match._title == null and _match._menu.is_active() and _match._menu.entry == MainMenu.Entry.CAMPAIGN, "a click starts too")
 	_match.open_title(true)
 	await _frames(2)
 	await _click(Vector2(40.0, 40.0), true)
@@ -83,6 +86,17 @@ func _test_main_menu() -> void:
 	await _press(&"p1_left")
 	_check(menu.entry == MainMenu.Entry.CREDITS, "it goes around")
 	await _press(&"ui_right")
+	_check(menu.entry == MainMenu.Entry.CAMPAIGN, "to the campaign, which comes first")
+	await _press(&"p1_right")
+	await _enter_fights()
+	_check(menu.is_active() and menu.entry == MainMenu.Entry.QUICK_MATCH and not _match._select.visible, "fight offers a quick match first")
+	_check(menu._back.is_visible_in_tree() and not menu._logo.visible, "with a way back")
+	await _press(&"p1_left")
+	_check(menu.entry == MainMenu.Entry.ONLINE, "these go around too")
+	await _press(&"p1_special")
+	await _until(menu.is_active, 1.0)
+	_check(menu.is_active() and menu.entry == MainMenu.Entry.FIGHT and _match._title == null, "back leads to the main row")
+	await _enter_fights()
 	await _press(&"p1_right")
 	_check(menu.entry == MainMenu.Entry.TRAINING, "with the stick and the arrow keys")
 	await _press(&"p1_down")
@@ -95,10 +109,10 @@ func _test_main_menu() -> void:
 	_check(menu.entry == MainMenu.Entry.TRAINING, "where it was")
 	await _press(&"p1_left")
 	await _enter()
-	_check(_match._select.is_active() and _match._select.mode == SelectScreen.Mode.FIGHT, "fight chooses them for a fight")
+	_check(_match._select.is_active() and _match._select.mode == SelectScreen.Mode.FIGHT, "a quick match chooses them for a fight")
 	await _press(&"ui_cancel")
 	await _until(menu.is_active, 1.0)
-	_check(menu.entry == MainMenu.Entry.FIGHT, "Escape leads back too")
+	_check(menu.entry == MainMenu.Entry.QUICK_MATCH, "Escape leads back too")
 	await _press(&"p1_right")
 	await _press(&"p1_right")
 	await _enter()
@@ -107,10 +121,12 @@ func _test_main_menu() -> void:
 	await _until(menu.is_active, 1.0)
 	_check(not _match._online_menu.visible and menu.is_active() and menu.entry == MainMenu.Entry.ONLINE, "and closes again")
 	await _press(&"p1_special")
+	await _until(menu.is_active, 1.0)
+	await _press(&"p1_special")
 	_check(_match._title != null and not menu.is_open(), "back once more leads to the title")
 	await _start_game(false)
 	# A round begins while this player reads.
-	for i in 3:
+	for i in 2:
 		await _press(&"p1_right")
 	await _enter()
 	_check(_match._page is GuideScreen, "the field guide opens")
@@ -126,13 +142,13 @@ func _test_main_menu_by_touch() -> void:
 	var menu := _match._menu
 	var screen := get_viewport().get_visible_rect().size
 	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
-	for i in 6:
+	for i in menu._row:
 		_check(menu.entry_at(menu._slices[i].position + menu._slices[i].size * 0.5) == i, "slice %d is where it's drawn" % i)
 	GameInput.device = GameInput.Device.TOUCH
-	await _drag(Vector2(100.0, 400.0), Vector2(screen.x * 0.58, 400.0), true)
+	await _drag(Vector2(100.0, 400.0), Vector2(screen.x * 0.5, 400.0), true)
 	_check(menu.entry == MainMenu.Entry.GUIDE and menu.is_active(), "a finger that moves on only looks around")
 	await _frames(40)
-	await _click(menu._slices[4].position + menu._slices[4].size * 0.5, true)
+	await _click(menu._slices[MainMenu.Entry.OPTIONS].position + menu._slices[MainMenu.Entry.OPTIONS].size * 0.5, true)
 	await _until(func() -> bool: return _match._page != null, 1.0)
 	_check(menu.entry == MainMenu.Entry.OPTIONS and _match._page is OptionsScreen, "one tap goes in")
 	await _frames(2)
@@ -140,6 +156,13 @@ func _test_main_menu_by_touch() -> void:
 	await _tap(_match._page._back)
 	await _until(menu.is_active, 1.0)
 	_check(menu.is_active() and _match._page == null, "Back leaves again")
+	await _tap(menu._slices[MainMenu.Entry.FIGHT])
+	await _until(func() -> bool: return menu._row == MainMenu._FIGHTS and menu._entered >= MainMenu._ENTRANCE, 2.0)
+	for i in menu._row:
+		_check(menu.entry_at(menu._slices[i].position + menu._slices[i].size * 0.5) == i, "way to fight %d is where it's drawn" % i)
+	await _tap(menu._back)
+	await _until(menu.is_active, 1.0)
+	_check(menu.is_active() and menu.entry == MainMenu.Entry.FIGHT and not menu._back.is_visible_in_tree(), "a tap on Back leaves the ways to fight")
 
 
 func _test_guide() -> void:
@@ -623,10 +646,10 @@ func _test_portrait() -> void:
 	var menu := _match._menu
 	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
 	GameInput.device = GameInput.Device.TOUCH
-	for i in menu._slices.size():
+	for i in menu._row:
 		var tile := menu._slices[i]
 		_check(menu.entry_at(tile.position + tile.size * 0.5) == i, "portrait slice %d responds where drawn" % i)
-	await _drag(Vector2(320, 200), Vector2(320, 850), true)
+	await _drag(Vector2(320, 200), Vector2(320, 750), true)
 	_check(menu.is_active() and menu.entry == MainMenu.Entry.GUIDE, "a vertical swipe browses")
 	await _frames(40)
 	await _tap(menu._slices[MainMenu.Entry.GUIDE])
@@ -638,6 +661,13 @@ func _test_portrait() -> void:
 		await _tap(guide._back)
 	await _until(menu.is_active, 1.0)
 	menu.open(MainMenu.Entry.FIGHT)
+	await _frames(4)
+	await _enter_fights()
+	await _until(func() -> bool: return menu._entered >= MainMenu._ENTRANCE, 2.0)
+	_check(menu._back.get_global_rect().end.y < menu._edge(0), "Back clears the ways to fight in portrait")
+	for i in menu._row:
+		var tile := menu._slices[i]
+		_check(menu.entry_at(tile.position + tile.size * 0.5) == i, "portrait way to fight %d responds where drawn" % i)
 	await _frames(4)
 	await _enter()
 	var select := _match._select
@@ -855,7 +885,16 @@ func _start_game(to_select: bool = true) -> void:
 	await _press(&"p1_attack")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
 	if to_select:
+		await _press(&"p1_right")
+		await _enter_fights()
 		await _enter()
+
+
+## Goes from the main row to the ways to fight.
+func _enter_fights() -> void:
+	await _press(&"p1_attack")
+	await _until(func() -> bool: return _match._menu._row == MainMenu._FIGHTS, 1.0)
+	await _frames(3)
 
 
 ## Goes into the chosen entry of the main menu.
@@ -918,3 +957,154 @@ func _click(at: Vector2, from_touch: bool) -> void:
 		await _frames(2)
 
 #endregion
+
+
+func _test_locks() -> void:
+	var select := _match._select
+	_match.slots[1].kind = PlayerSlot.Kind.HUMAN
+	select.open(SelectScreen.Mode.FIGHT)
+	await _frames(3)
+	await _press(&"p2_right")
+	await _press(&"p2_attack")
+	_check(_match.slots[1].character == 1 and not select._chosen[1], "second cursor cannot pick Puma")
+	select._fighter_tiles[3].grab_focus()
+	await _press(&"p1_attack")
+	await _tap(select._fighter_tiles[3])
+	_check(not select._chosen[0] and select._fighter_tiles[3].locked, "buttons and touch respect locks")
+	for mode: SelectScreen.Mode in [SelectScreen.Mode.FIGHT, SelectScreen.Mode.TRAINING, SelectScreen.Mode.ONLINE_FIGHTER]:
+		select.open(mode)
+		for i in 30:
+			select._choose_random()
+			for slot in _match.slots:
+				_check(_match.progress.is_unlocked(_match.roster[slot.character]), "Random respects locks")
+	_match.slots[0].character = 3
+	_match.slots[1].character = 2
+	_match.save_settings()
+	_match.load_settings()
+	_check(_match.slots[0].character == 0 and _match.slots[1].character == 1, "old locked picks replaced")
+	_match.progress.recruit(JourneyProgress.DATA.fights[0])
+	_match.save_settings()
+	_match.progress = JourneyProgress.new()
+	_match.load_settings()
+	for mode: SelectScreen.Mode in [SelectScreen.Mode.FIGHT, SelectScreen.Mode.TRAINING, SelectScreen.Mode.ONLINE_FIGHTER]:
+		select.open(mode)
+		select._pick(0, 3)
+		_check(_match.slots[0].character == 3 and not select._fighter_tiles[3].locked, "recruits survive a reload")
+	_match.start_journey(JourneyProgress.DATA.fights[1], _match.progress.last)
+	await _until(func() -> bool: return not _match._loading, 4)
+	_match.online.is_host = true
+	_match.online.characters.assign([0, 2])
+	_match.online._begin_round(1)
+	await _frames(3)
+	_check(_match.setup == null and _match.fighters[1].data == _match.roster[2], "online replaces Journey with locked opponent")
+	_match.online.leave()
+
+
+func _verdict(winner: int) -> void:
+	_match.simulation.phase = FightSimulation.Phase.OVER
+	_match.simulation.winner = winner
+	_match.simulation.phase_frame = Match.RESULTS_AFTER
+	await _frames(18)
+
+
+func _test_journey() -> void:
+	_match.hazards = false
+	_match.training = true
+	_match.stage_index = 6
+	_match.rules = MatchRules.new(4, 8)
+	await _enter()
+	var page := _match._page as JourneyScreen
+	_check(page != null and page._story, "Campaign tells its story")
+	await _press(&"p1_down")
+	_check(_focused() == page._target, "down on a single row stays on the current fight")
+	await _press(&"p1_right")
+	await _press(&"p1_attack")
+	_check(page._on_map and _focused() == page._grid.get_child(1), "locked stops only preview")
+	var original := get_window().size
+	get_window().size = Vector2i(390, 844)
+	await _frames(12)
+	_check(page._grid.columns == 3 and page._preview == page._grid.get_child(1), "rotation keeps rival preview")
+	_check(page._action.get_global_rect().end.y < page._grid.get_global_rect().position.y, "action clears the route")
+	await _tap(page._action)
+	_check(page._on_map and page._preview == page._target, "locked preview returns to current fight")
+	await _tap(page._action)
+	await _frames(20)
+	_check(not page._on_map and page._grid.columns == 4, "portrait picker opens from the action")
+	await _tap(page._back)
+	get_window().size = original
+	await _frames(24)
+	_check(page._grid.columns == 9, "route fits one row in landscape")
+	page._target.grab_focus()
+	for down: bool in [true, false]:
+		var button := InputEventJoypadButton.new()
+		button.button_index = JOY_BUTTON_A
+		button.pressed = down
+		Input.parse_input_event(button)
+		await _frames(3)
+	_check(page._grid.get_child_count() == 7, "only starters")
+	await _tap(page._action)
+	await _until(func() -> bool: return not _match._loading, 4)
+	_check(_match.stage.hazard.enabled and not _match.setup.training and _match.setup.rules.stocks == 2, "fixed campaign rules")
+	_match._pause_menu.open()
+	await _frames(4)
+	await _tap(_match._pause_menu._actions.get_child(4))
+	_check(_match._page is OptionsScreen, "options over Journey")
+	_match.save_settings()
+	_match._page.go_back()
+	await _frames(18)
+	await _tap(_match._pause_menu._actions.get_child(3))
+	_check(not _match._pause_menu.visible and _match.simulation.phase == FightSimulation.Phase.COUNTDOWN, "restart Journey")
+	_match.load_settings()
+	_check(_match.training and not _match.hazards and _match.rules.stocks == 4 and _match.stage_index == 6 and _match.slots[0].character == 0, "Fight survives Journey")
+	await _verdict(1)
+	await _tap(_match._results._rematch)
+	_check(_match.simulation.winner == -1 and _match.progress.wins.is_empty(), "retry costs nothing")
+	await _verdict(1)
+	await _tap(_match._results._fighters)
+	await _frames(20)
+	page = _match._page as JourneyScreen
+	await _tap(page._grid.get_child(0))
+	await _until(func() -> bool: return not _match._loading, 4)
+	_match.simulation.phase = FightSimulation.Phase.OVER
+	_match.simulation.winner = 0
+	await _frames(3)
+	_match._pause_menu.open()
+	await _frames(14)
+	await _tap(_match._pause_menu._quit)
+	_match.progress = JourneyProgress.new()
+	_match.load_settings()
+	_check(_match.progress.wins.size() == 1 and _match.progress.last == _match.roster[0], "quit before results keeps win and pick")
+	page = _match._page as JourneyScreen
+	await _frames(24)
+	await _tap(page._grid.get_child(0))
+	await _frames(22)
+	await _tap(page._target)
+	await _until(func() -> bool: return not _match._loading, 4)
+	await _verdict(0)
+	_check(_match._results._rematch.text == "Map" and not _match.first_win, "replay")
+	await _tap(_match._results._stage)
+	_check(_match.simulation.winner == -1, "fight again")
+	await _verdict(0)
+	await _tap(_match._results._rematch)
+	await _frames(24)
+	page = _match._page as JourneyScreen
+	await _tap(page._target)
+	for i in range(1, 9):
+		await _frames(24)
+		page = _match._page as JourneyScreen
+		await _tap(page._target)
+		await _until(func() -> bool: return not _match._loading, 4)
+		_check(_match.setup.stop == JourneyProgress.DATA.fights[i], "next rival")
+		await _verdict(0)
+		_check(_match.first_win and _match.progress.wins.size() == i + 1, "recruited")
+		await _tap(_match._results._rematch)
+	page = _match._page as JourneyScreen
+	_check(page._heading.text == "World Champions" and page._grid.get_child_count() == 16, "ending")
+	await _tap(page._back)
+	_match.progress = JourneyProgress.new()
+	_match.online.is_host = true
+	_match.online.characters.assign([0, 3])
+	_match.online._begin_round(1)
+	await _frames(3)
+	_check(_match._page == null and _match.setup == null and _match.fighters[1].data == _match.roster[3], "online interrupts page with locked rival")
+	_match.online.leave()

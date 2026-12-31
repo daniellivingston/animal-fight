@@ -35,6 +35,10 @@ static var settings_path := "user://settings.cfg"
 
 ## Who plays each fighter, in player order.
 var slots: Array[PlayerSlot] = []
+## Separate from the choices saved for Fight and Training.
+var setup: FightSetup
+var progress := JourneyProgress.new()
+var first_win := false
 ## Seeds every CPU's random choices (with its slot), so a match can be
 ## reproduced. New at each start and reset; shown in the training overlay.
 var match_seed := 0
@@ -147,9 +151,15 @@ func _ready() -> void:
 
 ## P1 is a human, P2 a level 3 CPU. In training it stands still, except on touch devices.
 func _default_slots() -> void:
-	slots = [PlayerSlot.new(PlayerSlot.Kind.HUMAN, 0), PlayerSlot.new(PlayerSlot.Kind.CPU, mini(1, roster.size() - 1))]
+	slots = [PlayerSlot.new(PlayerSlot.Kind.HUMAN, _starter(0)), PlayerSlot.new(PlayerSlot.Kind.CPU, _starter(1))]
 	if GameInput.device != GameInput.Device.TOUCH:
 		slots[1].cpu_mode = CpuController.Mode.STAND
+
+
+func _starter(side: int) -> int:
+	# Preserve the original Gorilla vs Tiger defaults regardless of roster order.
+	var starters := JourneyProgress.DATA.starters
+	return roster.find(starters[3 if side == 0 else 0])
 
 
 ## Whether an online fight is on (also while its connection is interrupted).
@@ -158,12 +168,14 @@ func is_online() -> bool:
 
 
 ## Starts a fight (or training) with what's chosen, behind the versus card.
-func start() -> void:
+func start(round_setup: FightSetup = null) -> void:
+	setup = round_setup if round_setup else FightSetup.new(slots, stage_index, hazards, rules, training)
+	_close_page()
 	_menu.close()
 	_select.close()
 	_results.close()
 	_loading = true
-	_versus.cover(roster[slots[0].character], roster[slots[1].character], _place_line(stage_index, _rules_now()))
+	_versus.cover(roster[setup.slots[0].character], roster[setup.slots[1].character], _place_line(setup.stage_index, setup.rules))
 	refresh_menus()
 	# The card has to be on the screen before loading the stage holds everything up.
 	for i in 2:
@@ -171,16 +183,11 @@ func start() -> void:
 	if not _loading:
 		# An online round came first.
 		return
-	_use_stage(stage_index, hazards)
-	_create_fighters(slots)
+	_use_stage(setup.stage_index, setup.hazards)
+	_create_fighters(setup.slots)
 	reset()
 	_camera.setup(stage, fighters)
 	_versus.leave()
-
-
-## What ends the fight that [method start] begins.
-func _rules_now() -> MatchRules:
-	return MatchRules.endless() if training else rules
 
 
 func _place_line(stage_at: int, by: MatchRules) -> String:
@@ -221,19 +228,20 @@ func _create_fighters(players: Array[PlayerSlot]) -> void:
 		_fighters_root.add_child(fighter)
 		fighters.append(fighter)
 		fighter.hit_taken.connect(_camera.feel_hit)
-	_hud.setup(simulation, players, training and not is_online())
+	_hud.setup(simulation, players, setup and setup.training and not is_online())
 	_closing_walls.setup(simulation)
 	_effects.setup(fighters, stage, _camera)
 
 
 ## Starts over on the same stage, with new choices by the CPUs.
 func reset() -> void:
-	_begin(_rules_now())
+	_begin(setup.rules)
 	match_seed = randi()
 	apply_controllers()
 
 
 func _begin(by: MatchRules) -> void:
+	first_win = false
 	_results_shown = false
 	_projectiles.clear()
 	simulation.begin(by)
@@ -248,14 +256,14 @@ func _begin(by: MatchRules) -> void:
 func apply_controllers() -> void:
 	ai_world.clear()
 	var next_input := 1
-	for i in mini(slots.size(), fighters.size()):
-		var slot := slots[i]
+	for i in mini(setup.slots.size(), fighters.size()):
+		var slot := setup.slots[i]
 		if slot.kind == PlayerSlot.Kind.HUMAN and next_input <= InputActions.MAX_LOCAL_PLAYERS:
 			slot.input_slot = next_input
 			next_input += 1
 			fighters[i].controller = PlayerController.new(slot.input_slot)
 		else:
-			var cpu := CpuController.new(slot.cpu_level, slot.mode(training))
+			var cpu := CpuController.new(slot.cpu_level, slot.mode(setup.training))
 			cpu.dummy_di = slot.dummy_di
 			cpu.setup(ai_world, CpuController.seed_for(match_seed, i), fighters[i].data.cpu_profile)
 			fighters[i].controller = cpu
@@ -273,6 +281,7 @@ func save_settings() -> void:
 	config.set_value("match", "rules", rules.to_byte())
 	config.set_value("match", "training", training)
 	config.set_value("match", "tap_jump", int(GameInput.tap_jump))
+	progress.save(config)
 	GameOptions.save(config)
 	config.save(settings_path)
 
@@ -283,6 +292,7 @@ func load_settings() -> void:
 	GameOptions.adopt(GameOptions.former_path(_FORMER_NAME, settings_path), settings_path)
 	if config.load(settings_path) != OK:
 		return
+	progress.load_from(config, roster)
 	GameOptions.load_from(config)
 	_touch_controls.arrange()
 	GameInput.tap_jump = clampi(config.get_value("match", "tap_jump", 0), 0, GameInput.TapJump.size() - 1) as GameInput.TapJump
@@ -298,6 +308,8 @@ func load_settings() -> void:
 		for j in roster.size():
 			if roster[j].display_name == config.get_value(section, "fighter", ""):
 				slots[i].character = j
+		if not progress.is_unlocked(roster[slots[i].character]):
+			slots[i].character = _starter(i)
 	for i in stages.size():
 		if stages[i].display_name == config.get_value("match", "stage", ""):
 			stage_index = i
@@ -307,7 +319,7 @@ func _physics_process(_delta: float) -> void:
 	if is_online():
 		_tick_online()
 		return
-	if not simulation or fighters.is_empty():
+	if _loading or not simulation or fighters.is_empty():
 		return
 	simulation.step()
 	for fighter in fighters:
@@ -367,7 +379,7 @@ func open_title(intro: bool = false) -> void:
 func _on_title_started() -> void:
 	# It fades out and frees itself.
 	_title = null
-	open_main_menu(MainMenu.Entry.FIGHT)
+	open_main_menu(MainMenu.Entry.CAMPAIGN)
 
 
 ## Shows the main menu. [param from_inside]: coming back from what's behind [param entry].
@@ -381,7 +393,9 @@ func open_main_menu(entry: MainMenu.Entry, from_inside: bool = false) -> void:
 
 func _on_menu_chosen(entry: MainMenu.Entry) -> void:
 	match entry:
-		MainMenu.Entry.FIGHT, MainMenu.Entry.TRAINING:
+		MainMenu.Entry.CAMPAIGN:
+			open_page(JourneyScreen.new())
+		MainMenu.Entry.QUICK_MATCH, MainMenu.Entry.TRAINING:
 			training = entry == MainMenu.Entry.TRAINING
 			_menu.fade()
 			open_select()
@@ -457,7 +471,7 @@ func _on_select_cancelled() -> void:
 	if _select.mode > SelectScreen.Mode.TRAINING:
 		_return_from_online_select()
 	else:
-		open_main_menu(MainMenu.Entry.TRAINING if _select.mode == SelectScreen.Mode.TRAINING else MainMenu.Entry.FIGHT, true)
+		open_main_menu(MainMenu.Entry.TRAINING if _select.mode == SelectScreen.Mode.TRAINING else MainMenu.Entry.QUICK_MATCH, true)
 
 
 func _return_from_online_select() -> void:
@@ -475,6 +489,10 @@ func _return_from_online_select() -> void:
 ## Shows the results a moment after the end.
 func _watch_end() -> void:
 	var over := simulation.is_over()
+	if over and simulation.winner == 0 and setup and setup.stop and not first_win:
+		if progress.recruit(setup.stop):
+			first_win = true
+			save_settings()
 	if over and not _results_shown and simulation.phase_frame > RESULTS_AFTER:
 		_results_shown = true
 		var tags: Array[String] = []
@@ -489,9 +507,38 @@ func _watch_end() -> void:
 		refresh_menus()
 
 
-## The same again. Online, this player's vote for it.
+## Journey never borrows the players or rules that save_settings writes.
+func start_journey(stop: JourneyFight, animal: FighterData) -> void:
+	var index := JourneyProgress.DATA.fights.find(stop)
+	if not progress.is_unlocked(animal) or index < 0 or index > progress.wins.size():
+		return
+	progress.last = animal
+	save_settings()
+	var player := PlayerSlot.new(PlayerSlot.Kind.HUMAN, roster.find(animal))
+	var cpu := PlayerSlot.new(PlayerSlot.Kind.CPU, roster.find(stop.rival))
+	cpu.cpu_level = stop.level
+	var fight := FightSetup.new([player, cpu], stages.find(stop.stage), true, MatchRules.new(stop.stocks, stop.minutes))
+	fight.stop = stop
+	start(fight)
+
+
+func open_journey(pick := -1, ending := false) -> void:
+	_pause_menu.close()
+	_results.close()
+	setup = null
+	_menu.open_inside(MainMenu.Entry.CAMPAIGN)
+	var page := JourneyScreen.new()
+	page.pick = pick
+	page.ending_view = ending
+	open_page(page)
+
+
 func rematch() -> void:
-	if is_online():
+	if setup and setup.stop and simulation.winner == 0:
+		var next := progress.wins.size()
+		var finished := next == JourneyProgress.DATA.fights.size()
+		open_journey(next if first_win and not finished else -1, first_win and finished)
+	elif is_online():
 		offer_match()
 		online.request_round(slots[0].character)
 	else:
@@ -503,7 +550,16 @@ func rematch() -> void:
 ## From the results: another fighter or stage. Online, whoever wanted another round
 ## has to say so again.
 func change_choice(page: SelectScreen.Page) -> void:
-	if is_online():
+	if setup and setup.stop:
+		if page == SelectScreen.Page.FIGHTERS:
+			open_journey(JourneyProgress.DATA.fights.find(setup.stop))
+		elif simulation.winner == 0 and not first_win:
+			_results.close()
+			reset()
+			refresh_menus()
+		else:
+			open_journey()
+	elif is_online():
 		online.withdraw_round()
 		open_online_select(page)
 	else:
@@ -524,6 +580,7 @@ func offer_match() -> void:
 
 ## Creates the fighters for an online round, for [member OnlineSession.start_round].
 func _start_online_round(characters: Array[int], local_index: int) -> FightSimulation:
+	setup = null
 	var players: Array[PlayerSlot] = []
 	for i in characters.size():
 		var kind := PlayerSlot.Kind.HUMAN if i == local_index else PlayerSlot.Kind.REMOTE
@@ -585,7 +642,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(InputActions.PAUSE):
 		_open_menu()
 	elif event.is_action_pressed(InputActions.RESET_MATCH):
-		if training and not is_online():
+		if setup and setup.training and not is_online():
 			reset()
 	elif not DebugSettings.handle_shortcut(event):
 		return

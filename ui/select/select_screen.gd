@@ -238,6 +238,9 @@ func _has_page(which: Page) -> bool:
 
 ## [param index] is the fighter for [param side].
 func _pick(side: int, index: int) -> void:
+	if not _match.progress.is_unlocked(_match.roster[index]):
+		_look_at(side, index)
+		return
 	_match.slots[side].character = index
 	_chosen[side] = true
 	_preview[side] = -1
@@ -298,7 +301,8 @@ func _choose_random() -> void:
 		var others := range(_match.stages.size()).filter(func(i: int) -> bool: return i != _match.stage_index)
 		_choose_stage(others.pick_random())
 	else:
-		_pick(0 if _has_two_cursors() else _active, randi() % _match.roster.size())
+		var choices := _match.roster.filter(_match.progress.is_unlocked)
+		_pick(0 if _has_two_cursors() else _active, _match.roster.find(choices.pick_random()))
 
 
 ## Shows stage [param index] without choosing it.
@@ -433,7 +437,9 @@ func _refresh() -> void:
 		var card := _cards[side]
 		card.visible = page == Page.FIGHTERS and side < _sides()
 		var shown := _shown(side)
-		card.show_fighter(_match.roster[shown], _ratings[shown])
+		var data := _match.roster[shown]
+		var hint := "" if _match.progress.is_unlocked(data) else JourneyProgress.DATA.stop_for(data).stage.display_name
+		card.show_fighter(data, _ratings[shown], hint)
 		var all := _chosen[0] and _chosen[1] or _sides() == 1
 		card.show_turn(not _chosen[side] if two else side == _active and not all, not two and not all and side > _active)
 		var kind := "Human"
@@ -446,6 +452,7 @@ func _refresh() -> void:
 		_pair_tiles[side].refresh()
 	for i in _fighter_tiles.size():
 		var tile := _fighter_tiles[i]
+		tile.locked = not _match.progress.is_unlocked(_match.roster[i])
 		for side in 2:
 			tile.tags[side] = _player_name(side) if side < _sides() and _match.slots[side].character == i else ""
 		tile.second_cursor = two and _second_cursor == i and not _chosen[1]
