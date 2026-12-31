@@ -68,6 +68,7 @@ small domes in those colours and lit like the body. The eyes themselves are the 
 
 The select screen uses the same model and the same two clips (`LivingAnimal`): it hops in, breathes, blinks, fidgets, shows
 off when it's chosen, and notices being poked. In the field guide, a tap makes the animal show off (`GuideStage.show_off()`).
+Gnocci mogs the camera instead, also when his page opens (`FighterData.show_off_move`).
 
 ## Limits
 

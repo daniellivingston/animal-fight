@@ -217,6 +217,17 @@ func _test_guide() -> void:
 	await _frames(4)
 	await _tap(stage)
 	_check(stage.is_showing_off() and not stage.busy, "and a tap cuts a move short")
+	for i in _match.roster.size():
+		var move := _match.roster[i].show_off_move
+		if not move:
+			continue
+		guide._show(i)
+		_check(stage.busy and stage._slot == move, "%s shows off when its page opens" % _match.roster[i].display_name)
+		await _until(func() -> bool: return not stage.busy, 5.0)
+		_check(not stage.busy, "once")
+		await _drag(middle, middle + Vector2(80.0, 0.0), true)
+		await _tap(stage)
+		_check(stage.busy and stage._slot == move and is_zero_approx(stage._goal), "and again when it's tapped, toward the camera")
 	_check(_match.simulation == null and _match.fighters.is_empty(), "none of which is a fight")
 	await _press(&"p1_special")
 	await _until(menu.is_active, 1.0)

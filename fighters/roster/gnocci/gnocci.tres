@@ -44,6 +44,7 @@ wild_note = "Cats can't taste sugar: the gene for it is broken. So the espresso 
 color = Color(0.35, 0.52, 0.86, 1)
 win_line = "Grounds for dismissal."
 trinket = &"gnocci"
+show_off_move = &"neutral_special"
 head = ExtResource("head")
 hero = ExtResource("hero")
 model_scene = ExtResource("model")

@@ -18,6 +18,9 @@ extends Resource
 @export var win_line := ""
 ## What it sees when it's dizzy, and drops when it's knocked out: a tile of [constant EffectSprites.TILES].
 @export var trinket := &""
+## The move it shows off with in the field guide, when it's opened and when it's
+## tapped. Without one it does its flourish, and only when it's tapped.
+@export var show_off_move := &""
 ## A close-up of the head, for lists.
 @export var head: Texture2D
 ## The whole animal, looking right, for the select and results screens.

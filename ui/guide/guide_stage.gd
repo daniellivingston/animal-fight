@@ -99,6 +99,8 @@ func show_fighter(data: FighterData, volunteer: FighterData) -> void:
 	_goal = _HOME
 	_stand()
 	_look = _framing()
+	if data.show_off_move:
+		show_off()
 
 
 func _make(data: FighterData) -> Fighter:
@@ -121,6 +123,11 @@ func watch(slot: StringName) -> void:
 
 ## Roars, beats its chest or whatever this animal does to impress.
 func show_off() -> void:
+	var move := _fighter.data.show_off_move
+	if move:
+		if not busy or _slot != move:
+			watch(move)
+		return
 	if is_showing_off() or _show_length() <= 0.0:
 		return
 	_stand()
