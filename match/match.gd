@@ -355,7 +355,9 @@ func refresh_menus() -> void:
 
 ## The results keep what they came with: the victory, and then nothing.
 func _choose_music() -> void:
-	if _title or _menu.is_open() or _select.visible:
+	if _title:
+		Sounds.music(Sounds.Track.TITLE)
+	elif _menu.is_open() or _select.visible:
 		Sounds.music(Sounds.Track.MENU)
 	elif not _results.visible:
 		# Behind the versus card, the stage to come isn't there yet.

@@ -9,11 +9,13 @@ Changes: cut to loops, brought to the same loudness, and compressed.
 
 The game finds the files by name (`.ogg` or `.mp3`), and a missing one is just quiet. A stage's theme is
 `stage_<its folder>`. It's heard when a fight comes to the stage; rematches there alternate it with `fight_a` and `fight_b`,
-which are also for stages without one. All but `victory` loop.
+which are also for stages without one. All but `title` and `victory` loop.
+`menu` follows when `title` is over.
 
 | File | Piece | Heard | Length | SHA-256 of the original |
 | --- | --- | --- | --- | --- |
-| `menu` | [World Vice](https://incompetech.com/music/royalty-free/mp3-royaltyfree/World%20Vice.mp3) | title, menus and select screen | 115 s | `c0bb7b57a882820ec33a121d2f139d591aa8a6a4fcad5e660714564b632c4d54` |
+| `title` | [The Whip](https://incompetech.com/music/royalty-free/mp3-royaltyfree/The%20Whip%20Theme.mp3) | title screen, and on into the menu | 24 s | `3fbed81e89b7c5e55e4dc819ae3e4721bc5db9a0265943dd245d88b19655bda4` |
+| `menu` | [World Vice](https://incompetech.com/music/royalty-free/mp3-royaltyfree/World%20Vice.mp3) | menus and select screen | 115 s | `c0bb7b57a882820ec33a121d2f139d591aa8a6a4fcad5e660714564b632c4d54` |
 | `fight_a` | [Movement Proposition](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Movement%20Proposition.mp3) | rematches | 76 s | `e3a4c4ba2118109c78bfd0e538acb04d8bd6ac2d8ddb5617e0a0bfeedec1e5d6` |
 | `fight_b` | [Dentaneosuchus Hunt](https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dentaneosuchus%20Hunt.mp3) | rematches | 76 s | `9db6b36ce1f47769a4f3b5c36c4a06981dea0e7a8fa9d44d7d30ddf180760ace` |
 | `victory` | [There It Is](https://incompetech.com/music/royalty-free/mp3-royaltyfree/There%20It%20Is.mp3) | results | 38 s | `f446e7c5452823c0e71564bb6247a899926db249ee8d88ff2839e356de8d3d18` |

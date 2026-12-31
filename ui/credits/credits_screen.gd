@@ -12,7 +12,7 @@ const _STEP := 90.0
 const _LOGO := preload("res://ui/common/logo.webp")
 ## By Kevin MacLeod, whose licence asks for his name, the titles and what was changed.
 const _MUSIC: Array[String] = [
-	"World Vice", "Movement Proposition", "Dentaneosuchus Hunt", "There It Is", "Chee Zee Jungle", "Tafi Maradi no voice",
+	"The Whip", "World Vice", "Movement Proposition", "Dentaneosuchus Hunt", "There It Is", "Chee Zee Jungle", "Tafi Maradi no voice",
 	"River of Io", "Jalandhar", "Lord of the Rangs", "Robo-Western", "Mountain Emperor", "Cyborg Ninja",
 	"Happy Happy Game Show",
 ]

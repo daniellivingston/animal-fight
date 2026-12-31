@@ -15,9 +15,10 @@ LOUDNESS = -16.0  # LUFS, all of them: the volume is the player's choice.
 QUALITY = "2"
 FADE = .03
 
-# file: (title, where it's heard, start and length of the loop in seconds, or None for all of it, once)
+# file: (title, where it's heard, start and length of the loop in seconds, or for music that is heard once how much of it, or None for all)
 MUSIC = {
-    "menu": ("World Vice", "title, menus and select screen", (4.55, 114.64)),
+    "title": ("The Whip", "title screen, and on into the menu", 24),
+    "menu": ("World Vice", "menus and select screen", (4.55, 114.64)),
     "fight_a": ("Movement Proposition", "rematches", (7.43, 76.18)),
     "fight_b": ("Dentaneosuchus Hunt", "rematches", (18.04, 75.64, True)),
     "victory": ("There It Is", "results", None),
@@ -43,7 +44,8 @@ Changes: cut to loops, brought to the same loudness, and compressed.
 
 The game finds the files by name (`.ogg` or `.mp3`), and a missing one is just quiet. A stage's theme is
 `stage_<its folder>`. It's heard when a fight comes to the stage; rematches there alternate it with `fight_a` and `fight_b`,
-which are also for stages without one. All but `victory` loop.
+which are also for stages without one. All but `title` and `victory` loop.
+`menu` follows when `title` is over.
 
 | File | Piece | Heard | Length | SHA-256 of the original |
 | --- | --- | --- | --- | --- |
@@ -100,8 +102,11 @@ def build(name, piece):
     data = fetch(piece["url"])
     x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-map", "0:a", "-ar", str(RATE), "-ac", "2", "-f", "f32le", "-"],
         input=data, capture_output=True, check=True).stdout, "<f4").reshape(-1, 2).astype(float)
-    if cut:
+    if isinstance(cut, tuple):
         x = loop(x, *cut)
+    elif cut:
+        x = x[:cut * RATE].copy()
+        x[-2 * RATE:] *= np.linspace(1, 0, 2 * RATE)[:, None]
     x *= 10 ** ((LOUDNESS - loudness(x)) / 20)
     # Few peaks are this high: round them off.
     over = np.abs(x) > .7
