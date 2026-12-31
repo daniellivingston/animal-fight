@@ -1,20 +1,27 @@
 class_name ResultsScreen
 extends CanvasLayer
-## After a fight: the winner, large, with the last word, what both of them did,
-## and what comes next. Online, the next round starts when both want it.
+## After a fight: the winner, who dances to the victory music, with the last word, what
+## both of them did, and what comes next. Online, the next round starts when both want it.
+## A new teammate in the campaign has a screen of its own after this one ([RecruitScreen]).
 
 signal rematch_pressed
 signal fighters_pressed
 signal stage_pressed
 signal leave_pressed
 
+## The name lands with the first beat: until then, the music before fades out.
+const _FIRST_BEAT := 0.4
+
 var _match: Match
 var _backdrop := PaintBackdrop.new()
+## Everything that shakes when the name hits the screen.
+var _sheet := Control.new()
 var _area := SafeArea.new()
 var _words := VBoxContainer.new()
 var _side := VBoxContainer.new()
-var _hero := TextureRect.new()
-var _name: Label
+var _winner := LivingAnimal.new()
+var _data: FighterData
+var _name := SlamWord.new(88)
 var _quip: Label
 var _fight: Label
 var _status: Label
@@ -27,6 +34,11 @@ var _leave: Button
 var _input_device := MenuInput.new(1)
 ## Whether it was taking input a frame ago.
 var _awake := false
+var _turn := 0.0
+var _shake := 0.0
+## The last beat that brought confetti.
+var _beat := -1
+var _tween: Tween
 
 
 func _ready() -> void:
@@ -46,15 +58,15 @@ func open(simulation: FightSimulation, tags: Array[String], place: String) -> vo
 	var loser := simulation.fighters[1 - simulation.winner]
 	visible = true
 	_backdrop.paint(winner.data.color, loser.data.color.darkened(0.45), 0.6, 0.0)
-	_hero.texture = winner.data.hero
-	_name.text = "%s wins" % winner.data.display_name
+	_data = winner.data
+	_name.text = "%s wins!" % winner.data.display_name
 	_quip.text = winner.data.win_line
 	var seconds := simulation.clock / Units.FRAMES_PER_SECOND
 	_fight.text = "%s, %d:%02d%s" % [place, seconds / 60, seconds % 60, ", sudden death" if simulation.sudden_death else ""]
 	_fill_table(simulation, tags)
 	var online := _match.is_online()
 	_leave.visible = online
-	_stage.visible = not online
+	_stage.visible = not online and not _match.first_win
 	_fighters.text = "Back to room" if online else "New fighters"
 	_rematch.text = "Rematch"
 	_stage.text = "New stage"
@@ -65,7 +77,6 @@ func open(simulation: FightSimulation, tags: Array[String], place: String) -> vo
 		_stage.text = "Map"
 		_rematch.text = "Try again"
 		if _match.first_win:
-			_quip.text = "%s joined your team!\nNow playable everywhere." % loser.data.display_name
 			_rematch.text = "Continue"
 		elif simulation.winner == 0:
 			_rematch.text = "Map"
@@ -73,17 +84,57 @@ func open(simulation: FightSimulation, tags: Array[String], place: String) -> vo
 	_refresh_status()
 	_configure()
 	_awake = false
-	_hero.modulate.a = 0.0
-	var tween := create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tween.tween_property(_hero, ^"modulate:a", 1.0, 0.2)
-	tween.tween_method(func(x: float) -> void: _hero.position.x = _hero_left() - x, 160.0, 0.0, 0.35)
+	_celebrate()
 
 
 func close() -> void:
 	visible = false
+	if _tween:
+		_tween.kill()
+	_winner.sprites().clear()
+
+
+## The winner hops in, the name hits the screen, and the party starts.
+func _celebrate() -> void:
+	_winner.show_animal(_data)
+	_winner.hop_in()
+	_winner.dance()
+	_winner.sprites().clear()
+	_beat = -1
+	_name.slam(_FIRST_BEAT - 0.15, Vector2(-260.0, 60.0))
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_parallel()
+	for label: Label in [_quip, _fight]:
+		label.modulate.a = 0.0
+		_tween.tween_property(label, ^"modulate:a", 1.0, 0.2).set_delay(_FIRST_BEAT + 0.25)
+
+
+func _on_name_hit() -> void:
+	if GameOptions.screen_shake:
+		_shake = 9.0
+	_backdrop.flash(0)
+	Sounds.play(&"hit_heavy", -6.0)
+	Confetti.burst(_winner, _data, _stand())
+
+
+## Confetti with every beat, and the light behind the winner turns.
+func _party(delta: float) -> void:
+	_turn += delta * 0.25
+	_shake *= exp(-delta * 9.0)
+	var screen := _backdrop.size.max(Vector2.ONE)
+	var middle := _winner.middle() + _area.position
+	var pulse := pow(1.0 - fposmod(_winner.beat, 1.0), 2.0) if _winner.beat >= 0.0 else 0.0
+	_backdrop.shine(0.26 + 0.12 * pulse, middle / screen, _turn)
+	_sheet.position = (Vector2(sin(_turn * 332.0), cos(_turn * 268.0)) * _shake).round()
+	if floori(_winner.beat) != _beat and _winner.beat >= 0.0:
+		_beat = floori(_winner.beat)
+		Confetti.rain(_winner, _data, _stand(), 4)
 
 
 func _process(delta: float) -> void:
+	if visible:
+		_party(delta)
 	var awake := visible and not _match.is_menu_above()
 	if awake and not _awake:
 		_input_device.reset(true)
@@ -188,18 +239,20 @@ func _add_cell(text: String, color: Color = Look.CREAM, align: HorizontalAlignme
 
 func _build() -> void:
 	add_child(_backdrop)
-	_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(_area)
-	_area.add_child(_hero)
+	_winner.turned = 0.7
+	_winner.is_dancer = true
+	_winner.sharpen(2048)
+	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(Look.fill(_sheet))
+	_sheet.add_child(_area)
+	_area.add_child(_winner)
+	_name.hit.connect(_on_name_hit)
 	_words.add_theme_constant_override(&"separation", 0)
 	_area.add_child(_words)
-	_name = Look.title("", 78, Look.CREAM, 18)
 	_quip = Look.title("", 32, Look.AMBER, 12)
 	_fight = Look.title("", 20, Look.SAND, 8)
-	for label: Label in [_name, _quip, _fight]:
-		_words.add_child(label)
+	for words: Control in [_name, _quip, _fight]:
+		_words.add_child(words)
 
 	_side.alignment = BoxContainer.ALIGNMENT_END
 	_side.add_theme_constant_override(&"separation", 14)
@@ -237,14 +290,10 @@ func _configure() -> void:
 	if screen.x < 80.0:
 		return
 	var portrait := _area.is_portrait()
-	for label: Label in [_name, _quip, _fight]:
+	_name.centered = portrait
+	for label: Label in [_quip, _fight]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
-	var font_size := 78 if _name.text.length() <= 15 else 60
-	if portrait:
-		var wide := Look.FONT.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		font_size = mini(64, floori(font_size * (screen.x - 60.0) / maxf(wide, 1.0)))
-	_name.add_theme_font_size_override(&"font_size", font_size)
 	_quip.add_theme_font_size_override(&"font_size", 28 if portrait else 32)
 	_status.visible = not portrait or not _status.text.is_empty()
 	for button: Button in [_fighters, _stage, _leave]:
@@ -253,8 +302,18 @@ func _configure() -> void:
 	_lay_out()
 
 
-func _hero_left() -> float:
-	return _area.size.x * 0.02
+## Where the winner has room to dance.
+func _hero_place() -> Rect2:
+	var screen := _area.size
+	if _area.is_portrait():
+		return Rect2(screen.x * 0.12, 26.0, screen.x * 0.76, maxf(_words.position.y - 34.0, 0.0))
+	return Rect2(screen.x * 0.04, screen.y * 0.10, screen.x * 0.5, screen.y * 0.59)
+
+
+## The winner's side of the screen, where the confetti falls.
+func _stand() -> Rect2:
+	var place := _hero_place()
+	return Rect2(place.position.x - 20.0, -_area.position.y, place.size.x + 40.0, place.end.y + 60.0)
 
 
 ## Let the table and any wrapped text set their height, then give the winner the rest.
@@ -266,12 +325,9 @@ func _lay_out() -> void:
 		_side.position = Vector2(20.0, screen.y - 18.0 - _side.size.y)
 		_words.size = Vector2(width, _words.get_combined_minimum_size().y)
 		_words.position = Vector2(20.0, _side.position.y - _words.size.y - 14.0)
-		_hero.position = Vector2(_hero_left(), 10.0)
-		_hero.size = Vector2(screen.x * 0.96, maxf(_words.position.y - 10.0, 0.0))
 	else:
 		_side.size = Vector2(496.0, screen.y - 38.0)
 		_side.position = Vector2(screen.x - 520.0, 20.0)
 		_words.size = Vector2(screen.x * 0.6 - 28.0, _words.get_combined_minimum_size().y)
 		_words.position = Vector2(28.0, screen.y - 18.0 - _words.size.y)
-		_hero.position = Vector2(_hero_left(), screen.y * 0.03)
-		_hero.size = Vector2(screen.x * 0.54, screen.y * 0.67)
+	_winner.stand_in(_hero_place(), Rect2(-_area.position, _backdrop.size))

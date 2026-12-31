@@ -52,6 +52,8 @@ const _ECHO := 3
 ## The focus also moves when a button opens something. That isn't a step.
 const _QUIET_AFTER_PRESS := 6
 const _FADE := 0.4
+## The victory music's beats per minute. Its first beat is at its very start.
+const VICTORY_TEMPO := 131.0
 const _SILENT := -60.0
 
 static var _instance: Sounds
@@ -222,6 +224,17 @@ func _on_focus_changed(control: Control) -> void:
 static func music(track: Track, place: String = "") -> void:
 	if _instance and (_instance._track != track or track == Track.FIGHT and _instance._place != place):
 		_instance._change_track(track, place)
+
+
+## How many beats of the victory music have been heard, or -1 while it isn't playing.
+static func beat() -> float:
+	if not _instance or _instance._track != Track.VICTORY or not _instance._music.playing:
+		return -1.0
+	if _instance._fade and _instance._fade.is_running():
+		# That's still the music before.
+		return -1.0
+	var heard := _instance._music.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+	return maxf(heard, 0.0) * VICTORY_TEMPO / 60.0
 
 
 func _change_track(track: Track, place: String) -> void:

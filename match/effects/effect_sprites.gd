@@ -81,6 +81,8 @@ class Bit:
 	var color := Color.WHITE
 	## Fades instead of shrinking.
 	var fades := false
+	## Turns over in the air like a scrap of paper: so many radians per second.
+	var flutter := 0.0
 
 
 	func later(seconds: float) -> Bit:
@@ -191,7 +193,10 @@ func _process(delta: float) -> void:
 		var color := bit.color
 		if bit.fades:
 			color.a *= clampf((bit.life - bit.age) / maxf(bit.life * bit.fall, 0.001), 0.0, 1.0)
-		_put(_buffer, _buffer.size(), bit.place, bit.at, bit.size * bit.scale(), angle, color)
+		var size := bit.size * bit.scale()
+		if bit.flutter != 0.0:
+			size.x *= cos(bit.age * bit.flutter)
+		_put(_buffer, _buffer.size(), bit.place, bit.at, size, angle, color)
 		shown += 1
 	multimesh.visible_instance_count = shown
 	if shown == 0:

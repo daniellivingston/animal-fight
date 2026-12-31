@@ -1,7 +1,8 @@
 class_name Match
 extends Node
 ## The game: the title, the main menu and the select screen, then a fight or
-## training (the stage, two fighters, the camera and the UI), then the results.
+## training (the stage, two fighters, the camera and the UI), then the results, and in
+## the campaign the new teammate.
 ##
 ## The match owns the simulation loop. Each physics tick (one Smash frame) it
 ## runs one step of the [FightSimulation], records what CPUs will see
@@ -72,6 +73,8 @@ var _page: MenuPage
 var _select := SelectScreen.new()
 var _versus := VersusCard.new()
 var _results := ResultsScreen.new()
+## Null, unless a new teammate is being introduced.
+var _recruit: RecruitScreen
 var _closing_walls := ClosingWalls.new()
 ## Behind the versus card: the fight isn't on yet.
 var _loading := false
@@ -173,7 +176,7 @@ func start(round_setup: FightSetup = null) -> void:
 	_close_page()
 	_menu.close()
 	_select.close()
-	_results.close()
+	_close_results()
 	_loading = true
 	_versus.cover(roster[setup.slots[0].character], roster[setup.slots[1].character], _place_line(setup.stage_index, setup.rules))
 	refresh_menus()
@@ -341,7 +344,7 @@ func _physics_process(_delta: float) -> void:
 
 ## Call after opening or closing a menu. Offline, the game stands still while one is open.
 func refresh_menus() -> void:
-	var covered := _title != null or _menu.is_open() or _select.visible or _results.visible
+	var covered := _title != null or _menu.is_open() or _select.visible or _results.visible or _recruit != null
 	_menu.set_covered(_select.visible)
 	get_tree().paused = not is_online() and (covered or _loading or _pause_menu.visible or _online_menu.visible)
 	_touch_controls.suspended = covered or _loading or _online_menu.visible
@@ -353,11 +356,12 @@ func refresh_menus() -> void:
 	_choose_music.call_deferred()
 
 
-## The results keep what they came with: the victory, and then nothing.
+## The results keep what they came with: the victory, and then nothing. A new teammate
+## brings its own.
 func _choose_music() -> void:
 	if _title or _menu.is_open() or _select.visible:
 		Sounds.music(Sounds.Track.MENU)
-	elif not _results.visible:
+	elif not _results.visible and not _recruit:
 		# Behind the versus card, the stage to come isn't there yet.
 		var data := stages[setup.stage_index] if _loading and setup and not is_online() else _stage_data
 		if data:
@@ -424,7 +428,7 @@ func _on_title_started() -> void:
 ## Shows the main menu. [param from_inside]: coming back from what's behind [param entry].
 func open_main_menu(entry: MainMenu.Entry, from_inside: bool = false) -> void:
 	_pause_menu.close()
-	_results.close()
+	_close_results()
 	_select.close()
 	_menu.open(entry, from_inside)
 	refresh_menus()
@@ -476,7 +480,7 @@ func _close_page() -> void:
 ## Goes to the select screen, which ends an offline fight.
 func open_select(page: SelectScreen.Page = SelectScreen.Page.FIGHTERS) -> void:
 	_pause_menu.close()
-	_results.close()
+	_close_results()
 	# From the main menu, it's still fading out.
 	if _menu.is_open():
 		_menu.close()
@@ -559,7 +563,7 @@ func start_journey(stop: JourneyFight, animal: FighterData) -> void:
 
 func open_journey(pick := -1, ending := false) -> void:
 	_pause_menu.close()
-	_results.close()
+	_close_results()
 	setup = null
 	_menu.open_inside(MainMenu.Entry.CAMPAIGN)
 	var page := JourneyScreen.new()
@@ -568,11 +572,34 @@ func open_journey(pick := -1, ending := false) -> void:
 	open_page(page)
 
 
+## Introduces the rival of the last fight, who has just joined the team.
+func open_recruit() -> void:
+	var won := progress.wins.size()
+	var finished := won == JourneyProgress.DATA.fights.size()
+	_close_results()
+	_recruit = RecruitScreen.new()
+	add_child(_recruit)
+	_recruit.next_pressed.connect(open_journey.bind(-1 if finished else won, finished))
+	_recruit.map_pressed.connect(open_journey)
+	_recruit.open(self, setup.stop.rival, JourneyProgress.DATA.starters.size() + won, roster.size(), finished)
+	# It starts in silence.
+	Sounds.music(Sounds.Track.NONE)
+	refresh_menus()
+
+
+func _close_results() -> void:
+	_results.close()
+	if _recruit:
+		_recruit.queue_free()
+		_recruit = null
+
+
 func rematch() -> void:
 	if setup and setup.stop and simulation.winner == 0:
-		var next := progress.wins.size()
-		var finished := next == JourneyProgress.DATA.fights.size()
-		open_journey(next if first_win and not finished else -1, first_win and finished)
+		if first_win:
+			open_recruit()
+		else:
+			open_journey()
 	elif is_online():
 		offer_match()
 		online.request_round(slots[0].character)
@@ -587,7 +614,7 @@ func change_choice(page: SelectScreen.Page) -> void:
 	if setup and setup.stop:
 		if page == SelectScreen.Page.FIGHTERS:
 			open_journey(JourneyProgress.DATA.fights.find(setup.stop))
-		elif simulation.winner == 0 and not first_win:
+		elif simulation.winner == 0:
 			_results.close()
 			reset()
 			refresh_menus()
@@ -634,7 +661,7 @@ func _start_online_round(characters: Array[int], local_index: int) -> FightSimul
 	_close_page()
 	_menu.close()
 	_select.close()
-	_results.close()
+	_close_results()
 	_pause_menu.close()
 	_online_menu.close()
 	_loading = false
@@ -714,7 +741,7 @@ func _notification(what: int) -> void:
 func _open_menu() -> void:
 	if is_online():
 		_online_menu.open()
-	elif not _online_menu.visible and not _title and not _menu.is_open() and not _select.visible and not _results.visible and not _loading:
+	elif not _online_menu.visible and not _title and not _menu.is_open() and not _select.visible and not _results.visible and not _recruit and not _loading:
 		_pause_menu.open()
 
 

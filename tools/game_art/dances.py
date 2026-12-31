@@ -134,4 +134,4 @@ def huss(r):
     PL = F2(.07,.06,.23)
     show = lambda s, a=.34: D(PL, R(.26,.80+(a if s > 0 else -a*.6),.56), L(.26,.80+(-a*.6 if s > 0 else a),.56), num(-10*s, 10*s), hips=(0,0,9*s), chest=(0,0,-6*s), head=(4,0,-14*s), root=(0,.02,.05*s), jaw=-8.)
     both = lambda y, a=0., s=0: D(PL, H(.16,1.20+y,.60), num(6,6), hips=(5,0,7*s), chest=(4,0,-7*s), head=(8,0,12*s), root=(0,.02,.03*s), jaw=-14., turn=a)
-    return dance(r, *[(i*.5, show(1 if i % 2 == 0 else -1, .24 if i % 4 else .36)) for i in range(8)], (4,both(-.4)), (4.5,both(.14,60.)), (5,both(.14,200.)), (5.6,both(-.3,360.)), (6,both(.14,360.,1)), (6.5,both(-.1,360.,-1)), (7,both(.14,360.,1)), (7.5,both(-.1,360.,-1)), end=dict(turn=360.), snap=.34, bob=.03, hops=((4.2,.34,1.2),), more=lambda b: swish(b, 10, 1.))
+    return dance(r, *[(i*.5, show(1 if i % 2 == 0 else -1, .24 if i % 4 else .36)) for i in range(8)], (4,both(-.4)), (4.5,both(.14,60.)), (5,both(.14,200.)), (5.6,both(-.3,360.)), (6,both(.14,360.,1)), (6.5,both(-.1,360.,-1)), (7,both(.14,360.,1)), (7.5,both(-.1,360.,-1)), end=dict(turn=360.), snap=.34, bob=.03, hops=((4.2,.20,1.1),), more=lambda b: swish(b, 10, 1.))

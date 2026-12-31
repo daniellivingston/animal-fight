@@ -40,7 +40,7 @@ A fight has:
 - **Sudden death.** A tie is settled with one more life each, at 300%. After 15 seconds the blast zone closes in on the stage, so somebody has to go.
 - **Choosing.** The fighting controls work in the menus: stick or movement keys to move, attack to choose, special to go back. One person can use any device and picks both fighters, one after the other. Two humans on one device each have a cursor of their own (tap the button next to "P2" to switch between CPU and human; on a touch screen, player 2 needs a gamepad).
 - **Arrivals.** Animals are delivered in crates, and after a knockout by balloon. How they take hits, blocks and knockouts is in [docs/reactions.md](docs/reactions.md).
-- **Afterwards**, the results show who did what: falls, knockouts, self-destructs, damage and the move that did the most of it. Then a rematch, new fighters or another stage.
+- **Afterwards**, the winner dances to the music, each animal in its own way, and the results show who did what: falls, knockouts, self-destructs, damage and the move that did the most of it. Then a rematch, new fighters or another stage. After a first win in the campaign, the new teammate bursts out of a crate on a screen of its own.
 
 ## Controls
 
@@ -152,11 +152,12 @@ tools/           get_webrtc_native.sh: downloads the WebRTC extension for non-We
 ui/              Training overlay, pause and online menus
   common/        Look (colours, display font, building blocks), MenuInput (fighting controls in menus),
                  MenuPage (base of the main menu's pages), LivingAnimal (a fighter's model on a menu), AnimalWorld
-                 (light and camera for one), painted backdrops, SafeArea
+                 (light and camera for one), painted backdrops, SlamWord (large words that hit the screen), Confetti, SafeArea
   credits/       CreditsScreen
   guide/         GuideScreen (the field guide), GuideStage (one real fighter in a world of its own)
   hud/           Damage meters with stocks, clock, Announcer (3, 2, 1, go wild)
-  journey/       The campaign: JourneyScreen (route and team selection), JourneyPoster (animated matchups and trophy)
+  journey/       The campaign: JourneyScreen (route and team selection), JourneyPoster (animated matchups and trophy),
+                 RecruitScreen (a new teammate comes out of its RecruitCrate)
   menu/          MainMenu, MenuSlice (one entry: scenery, animals and words, cut at the logo's angle), MainMenuEntry
   options/       OptionsScreen, ControlNames (what the keys of an action are called)
   results/       ResultsScreen

@@ -11,34 +11,22 @@ uniform vec2 light = vec2(1.0);
 uniform vec2 flash = vec2(0.0);
 // How far the edge leans to the right per unit of height, like the logo.
 uniform float lean = 0.2126;
+// Beams of light behind whoever stands on the left: how strong, from where, and how far they've turned.
+uniform float shine = 0.0;
+uniform vec2 shine_at = vec2(0.3, 0.5);
+uniform float turn = 0.0;
 
-float hash(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-
-vec3 strokes(vec3 color, vec2 p) {
-	vec2 q = vec2(p.x * 0.86 + p.y * 0.5, p.y * 0.86 - p.x * 0.5);
-	q.y += noise(q * 1.7) * 0.35;
-	float broad = noise(q * vec2(1.6, 11.0) + 7.0);
-	float bristles = noise(q * vec2(4.0, 70.0));
-	float tone = floor(broad * 5.0 + bristles * 1.1) / 5.0;
-	return mix(color * color * 0.42, color * 0.98, tone);
-}
+#include "res://ui/common/paint.gdshaderinc"
 
 void fragment() {
 	vec2 p = vec2(UV.x * aspect, UV.y);
 	float teeth = abs(fract(UV.y * 2.5 + 0.2) - 0.5) * 0.07 + (noise(vec2(UV.y * 22.0, 3.0)) - 0.5) * 0.022;
 	float edge = UV.x - split - (0.5 - UV.y) * lean / aspect - teeth;
 	vec3 color = edge < 0.0 ? strokes(left_color.rgb, p) : strokes(right_color.rgb, vec2(aspect - p.x, p.y) + 5.0);
+	if (edge < 0.0 && shine > 0.0) {
+		vec2 from = vec2((UV.x - shine_at.x) * aspect, UV.y - shine_at.y);
+		color *= 1.0 + shine * (beams(from, 14.0, turn) * 1.5 - 0.4) * (1.0 - 0.55 * smoothstep(0.2, 1.0, length(from)));
+	}
 	float lit = edge < 0.0 ? light.x : light.y;
 	float grey = dot(color, vec3(0.299, 0.587, 0.114));
 	color = mix(vec3(grey) * vec3(1.0, 0.95, 0.9), color, 0.45 + 0.55 * lit) * lit;

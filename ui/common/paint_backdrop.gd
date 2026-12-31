@@ -55,6 +55,15 @@ func light(left: bool, right: bool) -> void:
 	_wanted = Vector2(1.0 if left else _SHADE, 1.0 if right else _SHADE)
 
 
+## Beams of light stand behind whoever is at [param from] (0 to 1) on the left side.
+## Call it every frame to turn them.
+func shine(strength: float, from: Vector2, turn: float) -> void:
+	var paint := material as ShaderMaterial
+	paint.set_shader_parameter(&"shine", strength)
+	paint.set_shader_parameter(&"shine_at", from)
+	paint.set_shader_parameter(&"turn", turn)
+
+
 ## A gleam runs over [param side].
 func flash(side: int) -> void:
 	_flash[side] = 1.0

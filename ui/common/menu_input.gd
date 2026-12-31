@@ -9,6 +9,8 @@ const _DELAY := 0.36
 const _REPEAT := 0.11
 const _TILT := 0.5
 const _MENU_ACTIONS: Array[StringName] = [&"ui_left", &"ui_right", &"ui_up", &"ui_down", &"ui_accept", &"ui_cancel", &"ui_select"]
+const _KEYS_THAT_DONT_COUNT: Array[Key] = [KEY_ESCAPE, KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_PRINT,
+		KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]
 
 enum Press { NONE, CHOOSE, BACK }
 
@@ -78,3 +80,16 @@ static func is_control(event: InputEvent) -> bool:
 			if event.is_action(action):
 				return true
 	return false
+
+
+## Whether [param event] is somebody pressing a button, a key or the screen: any of them.
+static func is_press(event: InputEvent) -> bool:
+	# A touch also arrives as a click made from it.
+	if event.device == InputEvent.DEVICE_ID_EMULATION or not event.is_pressed() or event.is_echo():
+		return false
+	if event is InputEventKey:
+		var key := (event as InputEventKey).physical_keycode
+		return not key in _KEYS_THAT_DONT_COUNT and (key < KEY_F1 or key > KEY_F35)
+	if event is InputEventMouseButton:
+		return (event as InputEventMouseButton).button_index <= MOUSE_BUTTON_MIDDLE
+	return event is InputEventJoypadButton or event is InputEventScreenTouch or event is InputEventAction
