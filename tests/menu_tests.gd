@@ -237,6 +237,16 @@ func _test_guide() -> void:
 		await _drag(middle, middle + Vector2(80.0, 0.0), true)
 		await _tap(stage)
 		_check(stage.busy and stage._slot == move and is_zero_approx(stage._goal), "and again when it's tapped, toward the camera")
+		if _match.roster[i].display_name == "Gnocci":
+			var mog := stage._fighter.model.get_node("Mog") as MoveVisual
+			Input.action_press(&"p1_grab")
+			await _until(func() -> bool: return mog.visible, 1.0)
+			var to_camera := stage._camera.global_position - mog.global_position
+			to_camera.y = 0.0
+			_check(mog.visible and mog.global_basis.x.normalized().dot(to_camera.normalized()) > 0.99, "Gnocci faces the camera during the tap animation")
+			await _until(func() -> bool: return not stage.busy, 5.0)
+			_check(not is_zero_approx(stage._yaw), "the player can turn Gnocci again after the animation")
+			Input.action_release(&"p1_grab")
 	_check(_match.simulation == null and _match.fighters.is_empty(), "none of which is a fight")
 	await _press(&"p1_special")
 	await _until(menu.is_active, 1.0)

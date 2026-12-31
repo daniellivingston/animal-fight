@@ -38,6 +38,8 @@ var _volunteer: Fighter
 var _slot := &""
 ## The move hasn't started yet: it may need a jump first.
 var _waiting := false
+## Keep the camera in front while a tap-triggered move plays.
+var _showing_move := false
 var _rest := 0
 var _yaw := _HOME
 var _goal := _HOME
@@ -127,6 +129,8 @@ func show_off() -> void:
 	if move:
 		if not busy or _slot != move:
 			watch(move)
+			_showing_move = true
+			_yaw = 0.0
 		return
 	if is_showing_off() or _show_length() <= 0.0:
 		return
@@ -148,6 +152,7 @@ func _show_length() -> float:
 func _stand() -> void:
 	busy = false
 	_waiting = false
+	_showing_move = false
 	_slot = &""
 	_rest = 0
 	_projectiles.clear()
@@ -177,6 +182,7 @@ func _physics_process(_delta: float) -> void:
 		if _fighter.cheering - KeyframedFighterModel.CHEER_AFTER >= _show_length():
 			_fighter.cheering = -1
 	if busy and not _waiting and _fighter.state is IdleState:
+		_showing_move = false
 		_rest += 1
 		if _rest > _REST:
 			busy = false
@@ -211,7 +217,8 @@ func _begin() -> void:
 func _process(delta: float) -> void:
 	if not _fighter:
 		return
-	_goal += turning * _TURN_RATE * delta
+	if not _showing_move:
+		_goal += turning * _TURN_RATE * delta
 	_yaw = lerp_angle(_yaw, _goal, 1.0 - exp(-delta * 9.0))
 	var framing := _framing()
 	# Quick to keep up with a leap, in no hurry to come back down.
@@ -256,5 +263,6 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _held:
 		var motion := event as InputEventMouseMotion
 		_dragged = _dragged or motion.position.distance_to(_pressed_at) > _SLIP
-		_goal -= motion.relative.x / maxf(size.x, 1.0) * _TURN
+		if not _showing_move:
+			_goal -= motion.relative.x / maxf(size.x, 1.0) * _TURN
 	accept_event()
