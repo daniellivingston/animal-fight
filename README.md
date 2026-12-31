@@ -3,7 +3,7 @@
 A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDScript). It targets desktop, mobile and the web, and touch controls are first-class.
 
 > Current state: twelve animals, four guests (somebody's pets, mostly) and eight real places, hand-painted ([docs/art-direction.md](docs/art-direction.md)). Every fighter has its own model, stats and moves: 24 for the twelve, who have all four specials, and 22 for the guests; every stage has its own layout and a hazard that can be switched off. Smash Ultimate physics and combat, matches with stocks, a clock and sudden death, a field guide to the animals, CPU opponents at levels 1-9, online matches between two devices, training, and desktop, gamepad and touch controls.
-> Not there yet: side and down specials for the guests, and music ([audio/music/README.md](audio/music/README.md) says what goes where).
+> Not there yet: side and down specials for the guests.
 
 | Fighters | Stages (hazard) |
 |---|---|
@@ -104,7 +104,7 @@ Folders are grouped by feature. Each scene sits next to its script.
 ai/              CpuController (computer players), AiWorld (what CPUs see), MoveBook/MoveProfile,
                  StageModel, Predict, RecoveryPlanner, InputPlan, difficulty curves, profiles
   situations/    The CPU's routines: recover, ledge, defend, punish, edgeguard, neutral, ...
-audio/           Sounds (plays every effect and the music), sfx/ (made by tools/audio), music/, SOURCES.md (origins, all CC0)
+audio/           Sounds (plays every effect and the music), sfx/ (made by tools/audio), music/ (also made there; CC BY, see its README), SOURCES.md (origins of sfx/, all CC0)
 camera/          FightCamera: frames every fighter, clamped to the stage's camera bounds
 combat/          SmashFormulas (all ported constants and formulas), HitboxData, MoveData,
                  HitResolver (hit detection), StaleMoveQueue, HitInfo

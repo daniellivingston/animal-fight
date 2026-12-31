@@ -345,7 +345,10 @@ func _choose_music() -> void:
 	if _title or _menu.is_open() or _select.visible:
 		Sounds.music(Sounds.Track.MENU)
 	elif not _results.visible:
-		Sounds.music(Sounds.Track.FIGHT)
+		# Behind the versus card, the stage to come isn't there yet.
+		var data := stages[stage_index] if _loading and not is_online() else _stage_data
+		if data:
+			Sounds.music(Sounds.Track.FIGHT, data.folder())
 
 
 ## Whether something is open on top of the select or results screen, and takes the input.

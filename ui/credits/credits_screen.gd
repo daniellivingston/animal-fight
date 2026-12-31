@@ -19,6 +19,12 @@ const _POEMS: Array[Array] = [
 	["Road-Song of the Bandar-Log", "Rudyard Kipling", "1894"],
 	["To Flush, My Dog", "Elizabeth Barrett Browning", "1844"],
 ]
+## By Kevin MacLeod, whose licence asks for his name, the titles and what was changed.
+const _MUSIC: Array[String] = [
+	"World Vice", "Movement Proposition", "Dentaneosuchus Hunt", "There It Is", "Chee Zee Jungle", "Tafi Maradi no voice",
+	"River of Io", "Jalandhar", "Lord of the Rangs", "Robo-Western", "Mountain Emperor", "Cyborg Ninja",
+]
+const _MUSIC_LICENSE := "Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/\nCut to loops, and brought to the same loudness."
 const _FONT_LICENSE := "res://ui/theme/fonts/lilita_one_LICENSE.txt"
 
 var _sheet := _panel(24.0)
@@ -118,12 +124,14 @@ func _show_licenses() -> void:
 	_wake()
 
 
-## The engine's licence, the font's, and whose code is in the engine.
+## The engine's licence, the font's, the music's, and whose code is in the engine.
 static func _license_text() -> String:
 	var parts := PackedStringArray(["Godot Engine (godotengine.org)", Engine.get_license_text()])
 	if FileAccess.file_exists(_FONT_LICENSE):
 		parts.append("Lilita One")
 		parts.append(FileAccess.get_file_as_string(_FONT_LICENSE))
+	parts.append("Music")
+	parts.append("\n".join(["\"%s\"" % "\", \"".join(_MUSIC), _MUSIC_LICENSE]))
 	parts.append("Godot Engine contains:")
 	for component in Engine.get_copyright_info():
 		var lines := PackedStringArray([component.name])
@@ -170,6 +178,11 @@ func _build_roll() -> Control:
 	_part(roll, "On location")
 	for stage in _match.stages:
 		_line(roll, stage.display_name, 22)
+	_part(roll, "Music")
+	_line(roll, "Kevin MacLeod", 30)
+	for title in _MUSIC:
+		_line(roll, title, 22)
+	_small(roll, "incompetech.com. Creative Commons Attribution 4.0 licence.\nCut to loops for this game.")
 	_part(roll, "Poems")
 	for poem in _POEMS:
 		_line(roll, poem[0], 24)

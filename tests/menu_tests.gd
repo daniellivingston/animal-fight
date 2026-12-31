@@ -15,7 +15,7 @@ var _failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Match.settings_path = _settings
-	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_sounds, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
+	var tests: Array[Callable] = [_test_title, _test_main_menu, _test_main_menu_by_touch, _test_guide, _test_options, _test_touch_buttons, _test_credits, _test_sounds, _test_music_files, _test_one_player, _test_rules, _test_results, _test_training, _test_two_players,
 			_test_touch, _test_online_choices, _test_settings, _test_portrait]
 	var shard := _shard()
 	for i in tests.size():
@@ -28,7 +28,7 @@ func _ready() -> void:
 		await _frames(3)
 		print("%s" % test.get_method())
 		if test != _test_title and test != _test_portrait:
-			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits", "_test_sounds"])
+			await _start_game(not test.get_method() in ["_test_main_menu", "_test_main_menu_by_touch", "_test_guide", "_test_options", "_test_touch_buttons", "_test_credits", "_test_sounds", "_test_music_files"])
 		await test.call()
 		_match.queue_free()
 		get_tree().paused = false
@@ -226,6 +226,50 @@ func _test_sounds() -> void:
 	_check(heard.count(&"countdown") == 3 and heard.count(&"go") == 1, "3, 2, 1, go (%s)" % [heard])
 	await _press(&"pause")
 	_check(sounds._track == Sounds.Track.FIGHT and get_tree().paused and sounds.can_process(), "a pause doesn't change it")
+	await _until(func() -> bool: return sounds._music.playing and sounds._music.volume_db == 0.0, 2.0)
+	var place := _match._stage_data.folder()
+	var theme := Sounds.music_file("stage_" + place)
+	_check(sounds._music.stream == theme and theme.get(&"loop"), "the stage's own theme, over and over")
+	# Rematches there, and then another stage.
+	var heard_there: Array[AudioStream] = []
+	for i in 4:
+		Sounds.music(Sounds.Track.VICTORY)
+		_check(not sounds._next_stream(Sounds.Track.VICTORY).get(&"loop"), "the victory is heard once")
+		Sounds.music(Sounds.Track.FIGHT, place)
+		heard_there.append(sounds._next_stream(Sounds.Track.FIGHT))
+	_check(heard_there == [Sounds.music_file("fight_a"), theme, Sounds.music_file("fight_b"), theme], "then it takes turns with the others")
+	var other := "tokyo" if place != "tokyo" else "arctic"
+	Sounds.music(Sounds.Track.FIGHT, other)
+	_check(sounds._next_stream(Sounds.Track.FIGHT) == Sounds.music_file("stage_" + other), "another stage starts with its own")
+	# The stage changes behind the versus card: the theme of the last one isn't heard again.
+	await _press(&"pause")
+	Sounds.music(Sounds.Track.MENU)
+	_match.stage_index = (_match.stages.find(_match._stage_data) + 1) % _match.stages.size()
+	_match.start()
+	await _frames(1)
+	_check(_match._loading and sounds._place == _match.stages[_match.stage_index].folder() and sounds._turn == 1, "the next stage's theme from the start (%s)" % sounds._place)
+	await _until(func() -> bool: return not _match._loading, 5.0)
+	_check(sounds._place == _match._stage_data.folder() and sounds._turn == 1, "and it goes on when the card is gone")
+
+
+## Each stage has a theme, and the licence asks for the name of whoever wrote it.
+func _test_music_files() -> void:
+	var known: Array[String] = []
+	for names: Array in Sounds._FILES.values():
+		known.append_array(names)
+	for stage in _match.stages:
+		known.append(Sounds._THEME + stage.folder())
+	var titles := RegEx.create_from_string("\\| `(\\w+)` \\| \\[(.+?)\\]")
+	var credited: Dictionary[String, String] = {}
+	for row in titles.search_all(FileAccess.get_file_as_string("res://audio/music/README.md")):
+		credited[row.get_string(1)] = row.get_string(2)
+	for file in known:
+		var music := Sounds.music_file(file)
+		_check(music != null and music.get_length() > 30.0, "there's music for %s" % file)
+		_check(credited.get(file, "") in CreditsScreen._MUSIC, "and its composer is credited (%s)" % credited.get(file, "?"))
+	for file in ResourceLoader.list_directory("res://audio/music/"):
+		if not file.ends_with(".md"):
+			_check(file.get_basename() in known, "%s is heard somewhere" % file)
 
 
 func _test_options() -> void:

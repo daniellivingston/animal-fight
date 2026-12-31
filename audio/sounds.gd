@@ -20,11 +20,13 @@ const VOICE := "voice_"
 
 const _SFX := "res://audio/sfx/%s.ogg"
 const _MUSIC := "res://audio/music/%s"
+## Before the folder of a stage, its theme.
+const _THEME := "stage_"
 const _FORMATS: Array[String] = [".ogg", ".mp3"]
 const _FILES: Dictionary[Track, Array] = {
 	Track.NONE: [],
 	Track.MENU: ["menu"],
-	# They take turns.
+	# They take turns with the stage's own.
 	Track.FIGHT: ["fight_a", "fight_b"],
 	Track.VICTORY: ["victory"],
 }
@@ -68,7 +70,9 @@ var _focused: Control
 
 var _music := AudioStreamPlayer.new()
 var _track := Track.NONE
-## How many fights there have been: the themes take turns.
+## The folder of the stage of the last fight, and how many fights in a row were there:
+## the themes take turns.
+var _place := ""
 var _turn := 0
 var _fade: Tween
 
@@ -80,6 +84,10 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if _instance == self:
 		_instance = null
+	# What still plays when the game ends would count as leaked.
+	for player: AudioStreamPlayer in [_music] + _players:
+		player.stop()
+		player.stream = null
 
 
 func _ready() -> void:
@@ -210,15 +218,17 @@ func _on_focus_changed(control: Control) -> void:
 #region Music
 
 ## Changes to [param track], unless it's on already. Without a file for it, it's quiet.
-static func music(track: Track) -> void:
-	if _instance and _instance._track != track:
-		_instance._change_track(track)
+## For fights, [param place] is the folder of the stage.
+static func music(track: Track, place: String = "") -> void:
+	if _instance and (_instance._track != track or track == Track.FIGHT and _instance._place != place):
+		_instance._change_track(track, place)
 
 
-func _change_track(track: Track) -> void:
+func _change_track(track: Track, place: String) -> void:
 	_track = track
 	if track == Track.FIGHT:
-		_turn += 1
+		_turn = _turn + 1 if place == _place else 1
+		_place = place
 	var stream := _next_stream(track)
 	if _fade:
 		_fade.kill()
@@ -239,11 +249,16 @@ func _next_stream(track: Track) -> AudioStream:
 		var stream := music_file(file)
 		if stream:
 			streams.append(stream)
+	var theme := music_file(_THEME + _place) if track == Track.FIGHT else null
+	if theme:
+		# Before each of the others: theme, A, theme, B.
+		for i in range(streams.size() - 1, -1, -1):
+			streams.insert(i, theme)
+		if streams.is_empty():
+			streams.append(theme)
 	if streams.is_empty():
 		return null
-	var stream := streams[0]
-	if track == Track.FIGHT:
-		stream = streams[(_turn - 1) % streams.size()]
+	var stream := streams[(_turn - 1) % streams.size()] if track == Track.FIGHT else streams[0]
 	# Whatever the import settings say.
 	stream.set(&"loop", track != Track.VICTORY)
 	return stream
