@@ -53,6 +53,7 @@ MIXES = {
     "jump": ("Jump", [("swish-soft", 1.35, 1, 0)]),
     "countdown": ("Countdown", [(O+"drum-2", 1, 1, 0)]),
     "go": ("Go! / Game!: a tiger's roar and a drum", [(O+"roar-1", 1.05, 1, 0, 0, 1.5), ("cinematic-drum-big", 1.3, .8, 0, 0, 1.6)]),
+    "start": ("Tap to start: the tiger roars, the eagle answers", [("boom-hit-strong", .9, .9, 0), (O+"roar-3", 1, 1, .02, 0, 1.6), (O+"seagull-4", 1.05, .55, .5, 0, 1)]),
     "voice_chimp": ("Chimp (the source says monkey)", [("file:monkey scream", 1.15, 1, 0, 1.15, 2.3)]),
     "voice_cassowary": ("Cassowary", [("file:Ratites - Cassowary; Grunts", 1, 1, 0, .08, .62)]),
     "voice_kangaroo": ("Kangaroo (the source doesn't say which animal it is)", [("file:some animal noise", 1, 1, 0, 0, 1.5)]),

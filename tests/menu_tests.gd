@@ -51,7 +51,10 @@ func _test_title() -> void:
 	await _press(&"pause")
 	_check(not _match._pause_menu.visible, "nothing to pause either")
 	_check(_match._title == title and not title.is_playing(), "the first button only skips the intro")
+	var heard: Array[StringName] = []
+	Sounds._instance.played.connect(func(sound: StringName) -> void: heard.append(sound))
 	await _press(&"toggle_hitboxes")
+	_check(heard == [&"start"], "starting is heard (%s)" % [heard])
 	_check(_match._title == null and _match._menu.is_active() and not _match._select.visible, "the next one leads to the main menu")
 	_check(_match._menu.entry == MainMenu.Entry.CAMPAIGN, "and does nothing else there")
 	await _until(func() -> bool: return _title_count() == 0, 1.0)
@@ -1053,7 +1056,9 @@ func _test_online_choices() -> void:
 	_match.open_online_select(SelectScreen.Page.FIGHTERS)
 	online._stop(OnlineSession.REASON_CLOSED)
 	await _frames(2)
-	_check(not select.visible and menu.visible and menu._view == OnlineMenu.View.HOME and menu._notice.text == OnlineSession.REASON_CLOSED, "but hear when it closes")
+	# Without WebRTC (on the build server), the menu says that instead.
+	var reason := OnlineSession.REASON_CLOSED if RtcLink.is_supported() else OnlineMenu._UNSUPPORTED
+	_check(not select.visible and menu.visible and menu._view == OnlineMenu.View.HOME and menu._message == OnlineSession.REASON_CLOSED and menu._notice.text == reason, "but hear when it closes (%s)" % menu._notice.text)
 	await _press(&"ui_cancel")
 	_check(not menu.visible and _match._menu.is_open(), "and back leads to the main menu")
 	_match._menu.close()

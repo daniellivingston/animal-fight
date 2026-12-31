@@ -35,13 +35,13 @@ const _FILES: Dictionary[Track, Array] = {
 const _LEVELS: Dictionary[StringName, float] = {
 	&"swing": -11.8, &"hit_light": -4.1, &"hit_heavy": -0.5, &"slam": -6.6, &"shield_hit": -4.9, &"shield_break": -0.5,
 	&"knockout": 2.1, &"special": -7.7, &"jump": -10.4, &"land": -7.3, &"dodge": -7.3,
-	&"hazard_warning": -13.2, &"hazard_strike": -3.4, &"countdown": -2.8, &"go": -4.2, MOVE: -9.1, CONFIRM: -13.1,
+	&"hazard_warning": -13.2, &"hazard_strike": -3.4, &"countdown": -2.8, &"go": -4.2, &"start": 0.4, MOVE: -9.1, CONFIRM: -13.1,
 	&"voice_cassowary": -3.6, &"voice_chimp": -14.3, &"voice_cobra": -10.0, &"voice_croc": -5.2, &"voice_eagle": -10.3,
 	&"voice_gnocci": -10.4, &"voice_gorilla": -3.3, &"voice_grizzly": -7.2, &"voice_huss": -2.3, &"voice_kangaroo": -5.8,
 	&"voice_puma": -7.7, &"voice_rhino": -3.8, &"voice_sammy": -3.5, &"voice_tiger": -8.5, &"voice_toast": -7.0, &"voice_wolverine": -1.3,
 }
 ## These are signals: they always sound the same.
-const _STEADY: Array[StringName] = [MOVE, CONFIRM, &"countdown", &"go", &"hazard_warning"]
+const _STEADY: Array[StringName] = [MOVE, CONFIRM, &"countdown", &"go", &"start", &"hazard_warning"]
 ## How far the pitch of the others wanders, and that of voices.
 const _WANDER := 0.07
 const _VOICE_WANDER := 0.03

@@ -29,6 +29,7 @@ They are by [Kenney](https://kenney.nl), by authors on OpenGameArt and Freesound
 | `shield_hit` | Shield hit | `sci-fi-sounds/forceField_002` (Kenney), `impact-sounds/impactPlate_light_000` (Kenney) |  |
 | `slam` | Ground slam | `opengameart/ground_slam-1` (OpenGameArt), `impact-sounds/impactSoft_heavy_000` (Kenney) |  |
 | `special` | Projectile / special whoosh | `zip-out-hard` (SFX Kit by Wyzowl) |  |
+| `start` | Tap to start: the tiger roars, the eagle answers | `boom-hit-strong` (SFX Kit by Wyzowl), `opengameart/roar-3` (OpenGameArt), `opengameart/seagull-4` (OpenGameArt) |  |
 | `swing` | Swing whoosh | `swish-medium` (SFX Kit by Wyzowl) |  |
 | `voice_cassowary` | Cassowary | `file:Ratites - Cassowary; Grunts` (Freesound) |  |
 | `voice_chimp` | Chimp (the source says monkey) | `file:monkey scream` (Freesound) |  |

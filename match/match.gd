@@ -416,7 +416,7 @@ func open_title(intro: bool = false) -> void:
 
 func _on_title_started() -> void:
 	# It fades out and frees itself.
-	Sounds.confirm()
+	Sounds.play(&"start")
 	_title = null
 	open_main_menu(MainMenu.Entry.CAMPAIGN)
 
