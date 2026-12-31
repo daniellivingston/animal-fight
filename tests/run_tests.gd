@@ -275,6 +275,7 @@ func _run() -> void:
 		_test_outback_routes,
 		_test_tokyo_crane,
 		_test_fenway_batting,
+		_test_fenway_high_hit,
 		_test_fenway_snacks,
 		_test_dummy,
 		_test_random_inputs,
@@ -3306,6 +3307,24 @@ func _test_fenway_batting() -> void:
 		hazard.step([], 1.0)
 	_check(hazard.visit == 1 and hazard.batter == 0 and hazard.danger_in() == -1, "Fenway: afterwards the wall goes back to sleep")
 	world.free()
+
+
+## A ball batted at the top of its bounce comes down on somebody standing across the infield.
+func _test_fenway_high_hit() -> void:
+	for way: int in [-1, 1]:
+		var world := _world(_stage_scene("fenway"))
+		var hazard := world.stage.hazard as FlyBallHazard
+		var hits: Array[String] = []
+		var other := _add_fighter(world, CAT, Vector3(6.8 * way, 0.0, 0.0), func(_f: int) -> InputFrame: return _input())
+		other.hit_taken.connect(func(info: HitInfo) -> void: hits.append(info.attacker_name))
+		await _frames(3)
+		var top := FlyBallHazard.HOP_FRAMES / 2
+		var frame := TimedHazard.wait_before(0) + TimedHazard.WARNING + top
+		# Batted by player 2, who isn't here.
+		hazard.load_state([frame, 0, frame, 0, 2, top, 0, roundi(FlyBallHazard.RADIUS + FlyBallHazard.PEAK), way])
+		await _frames(40)
+		_check(hits == (["Line drive"] as Array[String]), "Fenway: a high hit comes down on a fighter across the infield (%s)" % [hits])
+		world.free()
 
 
 ## The snacks on balloons take their riders along, and stay put with hazards off.

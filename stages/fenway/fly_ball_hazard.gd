@@ -23,8 +23,8 @@ const SWEET_SPOT := 7.0
 const HANG := 8
 const LINER := 64
 const LINER_SPEED := 4.6
-const LINER_RISE := 0.6
-const LINER_GRAVITY := 0.07
+## It dives this fast (units/frame) until it skims the grass, so high hits reach somebody too.
+const LINER_DIVE := 1.8
 ## Frames the ball is in the air between the monster's mouth and its first bounce.
 const FLIGHT := 44
 ## Room to react in front of the ball, in frames.
@@ -102,7 +102,7 @@ func direction() -> int:
 func ball_at(at: int) -> Vector2:
 	if batter > 0:
 		var t := float(maxi(at - bat_frame - HANG, 0))
-		return Vector2(bat_x + bat_way * LINER_SPEED * t, bat_y + LINER_RISE * t - 0.5 * LINER_GRAVITY * t * t)
+		return Vector2(bat_x + bat_way * LINER_SPEED * t, maxf(bat_y - LINER_DIVE * t, minf(bat_y, RADIUS)))
 	var hop := clampi(at / HOP_FRAMES, 0, LAST_BOUNCE)
 	var through := float(at) / HOP_FRAMES - hop
 	return Vector2((FIRST + HOP * (hop + through)) * direction(), RADIUS + 4.0 * PEAK * through * (1.0 - through))

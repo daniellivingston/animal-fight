@@ -235,9 +235,9 @@ shader_parameter/softness = 0.15
 shader_parameter/life = 1.2
 shader_parameter/box = Vector3(0.1, 0.1, 0.1)
 shader_parameter/throw = Vector3(0, 0.6, 0)
-shader_parameter/spread = Vector3(7, 7, 2)
+shader_parameter/spread = Vector3(5, 5, 1.5)
 shader_parameter/gravity = 3.2
-shader_parameter/size = 0.85
+shader_parameter/size = 0.6
 shader_parameter/growth = 0.4
 shader_parameter/color_a = Color(1, 0.8784, 0.4392, 1)
 shader_parameter/color_b = Color(1, 0.5412, 0.2275, 1)
@@ -249,9 +249,9 @@ shader_parameter/softness = 0.15
 shader_parameter/life = 1.2
 shader_parameter/box = Vector3(0.1, 0.1, 0.1)
 shader_parameter/throw = Vector3(0, 0.6, 0)
-shader_parameter/spread = Vector3(7, 7, 2)
+shader_parameter/spread = Vector3(5, 5, 1.5)
 shader_parameter/gravity = 3.2
-shader_parameter/size = 0.85
+shader_parameter/size = 0.6
 shader_parameter/growth = 0.4
 shader_parameter/color_a = Color(1, 0.5412, 0.6039, 1)
 shader_parameter/color_b = Color(0.9412, 0.2824, 0.3451, 1)
@@ -263,9 +263,9 @@ shader_parameter/softness = 0.15
 shader_parameter/life = 1.2
 shader_parameter/box = Vector3(0.1, 0.1, 0.1)
 shader_parameter/throw = Vector3(0, 0.6, 0)
-shader_parameter/spread = Vector3(7, 7, 2)
+shader_parameter/spread = Vector3(5, 5, 1.5)
 shader_parameter/gravity = 3.2
-shader_parameter/size = 0.85
+shader_parameter/size = 0.6
 shader_parameter/growth = 0.4
 shader_parameter/color_a = Color(0.7216, 0.9412, 1, 1)
 shader_parameter/color_b = Color(0.3529, 0.6588, 1, 1)
@@ -277,9 +277,9 @@ shader_parameter/softness = 0.15
 shader_parameter/life = 1.2
 shader_parameter/box = Vector3(0.1, 0.1, 0.1)
 shader_parameter/throw = Vector3(0, 0.6, 0)
-shader_parameter/spread = Vector3(7, 7, 2)
+shader_parameter/spread = Vector3(5, 5, 1.5)
 shader_parameter/gravity = 3.2
-shader_parameter/size = 0.85
+shader_parameter/size = 0.6
 shader_parameter/growth = 0.4
 shader_parameter/color_a = Color(0.8471, 1, 0.6039, 1)
 shader_parameter/color_b = Color(0.3451, 0.7843, 0.4078, 1)
@@ -291,9 +291,9 @@ shader_parameter/softness = 0.15
 shader_parameter/life = 1.2
 shader_parameter/box = Vector3(0.1, 0.1, 0.1)
 shader_parameter/throw = Vector3(0, 0.6, 0)
-shader_parameter/spread = Vector3(7, 7, 2)
+shader_parameter/spread = Vector3(5, 5, 1.5)
 shader_parameter/gravity = 3.2
-shader_parameter/size = 0.85
+shader_parameter/size = 0.6
 shader_parameter/growth = 0.4
 shader_parameter/color_a = Color(1, 0.8157, 0.9569, 1)
 shader_parameter/color_b = Color(0.7843, 0.4706, 0.9098, 1)
@@ -524,31 +524,31 @@ script = ExtResource("r31")
 count = 40
 
 [node name="Firework1" type="MeshInstance3D" parent="Hazard"]
-position = Vector3(-9, 10.5, -20)
+position = Vector3(-11, 5.2, -11)
 material_override = SubResource("Spray_Firework1")
 script = ExtResource("r31")
 count = 200
 
 [node name="Firework2" type="MeshInstance3D" parent="Hazard"]
-position = Vector3(4, 11.5, -22)
+position = Vector3(1.5, 6.4, -11)
 material_override = SubResource("Spray_Firework2")
 script = ExtResource("r31")
 count = 200
 
 [node name="Firework3" type="MeshInstance3D" parent="Hazard"]
-position = Vector3(-2, 9, -20)
+position = Vector3(-5, 6.8, -11)
 material_override = SubResource("Spray_Firework3")
 script = ExtResource("r31")
 count = 200
 
 [node name="Firework4" type="MeshInstance3D" parent="Hazard"]
-position = Vector3(10, 10, -22)
+position = Vector3(7, 5.4, -11)
 material_override = SubResource("Spray_Firework4")
 script = ExtResource("r31")
 count = 200
 
 [node name="Firework5" type="MeshInstance3D" parent="Hazard"]
-position = Vector3(-14, 11, -20)
+position = Vector3(-1.8, 4.6, -11)
 material_override = SubResource("Spray_Firework5")
 script = ExtResource("r31")
 count = 200
