@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cnnyjdhcutfiv"
-path="res://.godot/imported/ball.glb-ff77be5feb099181c88f2e29bfd28b39.scn"
+uid="uid://nwtjk454gv5e"
+path="res://.godot/imported/frisbee.glb-64992b88c23b56e27545855cbf5718ab.scn"
 
 [deps]
 
-source_file="res://fighters/roster/sammy/ball.glb"
-dest_files=["res://.godot/imported/ball.glb-ff77be5feb099181c88f2e29bfd28b39.scn"]
+source_file="res://fighters/roster/sammy/frisbee.glb"
+dest_files=["res://.godot/imported/frisbee.glb-64992b88c23b56e27545855cbf5718ab.scn"]
 
 [params]
 
