@@ -1,0 +1,103 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://stages/himalaya/ambience/sunrise_cloud.gdshader" id="1_cloud"]
+[ext_resource type="Script" path="res://stages/himalaya/ambience/alpine_chough.gd" id="2_chough"]
+[ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="3_paint"]
+
+[sub_resource type="ShaderMaterial" id="Material_valley_far"]
+shader = ExtResource("1_cloud")
+shader_parameter/light = Vector3(0.99, 0.79, 0.76)
+shader_parameter/shade = Vector3(0.72, 0.70, 0.86)
+shader_parameter/opacity = 0.45
+shader_parameter/phase = 2.5
+
+[sub_resource type="ShaderMaterial" id="Material_valley_near"]
+shader = ExtResource("1_cloud")
+shader_parameter/light = Vector3(1, 0.87, 0.82)
+shader_parameter/shade = Vector3(0.72, 0.69, 0.84)
+shader_parameter/opacity = 0.78
+shader_parameter/phase = 0.7
+
+[sub_resource type="ShaderMaterial" id="Material_high_cloud"]
+shader = ExtResource("1_cloud")
+shader_parameter/light = Vector3(0.98, 0.84, 0.84)
+shader_parameter/shade = Vector3(0.67, 0.72, 0.89)
+shader_parameter/opacity = 0.48
+shader_parameter/phase = 4.0
+
+[sub_resource type="QuadMesh" id="Quad_valley"]
+size = Vector2(24, 5.5)
+
+[sub_resource type="QuadMesh" id="Quad_lenticular"]
+size = Vector2(28, 2.65)
+
+[sub_resource type="ShaderMaterial" id="Material_chough"]
+shader = ExtResource("3_paint")
+shader_parameter/sway = 0.0
+
+[node name="HimalayanAmbience" type="Node3D"]
+
+[node name="FarCloudBank" type="MeshInstance3D" parent="."]
+position = Vector3(2.5, -3.25, -27.0)
+rotation = Vector3(0, 0, -0.055)
+scale = Vector3(1.90, 0.91, 1)
+cast_shadow = 0
+extra_cull_margin = 1.0
+mesh = SubResource("Quad_valley")
+material_override = SubResource("Material_valley_far")
+
+[node name="ValleyFloorHaze" type="MeshInstance3D" parent="."]
+position = Vector3(-2, -12.8, -17.0)
+rotation = Vector3(0, 0, -0.041)
+scale = Vector3(2.1, 1.62, 1)
+cast_shadow = 0
+extra_cull_margin = 1.0
+mesh = SubResource("Quad_valley")
+material_override = SubResource("Material_valley_far")
+
+[node name="WestCloudBank" type="MeshInstance3D" parent="."]
+position = Vector3(-13.5, -6.25, -11.5)
+rotation = Vector3(0, 0, 0.055)
+cast_shadow = 0
+extra_cull_margin = 1.0
+mesh = SubResource("Quad_valley")
+material_override = SubResource("Material_valley_near")
+
+[node name="EastCloudBank" type="MeshInstance3D" parent="."]
+position = Vector3(15.5, -5.75, -14.0)
+rotation = Vector3(0, 0, 0.10)
+scale = Vector3(1.18, 0.77, 1)
+cast_shadow = 0
+extra_cull_margin = 1.0
+mesh = SubResource("Quad_valley")
+material_override = SubResource("Material_valley_near")
+
+[node name="WestLenticular" type="MeshInstance3D" parent="."]
+position = Vector3(-23, 12.4, -46)
+rotation = Vector3(0, 0, 0.075)
+cast_shadow = 0
+extra_cull_margin = 1.0
+mesh = SubResource("Quad_lenticular")
+material_override = SubResource("Material_high_cloud")
+
+[node name="EastLenticular" type="MeshInstance3D" parent="."]
+position = Vector3(28, 12.0, -52)
+rotation = Vector3(0, 0, -0.035)
+scale = Vector3(1.35, 0.85, 1)
+cast_shadow = 0
+extra_cull_margin = 1.0
+mesh = SubResource("Quad_lenticular")
+material_override = SubResource("Material_high_cloud")
+
+[node name="LeadChough" type="Node3D" parent="."]
+scale = Vector3(0.82, 0.82, 0.82)
+script = ExtResource("2_chough")
+paint = SubResource("Material_chough")
+phase = -0.55
+
+[node name="FollowingChough" type="Node3D" parent="."]
+scale = Vector3(0.72, 0.72, 0.72)
+script = ExtResource("2_chough")
+paint = SubResource("Material_chough")
+phase = -0.92
+offset = Vector3(0.5, -0.65, -1.9)

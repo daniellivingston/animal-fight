@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://stages/stage_data.gd" id="script"]
+[ext_resource type="Texture2D" path="res://stages/fenway/fenway_picture.webp" id="picture"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Fenway Bark"
+scene_path = "res://stages/fenway/fenway.tscn"
+hazard_name = "Fly balls"
+picture = ExtResource("picture")
+glimpse = 0.36

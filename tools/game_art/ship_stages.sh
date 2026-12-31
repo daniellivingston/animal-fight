@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 1
 export GAME="${GAME:-$(cd ../.. && pwd)}"
 mode=
 [ "$1" = scene ] && { mode=scene; shift; }
-[ $# = 0 ] && set -- serengeti arctic himalaya outback yellowstone angkor tokyo
+[ $# = 0 ] && set -- serengeti arctic himalaya outback yellowstone angkor tokyo fenway
 mkdir -p mesh out glb
 # The scenery comes from the concept scenes.
 for f in ../concept_art/mesh/*.npz; do [ -e "mesh/${f##*/}" ] || ln -s "../$f" mesh/; done

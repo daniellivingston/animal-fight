@@ -8,6 +8,7 @@ const _SHADER := preload("res://ui/common/tile_picture.gdshader")
 var texture: Texture2D:
 	set(value):
 		texture = value
+		(material as ShaderMaterial).set_shader_parameter(&"ground_only", texture == null)
 		if texture:
 			(material as ShaderMaterial).set_shader_parameter(&"picture_size", texture.get_size())
 		queue_redraw()
@@ -26,11 +27,20 @@ var focus := Vector2(0.5, 0.5):
 	set(value):
 		focus = value
 		(material as ShaderMaterial).set_shader_parameter(&"focus", focus)
+var dimmed := false:
+	set(value):
+		if value != dimmed:
+			dimmed = value
+			_update_light()
 var lit := true:
 	set(value):
 		if value != lit:
 			lit = value
-			(material as ShaderMaterial).set_shader_parameter(&"light", 1.0 if lit else 0.72)
+			_update_light()
+
+
+func _update_light() -> void:
+	(material as ShaderMaterial).set_shader_parameter(&"light", 0.3 if dimmed else 1.0 if lit else 0.72)
 
 
 func _init(p_texture: Texture2D = null, p_tint: Color = Color.WHITE, radius: float = 14.0) -> void:
@@ -52,3 +62,5 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	if texture:
 		draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false, tint)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), tint)

@@ -9,6 +9,7 @@ def val(v):
     if isinstance(v, bool): return str(v).lower()
     if isinstance(v, tuple): return f'Vector2i({v[0]}, {v[1]})' if all(isinstance(q, int) for q in v) else f'Vector2({v[0]:g}, {v[1]:g})'
     if isinstance(v, float): return fl(v)
+    if isinstance(v, list) and isinstance(v[0], str): return f'Array[StringName]([{", ".join(chr(38)+chr(34)+q+chr(34) for q in v)}])'
     if isinstance(v, list): return f'PackedFloat32Array({", ".join(f"{q:g}" for q in v)})'
     if isinstance(v, np.ndarray): return f'Vector3({", ".join(f"{q:g}" for q in v)})'
     return f'"{v}"' if isinstance(v, str) else str(v)
@@ -58,7 +59,7 @@ mipmaps/generate=true
 detect_3d/compress_to=0
 '''
 STATIC = IMPORT.replace('meshes/create_shadow_meshes=true', 'meshes/create_shadow_meshes=false').replace('animation/import=true', 'animation/import=false')
-PAINT = 'res://fighters/effects/painted_prop.tres'; gd = lambda v: f'Color({", ".join(f"{c:g}" for c in v)})' if len(v) == 4 else f'Color({", ".join(f"{c:g}" for c in v)}, 1)'
+VINE = 'res://fighters/effects/vine.tres'; PAINT = 'res://fighters/effects/painted_prop.tres'; gd = lambda v: f'Color({", ".join(f"{c:g}" for c in v)})' if len(v) == 4 else f'Color({", ".join(f"{c:g}" for c in v)}, 1)'
 def scene(ext, sub, nodes): return '[gd_scene format=3]\n\n'+''.join(f'[ext_resource type="{t}" path="{p}" id="{i}"]\n' for i, (t, p) in ext.items())+''.join(sub)+''.join('\n'+q for q in nodes)
 LIDS = dict(gnocci=(.17,.16,.19), sammy=(.68,.62,.57)) # where white and black fur meet at the eye, an average would be grey; Sammy's open mouth is so close that it would colour them red
 def face(n):
@@ -81,12 +82,13 @@ def model(n, f, w):
     ext = dict(script=('Script','res://fighters/keyframed_fighter_model.gd'), model=('PackedScene',f'{P}{n}.glb'), material=('Material',f'{P}{n}_material.tres')); sub = []; extra = ''.join(f'{k} = {v}\n' for k, v in f.get('model', {}).items())+face(n)
     nodes = [f'[node name="{n.title()}Model" type="Node3D"]\nscript = ExtResource("script")\nmaterial = ExtResource("material")\n'+extra, '[node name="Pivot" type="Node3D" parent="."]\nunique_name_in_owner = true\n', f'[node name="{n}" parent="Pivot" instance=ExtResource("model")]\n']
     if vis: ext['visual'] = ('Script','res://fighters/move_visual.gd')
+    if any('vine' in v for v in vis): ext['vine_visual'] = ('Script','res://fighters/vine_visual.gd')
     for v in vis:
-        a, b = v['frames']; rows = [v['at'](i) for i in range(a, b+1)]; rows = rows[:1] if len(set(rows)) == 1 else rows; name = v['name']; o = f'[node name="{name}" type="Node3D" parent="."]\nscript = ExtResource("visual")\nslot = &"{v["slot"]}"\nfirst_frame = {a}\nlast_frame = {b}\npath = PackedFloat32Array('+', '.join(f'{x:.3g}' if abs(x) < 10 else f'{x:.1f}' for r in rows for x in r).replace('-0.0,','0,')+')\n'
+        a, b = v['frames']; rows = [v['at'](i) for i in range(a, b+1)]; rows = rows[:1] if len(set(rows)) == 1 else rows; name = v['name']; o = f'[node name="{name}" type="Node3D" parent="."]\nscript = ExtResource("{"vine_visual" if "vine" in v else "visual"}")\nslot = &"{v["slot"]}"\nfirst_frame = {a}\nlast_frame = {b}\npath = PackedFloat32Array('+', '.join(f'{x:.3g}' if abs(x) < 10 else f'{x:.1f}' for r in rows for x in r).replace('-0.0,','0,')+')\n'
         o += ''.join(f'{k} = {val(v[k])}\n' for k in ('stays','turns','on_body','aims','replaces_body') if k in v); child = ''
         def paint(key, d): ext[d] = ('Shader', f'res://fighters/effects/{d}.gdshader'); sub.append(f'\n[sub_resource type="ShaderMaterial" id="{name}"]\nshader = ExtResource("{d}")\n'+''.join(f'shader_parameter/{k} = {gd(q) if isinstance(q, tuple) else q}\n' for k, q in v.get('set', {}).items())); return f'{key} = SubResource("{name}")\n'
         if 'screen' in v: o += paint('screen_material', v['screen'])
-        if 'glb' in v: ext[v['glb']] = prop(v['glb']); ext['paint'] = ('Material', PAINT); o += 'material = ExtResource("paint")\n'; child = f'[node name="{v["glb"]}" parent="{name}" instance=ExtResource("{v["glb"]}")]\n'
+        if 'glb' in v: ext[v['glb']] = prop(v['glb']); p, res = ('vine_paint', VINE) if 'vine' in v else ('paint', PAINT); ext[p] = ('Material', res); o += f'material = ExtResource("{p}")\n'+props(v.get('vine', {})); child = f'[node name="{v["glb"]}" parent="{name}" instance=ExtResource("{v["glb"]}")]\n'
         if 'model' in v:
             m = v['model']; body(m, D, w, P, f); ext[m] = ('PackedScene', f'{P}{m}.glb'); ext[m+'_paint'] = ('Material', f'{P}{m}_material.tres'); o += f'material = ExtResource("{m}_paint")\n'; child = f'[node name="{m}" parent="{name}" instance=ExtResource("{m}")]\n'
         if 'shader' in v:

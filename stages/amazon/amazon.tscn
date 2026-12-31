@@ -17,6 +17,8 @@
 [ext_resource type="Shader" path="res://stages/shared/god_rays.gdshader" id="rays"]
 [ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="motes"]
 [ext_resource type="Shader" path="res://stages/amazon/falling_leaves.gdshader" id="falling"]
+[ext_resource type="PackedScene" path="res://stages/amazon/art/root_loop.glb" id="root_loop"]
+[ext_resource type="PackedScene" path="res://stages/amazon/ambience/ambience.tscn" id="ambience"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("sky")
@@ -59,6 +61,12 @@ normal_texture = ExtResource("boa_normal")
 rim_enabled = true
 rim = 0.5
 rim_tint = 0.5
+
+[sub_resource type="StandardMaterial3D" id="Material_root"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+metallic_specular = 0.2
+roughness = 0.95
 
 [sub_resource type="ShaderMaterial" id="Material_trees"]
 shader = ExtResource("foliage")
@@ -104,6 +112,9 @@ size = Vector3(12.5, 1.5, 5)
 [sub_resource type="BoxShape3D" id="Box_platform"]
 size = Vector3(4.5, 0.3, 3)
 
+[sub_resource type="BoxShape3D" id="Box_root_loop"]
+size = Vector3(2.3, 0.25, 1.65)
+
 [node name="Amazon" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
 script = ExtResource("stage")
 blast_zone = Rect2(-24, -15, 48, 37)
@@ -147,8 +158,22 @@ side = -1
 position = Vector3(8, 0, 0)
 script = ExtResource("ledge")
 
+[node name="RootLoop" type="StaticBody3D" parent="."]
+position = Vector3(-9.35, -1.15, 0)
+script = ExtResource("platform")
+
+[node name="Shape" type="CollisionShape3D" parent="RootLoop"]
+position = Vector3(0, -0.125, 0)
+shape = SubResource("Box_root_loop")
+
+[node name="Art" parent="RootLoop" instance=ExtResource("root_loop")]
+
+[node name="root_loop" parent="RootLoop/Art" index="0"]
+layers = 2
+material_override = SubResource("Material_root")
+
 [node name="PlatformLeft" type="StaticBody3D" parent="."]
-position = Vector3(-3.75, 2.45, 0)
+position = Vector3(-6.35, 1.75, 0)
 script = ExtResource("platform")
 
 [node name="Shape" type="CollisionShape3D" parent="PlatformLeft"]
@@ -160,6 +185,12 @@ script = ExtResource("platform")
 
 [node name="Shape" type="CollisionShape3D" parent="PlatformRight"]
 shape = SubResource("Box_platform")
+
+[node name="RaftArt" type="RemoteTransform3D" parent="PlatformRight"]
+position = Vector3(0, 0.15, 0)
+remote_path = NodePath("../../Set/plat_right")
+update_rotation = false
+update_scale = false
 
 [node name="Spawns" type="Node3D" parent="."]
 
@@ -179,6 +210,7 @@ layers = 2
 material_override = SubResource("Material_deck")
 
 [node name="plat_left" parent="Set" index="1"]
+position = Vector3(-6.35, 1.9, 0)
 layers = 2
 material_override = SubResource("Material_plat")
 
@@ -218,12 +250,16 @@ material_override = SubResource("Material_rays")
 cast_shadow = 0
 mesh = SubResource("Mesh_rays")
 
-[node name="Boa" type="Node3D" parent="." node_paths=PackedStringArray("skeleton_root", "leaves")]
+[node name="Boa" type="Node3D" parent="." node_paths=PackedStringArray("skeleton_root", "leaves", "raft")]
 script = ExtResource("hazard")
 skeleton_root = NodePath("Body")
 leaves = NodePath("../Set/falling")
+raft = NodePath("../PlatformRight")
 boa_material = SubResource("Material_boa")
 
 [node name="Body" parent="Boa" instance=ExtResource("boa")]
 
+[node name="Ambience" parent="." instance=ExtResource("ambience")]
+
+[editable path="RootLoop/Art"]
 [editable path="Set"]

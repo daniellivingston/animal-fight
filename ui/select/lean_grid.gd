@@ -7,6 +7,7 @@ const _GAP := 8.0
 const _CASCADE := 0.018
 
 var columns := 8
+var lean := Look.LEAN
 
 
 func _init(p_columns: int) -> void:
@@ -28,7 +29,7 @@ func enter() -> void:
 
 ## The width between the slanted sides of a tile, when the grid is this large.
 func inner_width(whole: Vector2) -> float:
-	return (whole.x - Look.LEAN * whole.y - _GAP * (columns - 1)) / columns
+	return (whole.x - lean * whole.y - _GAP * (columns - 1)) / columns
 
 
 func _notification(what: int) -> void:
@@ -39,5 +40,5 @@ func _notification(what: int) -> void:
 	var wide := inner_width(size)
 	for i in get_child_count():
 		var top := (i / columns) * (tall + _GAP)
-		var left := Look.LEAN * (size.y - top - tall) + (i % columns) * (wide + _GAP)
-		fit_child_in_rect(get_child(i) as Control, Rect2(left, top, wide + Look.LEAN * tall, tall))
+		var left := lean * (size.y - top - tall) + (i % columns) * (wide + _GAP)
+		fit_child_in_rect(get_child(i) as Control, Rect2(left, top, wide + lean * tall, tall))

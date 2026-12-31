@@ -35,7 +35,7 @@ air_dodge_frames = 48
 
 [resource]
 script = ExtResource("data")
-display_name = "Shenanigan"
+display_name = "Chimpanzee"
 species = "Chimpanzee"
 description = "Chimpanzee. Trickster: quick hands, long arms and a somersault for every occasion. Climbs out of trouble better than most. Light enough to regret it."
 latin_name = "Pan troglodytes"

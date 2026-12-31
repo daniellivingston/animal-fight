@@ -18,8 +18,6 @@ class Place:
 
 var title := ""
 var color := Color.WHITE
-var poem := ""
-var poet := ""
 ## Name of the stage in the background, and which part of its picture (0 to 1) shows.
 var stage := ""
 var focus := 0.5
@@ -50,10 +48,4 @@ func with_front(fighter: String, place: Place) -> MainMenuEntry:
 func with_back(fighter: String, place: Place) -> MainMenuEntry:
 	back_fighter = fighter
 	back = place
-	return self
-
-
-func with_poem(lines: String, by: String) -> MainMenuEntry:
-	poem = lines
-	poet = by
 	return self

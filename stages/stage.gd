@@ -24,6 +24,10 @@ const INNER_HEIGHT := 10.0
 @export var respawn_marker: Marker3D
 ## How well feet hold here: multiplies every fighter's traction.
 @export_range(0.05, 1.0) var grip := 1.0
+## Patches with normal grip, as (x, y, width, height) in meters around the surface.
+@export var grip_patches: Array[Rect2] = []
+## Height of the water around the ground, in meters, for the splashes. None by default.
+@export var water_level := -INF
 
 var soft_platforms: Array[SoftPlatform] = []
 var ledges: Array[StageLedge] = []
@@ -31,6 +35,14 @@ var ledges: Array[StageLedge] = []
 var hazard: StageHazard
 ## Pushes everyone, in units/frame. Set by the hazard in [method StageHazard.pose].
 var wind := Vector2.ZERO
+## Airborne lift bounds in units, and the speed of the rising air in units/frame.
+## Set by the hazard in [method StageHazard.pose].
+var updraft_zone := Rect2()
+var updraft_speed := 0.0
+## Frames left in the current, derived from the hazard's saved counters.
+var updraft_frames := 0:
+	get:
+		return updraft_frames if hazard and hazard.enabled else 0
 
 
 func _ready() -> void:
@@ -41,6 +53,24 @@ func _ready() -> void:
 	for node in find_children("*", "StageHazard", true, false):
 		hazard = node as StageHazard
 		hazard.stage = self
+
+
+## The traction multiplier at [param feet], in units. Shared by fighters and CPU predictions.
+static func surface_grip(feet: Vector2, base_grip: float, patches: Array[Rect2]) -> float:
+	var meters := feet / Units.PER_METER
+	for patch in patches:
+		if patch.has_point(meters):
+			return 1.0
+	return base_grip
+
+
+## The local current can carry a falling fighter, but never slows an existing
+## ascent. It only changes this frame's motion and tapers near the top.
+static func updraft_velocity(feet: Vector2, vertical: float, zone: Rect2, speed: float) -> float:
+	# Include the ceiling itself: Godot's meter-to-unit round trip can land just above it.
+	if feet.x < zone.position.x or feet.x >= zone.end.x or feet.y < zone.position.y or feet.y > zone.end.y + 0.01:
+		return vertical
+	return maxf(vertical, clampf((zone.end.y - feet.y) * 0.2, 0.0, speed))
 
 
 ## Where the blast zone ends up in sudden death: right behind the outer ledges
@@ -57,6 +87,12 @@ func inner_zone() -> Rect2:
 	low -= INNER_MARGIN
 	high += Vector2(INNER_MARGIN.x, INNER_HEIGHT)
 	return Rect2(low, high - low)
+
+
+## Height of the water's surface at [param x], in meters, or -INF where there is none.
+## Only for what is seen: water doesn't change how anybody moves.
+func water_at(x: float) -> float:
+	return maxf(water_level, hazard.water_at(x)) if hazard else water_level
 
 
 func spawn_point(index: int) -> Vector3:

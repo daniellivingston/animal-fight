@@ -208,6 +208,7 @@ func _run() -> void:
 		_test_stick_thresholds,
 		_test_stick_sources,
 		_test_roster,
+		_test_journey,
 		_test_font_has_every_character,
 		_test_short_hop_airtime,
 		_test_soft_platforms,
@@ -253,19 +254,39 @@ func _run() -> void:
 		_test_contact_point,
 		_test_arrival,
 		_test_top_knockouts,
+		_test_water_splashes,
+		_test_angkor_broken_gate,
+		_test_angkor_counterweight_visits,
+		_test_angkor_counterweight_riders,
 		_test_stage_list,
 		_test_boa,
+		_test_amazon_root_loop,
+		_test_amazon_towline,
 		_test_stage_hazards,
 		_test_stage_pieces,
+		_test_himalaya_high_pass,
+		_test_himalaya_claim_the_crack,
+		_test_himalaya_falling_switchback,
 		_test_stage_seams,
+		_test_yellowstone_mineral_bowl,
+		_test_yellowstone_aftersteam,
 		_test_ice_and_wind,
 		_test_predict_wind_and_ice,
+		_test_arctic_snow_brakes,
+		_test_arctic_ice_jack,
+		_test_arctic_floe_ferries,
 		_test_cpu_crosses_gaps,
+		_test_outback_routes,
+		_test_tokyo_crane,
+		_test_fenway_batting,
+		_test_fenway_high_hit,
+		_test_fenway_snacks,
 		_test_dummy,
 		_test_random_inputs,
 		_test_input_codec,
 		_test_rollback_restores_everything,
 		_test_rollback_through_a_match,
+		_test_stage_hazard_rollback,
 		_test_match_countdown,
 		_test_match_stocks,
 		_test_match_clock,
@@ -297,6 +318,9 @@ func _run() -> void:
 		_test_cpu_leaves_hazard,
 		_test_cpu_recovers_everywhere,
 		_test_cpu_shots,
+		_test_serengeti_fork,
+		_test_serengeti_herd_pocket,
+		_test_serengeti_herd_replay,
 	]
 	var only := _only()
 	if not only.is_empty():
@@ -520,6 +544,12 @@ func _test_roster() -> void:
 		_check(data.species != "" and data.description != "", "%s says what animal it is and how it plays" % data.display_name)
 		_test_grab_data(data)
 	_check(roster.size() >= 2, "found %d roster characters" % roster.size())
+	var guests: Array[String] = []
+	for data in roster:
+		if data.is_guest():
+			guests.append(data.display_name)
+	guests.sort()
+	_check(guests == (["Gnocci", "HussHussHuss", "Sammy", "Toast"] as Array[String]), "only the guests have names of their own (%s)" % ", ".join(guests))
 	_test_ratings(roster)
 	for data in roster:
 		_test_model(data)
@@ -631,6 +661,13 @@ func _test_move_visuals(data: FighterData) -> void:
 						var due := visual.slot == slot and frame >= visual.first_frame and frame <= visual.last_frame
 						wrong += int(visual.visible != due or not visual.global_transform.is_finite())
 						replaced = replaced or (due and visual.replaces_body)
+					var vine := child as VineVisual
+					if vine and vine.visible and fighter.current_attack().frame <= vine.let_go_frame:
+						# In the hand, or between the two while they pass each other.
+						var model := fighter.model as KeyframedFighterModel
+						var grip := Geometry3D.get_closest_point_to_segment(vine.global_position,
+								model.bone_point(vine.hands[0], vine.palm), model.bone_point(vine.hands[-1], vine.palm))
+						wrong += int(vine.global_position.distance_to(grip) > 0.01)
 				wrong += int((fighter.model.get_node("Pivot") as Node3D).visible == replaced)
 				await _frames(1)
 			fighter.sync_visuals()
@@ -2372,6 +2409,137 @@ func _test_top_knockouts() -> void:
 	simulation.stage.free()
 
 
+## Whoever falls into Angkor's lake or a flooded stone's pool splashes; new lives don't.
+func _test_water_splashes() -> void:
+	var tiger := load(ROSTER_DIR + "tiger/tiger.tres") as FighterData
+	# Where it falls from (m), whether the stones are down, and whether there's water below.
+	for case: Array in [[Vector2(10.0, -2.0), false, true], [Vector2(-3.84, 1.0), true, true], [Vector2(-3.84, 1.0), false, false], [Vector2(0.0, 1.0), true, false]]:
+		var world := _world(_stage_scene("angkor"))
+		var hazard := world.stage.hazard as SinkingHazard
+		if case[1]:
+			hazard.visit = 2
+			hazard.frame = TimedHazard.wait_before(2) + TimedHazard.WARNING + 60
+		var at: Vector2 = case[0]
+		var fighter := _add_fighter(world, tiger, Vector3(at.x, at.y, 0.0), func(_f: int) -> InputFrame: return null)
+		var effects := FightEffects.new()
+		world.add_child(effects)
+		await _frames(2)
+		effects.setup([fighter] as Array[Fighter], world.stage, null)
+		var drops := 0
+		for i in 60:
+			await physics_frame
+			effects.tick()
+			drops = maxi(drops, effects.sprites._bits.filter(func(bit: EffectSprites.Bit) -> bool: return bit.place == EffectSprites.TILES[&"drop"]).size())
+		_check((drops > 0) == case[2], "from %s, stones %s: %d drops" % [at, "down" if case[1] else "up", drops])
+		fighter.change_state(KOState.new(fighter))
+		effects.tick()
+		effects.sprites.clear()
+		fighter.spawn(Vector3(0.0, 7.0, 0.0))
+		effects.tick()
+		_check(not effects.sprites._bits.any(func(bit: EffectSprites.Bit) -> bool: return bit.place == EffectSprites.TILES[&"drop"]), "a new life doesn't splash")
+		world.free()
+
+
+## The broken lintel has two readable landing surfaces and an open middle.
+func _test_angkor_broken_gate() -> void:
+	var world := _world(_stage_scene("angkor"))
+	var west := world.stage.get_node("LintelWest") as SoftPlatform
+	var east := world.stage.get_node("LintelEast") as SoftPlatform
+	var model := world.ai_world.stage_model
+	var intact := world.stage.get_node_or_null("Set/gate") as Node3D
+	_check(not intact or not intact.visible, "Angkor: the intact arch is absent from the fight")
+	_check(west.get_rect().end.x < 0.0 and east.get_rect().position.x > 0.0,
+			"Angkor: the lintel fragments leave the middle open")
+	for fragment: SoftPlatform in [west, east]:
+		var top := fragment.get_top()
+		var art := fragment.visual as MeshInstance3D
+		_near((art.global_transform * art.get_aabb().end).y, top, 0.01, "Angkor: lintel art meets collision")
+		_near(model.ground_below(Vector2(fragment.get_rect().get_center().x, 60.0)), Units.to_units(top),
+				0.01, "Angkor: CPUs see the lintel fragment")
+	_check(west.get_top() > east.get_top() and west.get_rect().size.x < east.get_rect().size.x,
+			"Angkor: the left fragment is higher and shorter")
+	_near(model.ground_below(Vector2(0.0, 60.0)), 0.0, 0.01, "Angkor: the only surface in the middle is the floor")
+	world.free()
+
+
+## The same visit counters pick both motions, their warnings and their rollback poses.
+func _test_angkor_counterweight_visits() -> void:
+	var world := _world(_stage_scene("angkor"))
+	var hazard := world.stage.hazard as SinkingHazard
+	var steps: Array[SoftPlatform] = [hazard.step_left, hazard.step_right]
+	var stones: Array[StagePiece] = [hazard.stone_left, hazard.stone_right]
+	var bubbles: Array[Spray] = [hazard.bubbles_left, hazard.bubbles_right]
+	var dust: Array[Spray] = [hazard.dust_left, hazard.dust_right]
+	for visit in 3:
+		var strike := TimedHazard.wait_before(visit) + TimedHazard.WARNING
+		var warning := [strike - 60, visit, strike - 60, 0]
+		hazard.load_state(warning)
+		hazard.sync_visuals()
+		for side in 2:
+			var sinks := visit == side or visit == 2
+			_check(bubbles[side].visible == sinks and dust[side].visible != sinks,
+					"Angkor: visit %d warns on side %d with the cue for its motion" % [visit, side])
+			_check(steps[side].gone and steps[side].offset == Vector2.ZERO and stones[side].offset == Vector2.ZERO,
+					"Angkor: neither stone moves during the warning")
+		for i in 100:
+			hazard.step([], 1.0)
+		var active := hazard.save_state()
+		world.ai_world.stage_model.refresh()
+		for side in 2:
+			var sinks := visit == side or visit == 2
+			var platform := steps[side]
+			_check((stones[side].offset.y < 0.0) == sinks and platform.gone == sinks,
+					"Angkor: visit %d sinks a paver or lifts a step on side %d" % [visit, side])
+			var mid := platform.get_rect().get_center().x
+			var expected := -SinkingHazard.DEPTH if sinks else Units.to_units(platform.get_top())
+			_near(world.ai_world.stage_model.ground_below(Vector2(mid, 15.0)), expected, 0.01,
+					"Angkor: CPUs see the new height below the lintel")
+			var art := platform.visual as MeshInstance3D
+			_near((art.global_transform * art.get_aabb().end).y, platform.get_top(), 0.01,
+					"Angkor: counterweight art moves with its collision")
+		var raised := [steps[0].offset, steps[1].offset]
+		hazard.load_state(warning)
+		for i in 100:
+			hazard.step([], 1.0)
+		_check(hazard.save_state() == active and [steps[0].offset, steps[1].offset] == raised,
+				"Angkor: rollback replays the same visit and motion")
+		hazard.enabled = false
+		hazard.step([], 1.0)
+		hazard.sync_visuals()
+		for side in 2:
+			_check(steps[side].gone and steps[side].offset == Vector2.ZERO and stones[side].offset == Vector2.ZERO,
+					"Angkor: turning hazards off restores the harmless pose")
+			_check(not bubbles[side].visible and not dust[side].visible, "Angkor: hazards off hides both cues")
+		hazard.enabled = true
+	world.free()
+
+
+## Grounded fighters stay on the paver while the separate counterweight rises.
+## A fighter can jump through it, land on it and ride it back down.
+func _test_angkor_counterweight_riders() -> void:
+	var dry := await _meet_hazard("angkor", 0, 5, Vector2(3.84, 0.0), 440)
+	_near(dry.highest, 0.0, 0.02, "Angkor: the lift doesn't carry a fighter off the dry paver")
+	_check(dry.grounded == 440, "Angkor: the dry paver stays safe through the whole visit")
+	var world := _world(_stage_scene("angkor"))
+	var hazard := world.stage.hazard as SinkingHazard
+	var strike := TimedHazard.wait_before(1) + TimedHazard.WARNING
+	hazard.load_state([strike + 80, 1, strike + 80, 0])
+	var rider := _add_fighter(world, CAT, Vector3(-3.84, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.jump = f == 5
+		return input)
+	await _frames(100)
+	_check(rider.grounded, "Angkor: the fighter landed after jumping through the step")
+	_near(rider.global_position.y, hazard.step_left.get_top(), 0.02, "Angkor: the fighter lands on the raised step")
+	await _frames(180)
+	_check(rider.grounded and hazard.step_left.get_top() > 0.12, "Angkor: the step still carries its rider on the way down")
+	_near(rider.global_position.y, hazard.step_left.get_top(), 0.02, "Angkor: the rider descends with the step")
+	await _frames(75)
+	_check(hazard.step_left.gone and rider.grounded, "Angkor: the step retracts and leaves the fighter on the paver")
+	_near(rider.global_position.y, 0.0, 0.02, "Angkor: the rider returns safely to the floor")
+	world.free()
+
+
 func _test_ko_and_respawn() -> void:
 	var world := _world()
 	var attacker := _add_fighter(world, BEAR, Vector3(-0.9, 0.0, 0.0), func(f: int) -> InputFrame:
@@ -2461,13 +2629,16 @@ func _test_stage_hazards() -> void:
 	# Stage, visit, where the fighter stands (m), hazard on, whether it's hit.
 	var cases: Array[Array] = [
 		["serengeti", 0, Vector2(0, 0), true, true], ["serengeti", 1, Vector2(6, 0), true, true],
-		["serengeti", 0, Vector2(-6.2, 2.6), true, false], ["serengeti", 0, Vector2(4.7, 5.35), true, false], ["serengeti", 0, Vector2(0, 0), false, false],
+		["serengeti", 0, Vector2(-6.2, 2.6), true, false], ["serengeti", 0, Vector2(3.25, 2.85), true, false],
+		["serengeti", 0, Vector2(6.25, 5.15), true, false], ["serengeti", 0, Vector2(0, 0), false, false],
 		["arctic", 0, Vector2(0, 0), true, true], ["arctic", 0, Vector2(4, 0), true, false], ["arctic", 0, Vector2(0, 0), false, false],
 		["outback", 0, Vector2(0, 2.5), true, false], ["outback", 0, Vector2(-3.2, 0), true, false], ["outback", 0, Vector2(4, 0), true, false],
-		["yellowstone", 0, Vector2(0, 0), true, true], ["yellowstone", 0, Vector2(0, 4.9), true, true], ["yellowstone", 0, Vector2(-4.6, 2.4), true, false],
-		["yellowstone", 0, Vector2(3, 0), true, false], ["yellowstone", 0, Vector2(0, 0), false, false],
+		["yellowstone", 0, Vector2(0, -0.56), true, true], ["yellowstone", 0, Vector2(0, 4.9), true, true], ["yellowstone", 0, Vector2(-4.6, 2.4), true, false],
+		["yellowstone", 0, Vector2(3, 0), true, false], ["yellowstone", 0, Vector2(0, -0.56), false, false],
 		["tokyo", 0, Vector2(3.4, 2.8), true, true], ["tokyo", 0, Vector2(-3.4, 2.8), true, false], ["tokyo", 1, Vector2(-3.4, 2.8), true, true],
 		["tokyo", 0, Vector2(3.4, 0), true, false], ["tokyo", 0, Vector2(3.4, 2.8), false, false],
+		["fenway", 0, Vector2(-6.3, 0), true, true], ["fenway", 1, Vector2(6.3, 0), true, true], ["fenway", 0, Vector2(0, 0), true, false],
+		["fenway", 0, Vector2(-6.3, 0), false, false],
 		["himalaya", 0, Vector2(7.7, 3.1), true, false], ["angkor", 0, Vector2(-3.84, 0), true, false],
 	]
 	for case in cases:
@@ -2501,7 +2672,7 @@ func _test_stage_pieces() -> void:
 	world.free()
 
 	# The beam in Tokyo and a floe in the Arctic carry a fighter who does nothing.
-	for case: Array in [["tokyo", "Beam", Vector2(0, 5.1)], ["arctic", "FloeLeft", Vector2(-12.7, -0.9)]]:
+	for case: Array in [["tokyo", "Beam", Vector2(0, 5.1)], ["arctic", "FloeLeft", Vector2(-10.8, -1.0)]]:
 		world = _world(_stage_scene(case[0]))
 		var piece := world.stage.get_node(case[1]) as StagePiece
 		var rider := _add_fighter(world, CAT, Vector3(case[2].x, case[2].y, 0.0), func(_f: int) -> InputFrame: return null)
@@ -2514,6 +2685,145 @@ func _test_stage_pieces() -> void:
 		_check(travelled > 8.0, "%s: the platform moves (%.1f units)" % [case[0], travelled])
 		_near(rider.global_position.x - piece.global_position.x, from, 0.01, "%s: the rider stays in place on it" % case[0])
 		_check(rider.grounded, "%s: and stays on it" % case[0])
+		world.free()
+
+
+func _test_himalaya_high_pass() -> void:
+	var world := _world(_stage_scene("himalaya"))
+	world.stage.hazard.enabled = false
+	var ridge := world.stage.hazard as CrumbleHazard
+	var model := world.ai_world.stage_model
+	var east_ledge := world.stage.ledges[1].global_position
+	_near(model.ground_below(Vector2(56.0, 9.0), true), east_ledge.y * Units.PER_METER, 0.01,
+			"Himalaya: the east grab point meets the raised deck")
+	_near(model.ground_below(Vector2(-40.0, 9.0), true), 0.0, 0.01, "Himalaya: the west deck stays low")
+	var visual_box := ridge.shoulder.transform * ridge.shoulder.get_aabb()
+	_near(east_ledge.y, ridge.shoulder.get_parent_node_3d().to_global(visual_box.end).y, 0.01,
+			"Himalaya: the visible shoulder matches the ledge height")
+	var fighter := _add_fighter(world, CAT, Vector3(1.7, 0.0, 0.0), _press({}))
+	fighter.controller = ScriptedController.new(func(f: int) -> InputFrame:
+		var target := 4.1 if f < 65 else 7.65
+		var steer := clampf((target - fighter.global_position.x) * 1.7, -0.85, 0.85)
+		var input := _input(Vector2(steer if f >= 5 else 0.0, 0.0))
+		input.jump = f == 5 or (f >= 65 and f < 83)
+		return input)
+	await _frames(60)
+	_check(fighter.grounded, "Himalaya: a short hop from the lower deck lands on the shoulder")
+	_near(fighter.global_position.y, east_ledge.y, 0.03, "Himalaya: shoulder landing height")
+	await _frames(75)
+	_check(fighter.grounded, "Himalaya: a jump from the shoulder reaches the east cornice")
+	_near(fighter.global_position.y, ridge.right.get_top(), 0.03, "Himalaya: east cornice landing height")
+	world.free()
+
+
+func _test_himalaya_claim_the_crack() -> void:
+	var world := _world(_stage_scene("himalaya"))
+	var ridge := world.stage.hazard as CrumbleHazard
+	var west := _add_fighter(world, CAT, Vector3(-8.5, 1.9, 0.0), _press({}))
+	var east := _add_fighter(world, CAT, Vector3(8.7, 3.1, 0.0), _press({}))
+	await _frames(4)
+	world.set_physics_process(false)
+	var quiet := ridge.save_state()
+	_check(ridge.left.carries(west) and ridge.right.carries(east), "Himalaya: both fighters stand on the outer tips")
+	var wait := TimedHazard.wait_before(0)
+	ridge.frame = wait - CrumbleHazard.CLAIM_WINDOW - 1
+	ridge.step([east, west], 1.0)
+	ridge.sync_visuals()
+	_check(ridge.claim_left.visible and ridge.claim_right.visible and ridge.danger_in() < 0,
+			"Himalaya: both frosted tips show before the regular warning")
+	var claiming := ridge.save_state()
+	# An interrupted hold cannot be combined with a later one; an airborne fighter does not hold a tip.
+	for i in CrumbleHazard.CLAIM_HOLD - 2:
+		ridge.step([west], 1.0)
+	west.grounded = false
+	ridge.step([west], 1.0)
+	west.grounded = true
+	ridge.step([west], 1.0)
+	_check(ridge.ledge() == ridge.right, "Himalaya: leaving a tip clears its hold progress")
+	ridge.load_state(claiming)
+	for i in CrumbleHazard.CLAIM_HOLD - 2:
+		ridge.step([east, west], 1.0)
+	var almost: Array = bytes_to_var(var_to_bytes(ridge.save_state()))
+	var integer_fields := 0
+	for value: Variant in almost:
+		integer_fields += int(value is int)
+	_check(almost.size() == quiet.size() and almost.size() == integer_fields,
+			"Himalaya: snapshots keep a fixed number of integer counters for netcode checksums")
+	ridge.step([east, west], 1.0)
+	var locked := ridge.save_state()
+	ridge.sync_visuals()
+	_check(ridge.ledge() == ridge.left and ridge.claim_left.visible and not ridge.claim_right.visible,
+			"Himalaya: the lower slot wins simultaneous holds, independent of fighter array order")
+	ridge.load_state(almost)
+	ridge.step([west, east], 1.0)
+	_check(ridge.save_state() == locked, "Himalaya: replay preserves the claim's progress and outcome")
+	for i in wait - ridge.frame:
+		ridge.step([east], 1.0)
+	_check(ridge.danger_in() == 105 and ridge.ledge() == ridge.left,
+			"Himalaya: an early lock still gives the locked shelf its full 105-frame warning")
+	for i in TimedHazard.WARNING - 1:
+		ridge.step([east], 1.0)
+	_check(ridge.danger_in() == 1 and not ridge.left.gone, "Himalaya: the claimed shelf stays solid until the strike")
+	ridge.step([east], 1.0)
+	_check(ridge.left.gone and not ridge.right.gone, "Himalaya: only the locked shelf breaks")
+	ridge.enabled = false
+	ridge.step([east, west], 1.0)
+	ridge.sync_visuals()
+	_check(not ridge.left.gone and not ridge.right.gone and ridge.step_piece.gone and ridge.ledge() == ridge.right
+			and not ridge.claim_left.visible and not ridge.claim_right.visible,
+			"Himalaya: disabling clears the actively claimed hazard and restores the shelves")
+	ridge.enabled = true
+	for i in 3:
+		ridge.visit = i
+		ridge.frame = TimedHazard.wait_before(i) - 1
+		ridge.step([], 1.0)
+		_check(ridge.danger_in() == 105 and ridge.ledge() == (ridge.left if i == 1 else ridge.right),
+				"Himalaya: an unclaimed visit uses the east-west-east fallback at %d" % i)
+	world.free()
+
+
+func _test_himalaya_falling_switchback() -> void:
+	for visit in 2:
+		var world := _world(_stage_scene("himalaya"))
+		var ridge := world.stage.hazard as CrumbleHazard
+		var piece := ridge.step_piece
+		var start := TimedHazard.wait_before(visit) + TimedHazard.WARNING
+		var before: Array = [0, visit, start + CrumbleHazard.FRAGMENT_FALL - 1, 0, 0, 0, 0]
+		ridge.load_state(before)
+		ridge.sync_visuals()
+		_check(piece.gone and ridge.fragment.visible, "Himalaya: airborne fragment has no collision")
+		ridge.step([], 1.0)
+		ridge.sync_visuals()
+		world.ai_world.stage_model.refresh()
+		var step_rect := piece.get_rect()
+		var landed := ridge.save_state()
+		var feet := Vector3(Units.to_meters(step_rect.get_center().x), piece.get_top(), 0.0)
+		_check(not piece.gone and absf(feet.x) < 5.0 and signf(feet.x) == (1.0 if visit == 0 else -1.0),
+				"Himalaya: fragment lands inboard of the shelf that broke")
+		_near(feet.y, ridge.fragment.position.y, 0.01, "Himalaya: landing collision and mesh share a top")
+		_near(world.ai_world.stage_model.ground_below(Units.point_to_units(feet)), step_rect.end.y, 0.01,
+				"Himalaya: CPU model sees the settled step")
+		ridge.load_state(before)
+		_check(piece.gone, "Himalaya: rollback before impact removes the platform")
+		ridge.step([], 1.0)
+		_check(ridge.save_state() == landed and piece.get_rect() == step_rect, "Himalaya: replay restores the landing exactly")
+		var drop := [false]
+		var rider := _add_fighter(world, CAT, feet, func(_f: int) -> InputFrame:
+			return _input(Vector2(0.0, -1.0 if drop[0] else 0.0)))
+		await _frames(24)
+		_check(rider.grounded and piece.carries(rider), "Himalaya: a fighter stays on the step as it slides")
+		_near(rider.global_position.x, Units.to_meters(piece.get_rect().get_center().x), 0.025,
+				"Himalaya: the step carries the fighter inboard")
+		drop[0] = true
+		await _frames(35)
+		_check(rider.grounded and rider.global_position.y < feet.y - 0.5, "Himalaya: fighters can drop through the step")
+		ridge.frame = start + CrumbleHazard.STEP_END - 1
+		ridge.step([], 1.0)
+		ridge.sync_visuals()
+		_check(piece.gone and not ridge.fragment.visible, "Himalaya: the temporary step expires before the shelf returns")
+		ridge.reset()
+		_check(piece.gone and not ridge.left.gone and not ridge.right.gone and piece.offset == Vector2.ZERO,
+				"Himalaya: reset leaves no collision or displacement from the step")
 		world.free()
 
 
@@ -2541,16 +2851,127 @@ func _test_stage_seams() -> void:
 			world.free()
 
 
+## The bowl is one continuous ground for recovery, with a short-hop exit on either side.
+func _test_yellowstone_mineral_bowl() -> void:
+	for side: float in [-1.0, 1.0]:
+		var world := _world(_stage_scene("yellowstone"))
+		world.stage.hazard.enabled = false
+		var model := world.ai_world.stage_model
+		_near(model.ground_below(Vector2(side * 13.6, 1.0), true), -2.7, 0.01, "Yellowstone bowl: CPU sees the lip step")
+		_near(model.ground_below(Vector2.ZERO, true), -5.6, 0.01, "Yellowstone bowl: CPU sees the floor")
+		_check(not model.is_offstage(Vector2(0.0, -5.6)) and model.grounds.size() == 1,
+				"Yellowstone bowl: floor is onstage, with no interior ledges")
+		_near(world.stage.hazard.danger_zone().position.y, -5.6, 0.01, "Yellowstone bowl: jet warning starts at the floor")
+		var fighter := _add_fighter(world, BULL, Vector3.ZERO, func(frame: int) -> InputFrame:
+			var input := _input(Vector2(side if frame >= 19 and frame <= 42 else 0.0, 0.0))
+			input.jump = frame == 19
+			return input)
+		await _frames(18)
+		_near(fighter.global_position.y, -0.56, 0.02, "Yellowstone bowl: a heavy fighter lands on the floor")
+		await _frames(38)
+		_check(fighter.grounded and fighter.global_position.x * side > 1.65,
+				"Yellowstone bowl: a heavy fighter short-hops out to side %.0f (%s)" % [side, fighter.global_position])
+		_near(fighter.global_position.y, 0.0, 0.02, "Yellowstone bowl: the outer terrace is at its original height")
+		world.free()
+		world = _world(_stage_scene("yellowstone"))
+		world.stage.hazard.enabled = false
+		_add_cpu(world, CAT, Vector3(side * 4.5, 0.0, 0.0), 3, CpuController.Mode.STAND)
+		_add_cpu(world, BULL, Vector3(0.0, -0.56, 0.0), 9, CpuController.Mode.FIGHT)
+		for i in 420:
+			await physics_frame
+			if world.fighters[0].percent > 0.0:
+				break
+		_check(world.fighters[0].percent > 0.0 and world.fighters[1].falls == 0,
+				"Yellowstone bowl: a heavy CPU leaves the bowl and hits its opponent on side %.0f" % side)
+		world.free()
+
+
+## Steam begins after the jet, carries airborne fighters locally without damage or a jump,
+## is included in both prediction paths, and follows the hazard through rollback and disable.
+func _test_yellowstone_aftersteam() -> void:
+	var world := _world(_stage_scene("yellowstone"))
+	world.set_physics_process(false)
+	var hazard := world.stage.hazard as GeyserHazard
+	var fighter := _add_fighter(world, CAT, Vector3(0.0, 0.6, 0.0), func(_frame: int) -> InputFrame: return null)
+	var standing := _add_fighter(world, BULL, Vector3(0.0, -0.56, 0.0), func(_frame: int) -> InputFrame: return null)
+	var outside := _add_fighter(world, CAT, Vector3(2.1, 0.6, 0.0), func(_frame: int) -> InputFrame: return null)
+	fighter.jumps_used = 1
+	var sim := FightSimulation.new(world.stage, world.fighters)
+	var first := TimedHazard.wait_before(0) + TimedHazard.WARNING + GeyserHazard.COLLAPSED
+	hazard.load_state([first - 1, 0, first - 1, 0])
+	hazard.sync_visuals()
+	_check(world.stage.updraft_frames == 0 and not hazard.aftersteam.visible, "Yellowstone: no lift while the jet is collapsing")
+	hazard.step([], 1.0)
+	hazard.sync_visuals()
+	var checkpoint := sim.save_state()
+	var model := world.ai_world.stage_model
+	world.ai_world.capture()
+	_check(hazard.aftersteam.visible and not hazard.jet.visible and hazard.danger_in() < 0,
+			"Yellowstone: visible harmless steam starts after the jet")
+	_check(model.updraft_frames == GeyserHazard.AFTERSTEAM_LENGTH, "Yellowstone: CPU sees the duration of the updraft")
+	var snapshot := world.ai_world.view(0, 0)
+	var body := Predict.body_from(snapshot)
+	var path := PackedVector2Array()
+	var frames := GeyserHazard.AFTERSTEAM_LENGTH + 20
+	Predict.trajectory(snapshot, frames, model, path)
+	var rise_error := 0.0
+	var landing_error := 0.0
+	var peak := 0.0
+	var jumps_at_peak := 0
+	var middle_checksum := 0
+	for i in frames:
+		await physics_frame
+		if not body.grounded:
+			Predict.air_frame(body, model, 0.0, false, i)
+		sim.step()
+		var at := Units.point_to_units(fighter.global_position)
+		var error := maxf(body.position.distance_to(at), path[i + 1].distance_to(at))
+		if i < GeyserHazard.AFTERSTEAM_LENGTH:
+			rise_error = maxf(rise_error, error)
+		else:
+			landing_error = maxf(landing_error, error)
+		if at.y > peak:
+			peak = at.y
+			jumps_at_peak = fighter.jumps_used
+		if i == 59:
+			middle_checksum = FightSimulation.checksum(sim.save_state())
+	_check(rise_error < 0.4, "Yellowstone: both CPU predictors match the ride (off by %.2f units)" % rise_error)
+	# Godot snaps to a platform just before projection alone would touch it.
+	_check(landing_error < 1.7, "Yellowstone: both predictions land after expiry (off by %.2f units)" % landing_error)
+	_check(peak > 52.0 and peak < 67.0 and jumps_at_peak == 1 and fighter.percent == 0.0 and fighter.falls == 0,
+			"Yellowstone: the harmless ride clears the crown and caps below 6.7 m (peak %.2f units)" % peak)
+	_near(fighter.global_position.y, 4.9, 0.02, "Yellowstone: the fighter lands on the crown when the steam stops")
+	_near(standing.global_position.y, -0.56, 0.02, "Yellowstone: grounded fighters are not lifted")
+	_near(outside.global_position.y, 0.0, 0.02, "Yellowstone: fighters beside the steam are not lifted")
+	hazard.sync_visuals()
+	_check(not hazard.aftersteam.visible and world.stage.updraft_frames == 0, "Yellowstone: steam and lift end together")
+	sim.load_state(checkpoint)
+	for i in 60:
+		await physics_frame
+		sim.step()
+	_check(FightSimulation.checksum(sim.save_state()) == middle_checksum, "Yellowstone: rollback reproduces the updraft")
+	sim.load_state(checkpoint)
+	hazard.enabled = false
+	hazard.sync_visuals()
+	model.refresh()
+	_check(not hazard.aftersteam.visible and model.updraft_frames == 0, "Yellowstone: hazards off hides steam and disables lift even mid-visit")
+	for i in 15:
+		await physics_frame
+		sim.step()
+	_check(_feet_units(fighter) < 6.0, "Yellowstone: the same airborne fighter falls normally with hazards off")
+	world.free()
+
+
 ## The Arctic's ice is slippery, and its gusts push everyone the same way.
 func _test_ice_and_wind() -> void:
 	var slides: Array[float] = []
 	for name: String in ["arctic", "yellowstone"]:
 		var world := _world(_stage_scene(name))
-		var fighter := _add_fighter(world, CAT, Vector3(-4.0, 0.0, 0.0), func(_f: int) -> InputFrame: return null)
+		var fighter := _add_fighter(world, CAT, Vector3(-4.2, 0.0, 0.0), func(_f: int) -> InputFrame: return null)
 		await _frames(5)
-		fighter.velocity_self.x = 2.0
+		fighter.velocity_self.x = -1.6
 		await _frames(120)
-		slides.append(Units.to_units(fighter.global_position.x) + 40.0)
+		slides.append(-Units.to_units(fighter.global_position.x) - 42.0)
 		world.free()
 	_near(slides[0] / slides[1], 2.5, 0.25, "ice is 2.5 times as slippery (%.1f against %.1f units)" % [slides[0], slides[1]])
 	var blown := await _meet_hazard("arctic", 1, 1, Vector2(-5, 0), 100)
@@ -2559,6 +2980,46 @@ func _test_ice_and_wind() -> void:
 	_check(blown.end.x < 4.0, "the next one pushes to the left (%.1f m)" % (blown.end.x - 5.0))
 	blown = await _meet_hazard("arctic", 1, 1, Vector2(-5, 0), 100, false)
 	_near(blown.end.x, -5.0, 0.01, "no gusts with hazards off")
+
+
+## Either bank is reachable from the shelf, and the alternating ferry carries
+## fighters across the gap and back as the flood drains.
+func _test_outback_routes() -> void:
+	for direction: int in [-1, 1]:
+		var world := _world(_stage_scene("outback"))
+		var hazard := world.stage.hazard as FloodHazard
+		hazard.enabled = false
+		var shelf := world.stage.get_node("SmugglersShelf") as SoftPlatform
+		var start := Vector3(shelf.global_position.x, shelf.get_top(), 0.0)
+		var jumper := _add_fighter(world, BULL, start, func(frame: int) -> InputFrame:
+			var input := InputFrame.new()
+			input.jump = frame >= 10 and frame < 28
+			if frame >= 13 and frame < 66:
+				input.stick.x = direction
+			return input)
+		await _frames(7)
+		_check(jumper.grounded, "Outback: a fighter can land on the shelf with hazards off")
+		_near(hazard.log_bridge.global_position.x, 0.0, 0.01, "Outback: the log is centered with hazards off")
+		await _frames(80)
+		_check(jumper.grounded and jumper.global_position.x * direction > 1.93, "Outback: a fighter can jump to bank %d (%s, grounded: %s)" % [direction, jumper.global_position, jumper.grounded])
+		world.free()
+
+	for visit in 2:
+		var world := _world(_stage_scene("outback"))
+		var hazard := world.stage.hazard as FloodHazard
+		var ferry := hazard.log_bridge
+		var rider := _add_fighter(world, CAT, Vector3(0.0, ferry.get_top(), 0.0), func(_frame: int) -> InputFrame: return null)
+		await _frames(5)
+		hazard.visit = visit
+		hazard.frame = TimedHazard.wait_before(visit) + TimedHazard.WARNING - 1
+		await _frames(1 + FloodHazard.SURGE + FloodHazard.FERRY_OUT)
+		var dock := Units.to_meters(FloodHazard.FERRY_REACH) * (1.0 if visit == 0 else -1.0)
+		_near(ferry.global_position.x, dock, 0.01, "Outback: the log docks on the indicated bank")
+		_near(rider.global_position.x, dock, 0.01, "Outback: the rider arrives with it")
+		await _frames(FloodHazard.FLOOD)
+		_near(rider.global_position.x, 0.0, 0.01, "Outback: the rider comes back as the river drains")
+		_check(rider.grounded, "Outback: the ferry ride kept the rider grounded")
+		world.free()
 
 
 ## A gust and slippery ice, foreseen: a body in the air and one sliding on the
@@ -2595,18 +3056,155 @@ func _test_predict_wind_and_ice() -> void:
 		world.free()
 
 
+## Both snow brakes work independently of hazards. All predictor paths sample
+## the surface under their feet as they cross from ice onto packed snow.
+func _test_arctic_snow_brakes() -> void:
+	for side: float in [-1.0, 1.0]:
+		var world := _world(_stage_scene("arctic"))
+		world.stage.hazard.enabled = side < 0.0
+		var fighter := _add_fighter(world, CAT, Vector3(side * 4.15, 0.0, 0.0), func(_f: int) -> InputFrame: return null)
+		await _frames(2)
+		var model := world.ai_world.stage_model
+		var start := fighter.global_position
+		var snow := Vector2(side * 25.0, 0.0)
+		_near(model.grip_at(snow), 1.0, 0.001, "CPU: packed snow has normal grip")
+		_near(model.grip_at(snow + Vector2(0.0, 14.0)), 0.4, 0.001, "only the deck surface has packed snow")
+		_near(fighter.traction(), CAT.stats.traction * 0.4, 0.001, "ice still has low grip")
+		fighter.velocity_self.x = -side * 2.1
+		var snapshot := FighterSnapshot.new()
+		snapshot.capture(fighter, 0, 0, world.fighters)
+		var path := PackedVector2Array()
+		Predict.trajectory(snapshot, 32, model, path)
+		var worst := 0.0
+		for i in range(1, path.size()):
+			await physics_frame
+			worst = maxf(worst, path[i].distance_to(Units.point_to_units(fighter.global_position)))
+		_near(worst, 0.0, 0.02, "CPU trajectory brakes on the same frames as the fighter")
+		_near(fighter.traction(), CAT.stats.traction, 0.001, "fighter stops on normal-grip snow")
+		fighter.spawn(start)
+		fighter.velocity_knockback.x = -side * 2.0
+		var launch := Predict.Body.new(CAT.stats, Units.point_to_units(start), Vector2.ZERO, fighter.velocity_knockback)
+		launch.grounded = true
+		worst = 0.0
+		for i in 18:
+			Predict.move(launch, model)
+			await physics_frame
+			worst = maxf(worst, absf(launch.velocity_knockback.x - fighter.velocity_knockback.x))
+		_near(worst, 0.0, 0.001, "predicted ground launch decays at each surface's grip")
+		fighter.spawn(start)
+		fighter.velocity_knockback = Vector2.ZERO
+		fighter.velocity_self.x = -side * 2.1
+		fighter.controller = ScriptedController.new(func(frame: int) -> InputFrame:
+			var input := InputFrame.new()
+			input.jump = frame == 1
+			return input)
+		var frames := CAT.stats.jumpsquat_frames + 1
+		path = Predict.jump_path(CAT.stats, Units.point_to_units(start), fighter.velocity_self.x, false, 0.0, frames, model)
+		worst = 0.0
+		for i in range(1, path.size()):
+			await physics_frame
+			worst = maxf(worst, absf(path[i].x - Units.to_units(fighter.global_position.x)))
+		_near(worst, 0.0, 0.02, "jump prediction samples grip through takeoff")
+		world.free()
+
+
+func _test_arctic_ice_jack() -> void:
+	await physics_frame
+	var simulation := _simulation(CAT, BULL, false, _stage_scene("arctic"))
+	var ice := simulation.stage.hazard as IceHazard
+	var strike := TimedHazard.wait_before(0) + TimedHazard.WARNING
+	ice.load_state([0, 0, strike + IceHazard.HOLE, 0])
+	ice.sync_visuals()
+	_check(ice.frost.visible and ice.frost_mist.visible and ice.danger_in() < 0 and ice.slab.offset == Vector2.ZERO, "frost warns on the flush, refrozen deck")
+	var rider := simulation.fighters[0]
+	var shoulder := simulation.fighters[1]
+	rider.spawn(Vector3.ZERO)
+	shoulder.spawn(Vector3(1.66, 0.0, 0.0))
+	for i in IceHazard.JACK_START - IceHazard.HOLE + IceHazard.JACK_LIFT / 2:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	var rewind := simulation.save_state()
+	var partial := ice.slab.offset
+	var ferry := ice.floe_left.offset
+	for i in IceHazard.JACK_LIFT / 2 + 12:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	_near(rider.global_position.y, 1.6, 0.015, "the jack raises a fighter onto its high ground")
+	_near(shoulder.global_position.y, 0.0, 0.015, "the piston leaves the neighboring fighter on the deck")
+	_check(rider.grounded and shoulder.grounded, "the raised plug and shoulder both support a fighter")
+	var model := StageModel.new(simulation.stage)
+	_near(model.ground_below(Vector2(0.0, 20.0)), IceHazard.JACK_HEIGHT, 0.01, "CPU sees the raised surface")
+	_near(ice.slab.visual.position.y, ice.slab.get_top(), 0.001, "plug art rises to its collision surface")
+	var at_top := simulation.save_state()
+	simulation.load_state(rewind)
+	_check(ice.slab.offset == partial and ice.floe_left.offset == ferry, "rollback restores moving Arctic surfaces")
+	for i in IceHazard.JACK_LIFT / 2 + 12:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	_check(simulation.save_state() == at_top, "replaying the ascent restores the riders frame for frame")
+	for i in IceHazard.JACK_TOP + IceHazard.JACK_LOWER:
+		_step(simulation, InputCodec.NEUTRAL, InputCodec.NEUTRAL)
+	ice.sync_visuals()
+	_near(rider.global_position.y, 0.0, 0.015, "the rider settles flush with the deck")
+	_near(shoulder.global_position.y, 0.0, 0.015, "no fighter is held in the air at the shoulder")
+	_check(ice.slab.offset == Vector2.ZERO and not ice.frost.visible and rider.grounded and shoulder.grounded, "the ice jack closes without trapping fighters at its walls")
+	simulation.stage.free()
+
+
+func _test_arctic_floe_ferries() -> void:
+	var world := _world(_stage_scene("arctic"))
+	var ice := world.stage.hazard as IceHazard
+	ice.enabled = false
+	ice.load_state([115, 0, TimedHazard.wait_before(0) + TimedHazard.WARNING + IceHazard.JACK_START + 60, 0])
+	var west := ice.floe_left
+	var east := ice.floe_right
+	var inner_west := west.offset
+	var inner_east := east.offset
+	var ledges := world.ai_world.stage_model.ledge_points.duplicate()
+	_check(west.get_rect().end.x >= -95.0 and east.get_rect().position.x <= 95.0, "both ferries dock just beside the fixed main ledges")
+	_check(west.get_top() < 0.0 and east.get_top() > 0.0, "west ferry docks low, east ferry docks high")
+	var riders: Array[Fighter] = []
+	for floe: StagePiece in [west, east]:
+		var position := Vector3(floe.get_rect().get_center().x / Units.PER_METER, floe.get_top(), 0.0)
+		riders.append(_add_fighter(world, CAT, position, func(_f: int) -> InputFrame: return null))
+	await _frames(10)
+	var west_relative := Units.to_units(riders[0].global_position.x) - west.get_rect().get_center().x
+	var east_relative := Units.to_units(riders[1].global_position.x) - east.get_rect().get_center().x
+	ice.sync_visuals()
+	_check(west.offset == inner_west and east.offset == inner_east and ice.slab.offset == Vector2.ZERO and not ice.frost.visible, "hazards off keeps the deck flush and both ferries still")
+	ice.enabled = true
+	ice.reset()
+	await _frames(IceHazard.FERRY_TRAVEL + 8)
+	var outer_west := west.offset
+	await _frames(30)
+	_check(outer_west.distance_to(inner_west) > 35.0 and west.offset == outer_west and east.offset == inner_east, "west ferry waits at its outer dock while the east waits inside")
+	await _frames(IceHazard.FERRY_TRIP - 30)
+	var outer_east := east.offset
+	await _frames(30)
+	_check(outer_east.distance_to(inner_east) > 35.0 and east.offset == outer_east and west.offset == inner_west, "east ferry docks outside after the west comes home")
+	for i in riders.size():
+		var floe: StagePiece = [west, east][i]
+		var rider := riders[i]
+		var feet := Units.point_to_units(rider.global_position)
+		_near(feet.x - floe.get_rect().get_center().x, [west_relative, east_relative][i], 0.03, "rider keeps its place on the ferry")
+		_near(world.ai_world.stage_model.ground_below(feet), Units.to_units(floe.get_top()), 0.01, "CPU geometry follows the ferry's collision surface")
+		_check(rider.grounded and rider.falls == 0 and floe.visual.position.is_equal_approx(Vector3(floe.offset.x, floe.offset.y, 0.0) / Units.PER_METER), "ferry collision, rider and art move together")
+	_check(world.ai_world.stage_model.ledge_points == ledges, "main ledges don't move with the ferries")
+	world.free()
+
+
 ## CPUs get across gaps: on every stage with several grounds a level 9 reaches
 ## an opponent who waits on another one, and doesn't fall in on the way.
 func _test_cpu_crosses_gaps() -> void:
-	for case: Array in [["outback", -5.6, 5.6, 0.0], ["outback", 5.6, -5.6, 0.0], ["tokyo", 0.0, 10.5, -1.0], ["tokyo", -10.5, 0.0, -1.0], ["tokyo", 0.0, -10.5, -1.0]]:
+	for case: Array in [["outback", -5.6, 5.6], ["outback", 5.6, -5.6], ["tokyo", 0.0, 10.5], ["tokyo", 10.5, 0.0], ["tokyo", -10.5, 0.0], ["tokyo", 0.0, -10.5]]:
 		var made := 0
 		var falls := 0
 		for data: FighterData in [CAT, BEAR]:
 			for i in 2:
 				var world := _world(_stage_scene(case[0]))
 				world.stage.hazard.enabled = false
-				_add_cpu(world, BEAR, Vector3(case[2], case[3] if case[2] != 0.0 else 0.0, 0.0), 3, CpuController.Mode.STAND, i)
-				_add_cpu(world, data, Vector3(case[1], case[3] if case[1] != 0.0 else 0.0, 0.0), 9, CpuController.Mode.FIGHT, 60 + i)
+				var model := world.ai_world.stage_model
+				var start_y := Units.to_meters(model.ground_at(Units.to_units(case[1])).z)
+				var end_y := Units.to_meters(model.ground_at(Units.to_units(case[2])).z)
+				_add_cpu(world, BEAR, Vector3(case[2], end_y, 0.0), 3, CpuController.Mode.STAND, i)
+				_add_cpu(world, data, Vector3(case[1], start_y, 0.0), 9, CpuController.Mode.FIGHT, 60 + i)
 				for frame in 600:
 					await physics_frame
 					if world.fighters[0].percent > 0.0:
@@ -2615,6 +3213,28 @@ func _test_cpu_crosses_gaps() -> void:
 				falls += world.fighters[1].falls
 				world.free()
 		_check(made == 4 and falls == 0, "%s: from %.1f to %.1f m (%d of 4 arrived, %d fell)" % [case[0], case[1], case[2], made, falls])
+
+
+func _test_tokyo_crane() -> void:
+	var world := _world(_stage_scene("tokyo"))
+	var hazard := world.stage.hazard as NeonHazard
+	var beam := hazard.beam
+	var beam_home := beam.get_top()
+	var rider := _add_fighter(world, CAT, Vector3(0.0, beam_home, 0.0), func(_frame: int) -> InputFrame: return null)
+	await _frames(NeonHazard.CENTER_PAUSE + NeonHazard.CROSS + NeonHazard.LOWER + 3)
+	_near(rider.global_position.x, -Units.to_meters(NeonHazard.DOCK_X), 0.01, "Tokyo: the crane carries the rider to the west dock")
+	_near(rider.global_position.y, beam_home - Units.to_meters(NeonHazard.WEST_DROP), 0.01, "Tokyo: the crane lowers over the west alley")
+	await _frames(12)
+	_near(beam.offset.x, -NeonHazard.DOCK_X, 0.01, "Tokyo: the beam waits at the first dock")
+	await _frames(NeonHazard.TRIP)
+	_near(rider.global_position.x, Units.to_meters(NeonHazard.DOCK_X), 0.01, "Tokyo: the crane carries the rider to the east dock")
+	_near(rider.global_position.y, beam_home - Units.to_meters(NeonHazard.EAST_DROP), 0.01, "Tokyo: the east dock meets the raised roof")
+	_check(rider.grounded, "Tokyo: a rider stays grounded through both docks")
+	hazard.enabled = false
+	hazard.reset()
+	await _frames(200)
+	_check(beam.offset == Vector2.ZERO, "Tokyo: the crane parks over center with hazards off")
+	world.free()
 
 
 ## The Amazon's boa bites whoever stands in its zone, once per visit, and only
@@ -2653,6 +3273,174 @@ func _test_boa() -> void:
 			_check(hit_at[0] >= 0 and hit_at[0] < BoaHazard.STRIKE, "%s: during the strike (%d)" % [label, hit_at[0]])
 			_check(fighter.last_hit.attacker_name == "Tree boa", "%s: by name" % label)
 			_check(highest > 1.0 and fighter.global_position.x < case[0], "%s: launched up and inward" % label)
+		world.free()
+
+
+## The root is a one-way recovery step, and the original left ledge still works.
+func _test_amazon_root_loop() -> void:
+	var world := _world(AMAZON)
+	world.stage.hazard.enabled = false
+	var loop := world.stage.get_node("RootLoop") as SoftPlatform
+	var raft := world.stage.get_node("PlatformLeft") as SoftPlatform
+	var fighter := _add_fighter(world, CAT, Vector3(-9.18, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input(Vector2(0.35 if f >= 37 and f < 59 else 0.0, 0.0))
+		input.jump = f >= 37 and f < 50
+		return input)
+	await _frames(32)
+	_check(loop.carries(fighter), "Amazon: a falling fighter can land on the root below the deck")
+	_near(world.ai_world.stage_model.ground_below(Vector2(-92.0, 0.0)), Units.to_units(loop.get_top()), 0.01,
+			"Amazon: CPUs see the root as an alternate recovery surface")
+	await _frames(80)
+	_check(raft.carries(fighter), "Amazon: a single jump reaches the left raft from the root (at %s)" % fighter.global_position)
+	world.free()
+
+	world = _world(AMAZON)
+	raft = world.stage.get_node("PlatformLeft") as SoftPlatform
+	fighter = _add_fighter(world, CAT, Vector3(-8.7, -0.9, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.jump = f == 14
+		return input)
+	await _frames(10)
+	_check(fighter.state is LedgeHangState, "Amazon: the fixed left ledge can still be grabbed above the root")
+	await _frames(100)
+	_check(raft.carries(fighter), "Amazon: a jump from the left ledge reaches the left raft")
+	world.free()
+
+
+## The towline carries fighters and its art as it moves, and can replay from a warning snapshot.
+func _test_amazon_towline() -> void:
+	var world := _world(AMAZON)
+	var boa := world.stage.hazard as BoaHazard
+	var raft := boa.raft
+	var left := world.stage.get_node("PlatformLeft") as SoftPlatform
+	var art := world.stage.get_node("Set/plat_right") as MeshInstance3D
+	var fixed_ledge := world.stage.ledges[-1]
+	var ledge_home := fixed_ledge.global_position
+	var home := raft.get_rect()
+	var rider := _add_fighter(world, CAT, Vector3(3.75, raft.get_top(), 0.0), func(_f: int) -> InputFrame: return null)
+	var tip := _add_fighter(world, CAT, Vector3(5.93, raft.get_top(), 0.0), func(_f: int) -> InputFrame: return null)
+	boa.frame = TimedHazard.wait_before(0) - 5
+	await _frames(50)
+	boa.sync_visuals()
+	_check(boa.leaves.visible and boa.danger_in() > 0 and raft.offset.x > 0.0, "Amazon: the leaf warning leads the raft out before the bite")
+	var saved := boa.save_state()
+	var warning_rect := raft.get_rect()
+	while boa.strike_frame() < 0:
+		await physics_frame
+	var out := raft.get_rect()
+	var lane := boa.danger_zone()
+	_check(out.end.x > lane.position.x and out.end.x < lane.end.x and out.end.x - lane.position.x < out.size.x * 0.25,
+			"Amazon: only the outer tip of the raft is in the bite lane")
+	_near(art.global_position.x, raft.global_position.x, 0.001, "Amazon: the art follows the raft out")
+	await _frames(42)
+	_check(tip.percent > 0.0 and rider.percent == 0.0, "Amazon: the exposed tip rider is bitten; the center rider is safe")
+	_check(raft.offset.y < 0.0 and raft.carries(rider), "Amazon: the raft carries its rider through the dip of its swing")
+	await process_frame
+	_near(art.global_position.y, raft.get_top(), 0.001, "Amazon: the art moves vertically with the collision")
+	while boa.strike_frame() < 90:
+		await physics_frame
+	var bridge := raft.get_rect()
+	var gap := bridge.position.x - left.get_rect().end.x
+	_check(gap > 0.0 and gap < 10.0, "Amazon: the rafts nearly meet after the strike (%.1f units apart)" % gap)
+	_check(raft.carries(rider), "Amazon: the safe rider is still on the moving raft")
+	_near(rider.global_position.x, raft.global_position.x, 0.01, "Amazon: the safe rider is carried into the bridge")
+	_near(art.global_position.x, raft.global_position.x, 0.001, "Amazon: the raft art follows it across the gap")
+	_near(world.ai_world.stage_model.ground_below(Vector2(bridge.get_center().x, 30.0)), bridge.end.y, 0.01,
+			"Amazon: CPUs see the moving raft at the bridge")
+	await _frames(100)
+	_check(raft.get_rect() == home and raft.carries(rider), "Amazon: the raft brings its rider back home")
+	_check(fixed_ledge.global_position == ledge_home, "Amazon: the fixed right ledge never moves")
+
+	world.set_physics_process(false)
+	boa.load_state(saved)
+	_check(raft.get_rect() == warning_rect, "Amazon: loading restores the warning pose exactly")
+	while boa.strike_frame() < 90:
+		boa.step([], 1.0)
+	_check(raft.get_rect() == bridge, "Amazon: replay from the warning restores the same bridge pose")
+	boa.enabled = false
+	boa.step([], 1.0)
+	_check(raft.get_rect() == home, "Amazon: disabling hazards sends a displaced raft back home")
+	boa.load_state(saved)
+	boa.sync_visuals()
+	_check(raft.get_rect() == home and not boa.leaves.visible, "Amazon: loading a warning with hazards off stays quiet")
+	world.free()
+
+
+## A swing sends the ball at the other fighter, spares the batter, and replays the same.
+func _test_fenway_batting() -> void:
+	var world := _world(_stage_scene("fenway"))
+	var hazard := world.stage.hazard as FlyBallHazard
+	var strike := TimedHazard.wait_before(0) + TimedHazard.WARNING
+	hazard.frame = strike - 10
+	var hits: Array[String] = []
+	var batter := _add_fighter(world, CAT, Vector3(-0.2, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := _input()
+		input.smash = f == 28
+		return input)
+	batter.facing = -1
+	batter.hit_taken.connect(func(info: HitInfo) -> void: hits.append("batter by " + info.attacker_name))
+	var other := _add_fighter(world, CAT, Vector3(-7.4, 0.0, 0.0), func(_f: int) -> InputFrame: return _input())
+	other.hit_taken.connect(func(info: HitInfo) -> void: hits.append("other by " + info.attacker_name))
+	# The first bounce would hit the one who waits there.
+	hazard.struck = 1 << other.player_slot
+	var saved := []
+	for i in 70:
+		await physics_frame
+		if hazard.batter > 0:
+			saved = hazard.save_state()
+			break
+	_check(hazard.batter == batter.player_slot and hazard.bat_way == -1, "Fenway: a swing bats the ball the way the fighter faces")
+	_check(batter.hitlag_frames > 0, "Fenway: the batter feels it")
+	if saved.is_empty():
+		world.free()
+		return
+	await _frames(40)
+	_check(hits == (["other by Line drive"] as Array[String]), "Fenway: the line drive hits the other fighter, once, and not the batter (%s)" % [hits])
+	world.set_physics_process(false)
+	var ends: Array = []
+	for run in 2:
+		hazard.load_state(saved)
+		for i in 30:
+			hazard.step([], 1.0)
+		ends.append(hazard.save_state() + [hazard.ball_at(hazard.strike_frame())])
+	_check(ends[0] == ends[1], "Fenway: rollback replays the line drive")
+	for i in 60:
+		hazard.step([], 1.0)
+	_check(hazard.visit == 1 and hazard.batter == 0 and hazard.danger_in() == -1, "Fenway: afterwards the wall goes back to sleep")
+	world.free()
+
+
+## A ball batted at the top of its bounce comes down on somebody standing across the infield.
+func _test_fenway_high_hit() -> void:
+	for way: int in [-1, 1]:
+		var world := _world(_stage_scene("fenway"))
+		var hazard := world.stage.hazard as FlyBallHazard
+		var hits: Array[String] = []
+		var other := _add_fighter(world, CAT, Vector3(6.8 * way, 0.0, 0.0), func(_f: int) -> InputFrame: return _input())
+		other.hit_taken.connect(func(info: HitInfo) -> void: hits.append(info.attacker_name))
+		await _frames(3)
+		var top := FlyBallHazard.HOP_FRAMES / 2
+		var frame := TimedHazard.wait_before(0) + TimedHazard.WARNING + top
+		# Batted by player 2, who isn't here.
+		hazard.load_state([frame, 0, frame, 0, 2, top, 0, roundi(FlyBallHazard.RADIUS + FlyBallHazard.PEAK), way])
+		await _frames(40)
+		_check(hits == (["Line drive"] as Array[String]), "Fenway: a high hit comes down on a fighter across the infield (%s)" % [hits])
+		world.free()
+
+
+## The snacks on balloons take their riders along, and stay put with hazards off.
+func _test_fenway_snacks() -> void:
+	for enabled: bool in [true, false]:
+		var world := _world(_stage_scene("fenway"))
+		var hazard := world.stage.hazard as FlyBallHazard
+		hazard.enabled = enabled
+		var rider := _add_fighter(world, CAT, Vector3(-5.2, 2.3, 0.0), func(_f: int) -> InputFrame: return _input())
+		await _frames(FlyBallHazard.DRIFT_FRAMES / 2)
+		var drift := FlyBallHazard.DRIFT if enabled else 0.0
+		_near(hazard.frank.offset.x, drift, 0.05, "Fenway: the hot dog drifts only with hazards on")
+		_near(hazard.roll.offset.x, -drift, 0.05, "Fenway: the lobster roll goes the other way")
+		_near(rider.global_position.x, -5.2 + Units.to_meters(drift), 0.02, "Fenway: the rider goes along")
+		_check(rider.grounded, "Fenway: and stays on the hot dog")
 		world.free()
 
 
@@ -3485,6 +4273,48 @@ func _test_rollback_through_a_match() -> void:
 		simulation.stage.free()
 	_check(difference.is_empty(), "rollback through a match: %s" % difference)
 	_check(phases.size() == FightSimulation.Phase.size(), "the match went through every phase: %s" % str(phases.keys()))
+
+
+## The network sends hazard counters, not collision geometry. Loading them must
+## restore platforms, wind and updrafts before any fighter moves again.
+func _test_stage_hazard_rollback() -> void:
+	for data in _load_stages():
+		var stage := data.load_scene().instantiate() as Stage
+		root.add_child(stage)
+		var hazard := stage.hazard as TimedHazard
+		if not hazard:
+			stage.free()
+			continue
+		var pieces: Array[StagePiece] = []
+		for body in stage.find_children("*", "StaticBody3D", true, false):
+			if body is StagePiece:
+				pieces.append(body as StagePiece)
+		for visit in 3:
+			hazard.visit = visit
+			hazard.frame = TimedHazard.wait_before(visit) - TimedHazard.WARNING
+			hazard.pose([])
+			var differences := 0
+			for _at in range(0, TimedHazard.WARNING * 2 + hazard.strike_length(), 19):
+				var earlier := hazard.save_state()
+				var earlier_pose := _stage_hazard_pose(stage, pieces)
+				for i in 19:
+					hazard.step([], 1.0)
+				var later := hazard.save_state()
+				var later_pose := _stage_hazard_pose(stage, pieces)
+				hazard.load_state(bytes_to_var(var_to_bytes(earlier)))
+				differences += int(_stage_hazard_pose(stage, pieces) != earlier_pose)
+				for i in 19:
+					hazard.step([], 1.0)
+				differences += int(hazard.save_state() != later or _stage_hazard_pose(stage, pieces) != later_pose)
+			_check(differences == 0, "%s: hazard visit %d replays with the same pose (%d differences)" % [data.display_name, visit, differences])
+		stage.free()
+
+
+func _stage_hazard_pose(stage: Stage, pieces: Array[StagePiece]) -> Array:
+	var pose: Array = [stage.wind, stage.updraft_zone, stage.updraft_speed, stage.updraft_frames]
+	for piece in pieces:
+		pose.append([piece.get_rect(), piece.global_position, piece.collision_layer])
+	return pose
 
 
 ## Two devices with a fight each, in separate physics worlds.
@@ -4586,8 +5416,9 @@ func _test_cpu_leaves_hazard() -> void:
 		["amazon", 0, Vector2(7.0, 0.0), Vector2(-6.5, 0.0)],
 		["serengeti", 0, Vector2(3.0, 0.0), Vector2(-7.5, 0.0)],
 		["arctic", 0, Vector2(0.4, 0.0), Vector2(-6.5, 0.0)],
-		["yellowstone", 0, Vector2(0.3, 0.0), Vector2(-6.5, 0.0)],
+		["yellowstone", 0, Vector2(0.3, -0.56), Vector2(-6.5, 0.0)],
 		["tokyo", 0, Vector2(3.4, 2.8), Vector2(-4.5, 0.0)],
+		["fenway", 0, Vector2(-6.0, 0.0), Vector2(6.5, 0.0)],
 	]
 	for case in cases:
 		var hit: Dictionary[int, int] = {}
@@ -4704,3 +5535,139 @@ func _test_cpu_shots() -> void:
 	var show_off := MoveBook.of(gadget.moveset).get_profile(Moveset.SIDE_SPECIAL)
 	_check(target.facing == -1 or not cpu.allowed_move(show_off), "it doesn't show off to someone's back")
 	world.free()
+
+
+## The center-facing bough is a first jump, and a fighter can drop from the perch onto it.
+func _test_serengeti_fork() -> void:
+	var world := _world(_stage_scene("serengeti"))
+	world.stage.hazard.enabled = false
+	var model := world.ai_world.stage_model
+	_near(model.ground_below(Vector2(32.5, 60.0)), 28.5, 0.01, "the broad crown is gone over the center-facing bough")
+	_near(model.ground_below(Vector2(62.5, 60.0)), 51.5, 0.01, "the high perch is outboard")
+	_near(model.ground_below(Vector2(76.0, 60.0)), 0.0, 0.01, "the high perch leaves open deck on the outside")
+	var challenger := _add_fighter(world, CAT, Vector3(3.25, 0.0, 0.0), func(f: int) -> InputFrame:
+		var input := InputFrame.new()
+		input.jump = f >= 6 and f <= 15
+		return input)
+	var dropper := _add_fighter(world, CAT, Vector3(5.4, 5.15, 0.0), func(f: int) -> InputFrame:
+		var input := InputFrame.new()
+		input.stick.y = -1.0 if f == 10 else 0.0
+		return input)
+	await _frames(8)
+	_check(dropper.grounded, "the outside perch is landable")
+	await _frames(52)
+	_near(challenger.global_position.y, 2.85, 0.02, "one full hop gets from the deck to the lower bough")
+	_near(dropper.global_position.y, 2.85, 0.02, "dropping from the perch's inner edge lands on the bough")
+	world.free()
+
+
+## The gap gives time for a dash on the deck, then a jump through the next pack.
+func _test_serengeti_herd_pocket() -> void:
+	for visit in [0, 1]:
+		var world := _world(_stage_scene("serengeti"))
+		var hazard := world.stage.hazard as StampedeHazard
+		var way := 1 if visit == 0 else -1
+		var runner := _add_fighter(world, CAT, Vector3.ZERO, func(f: int) -> InputFrame:
+			var input := InputFrame.new()
+			if f > 5 and f < 38:
+				input.stick.x = -way
+				input.jump = f >= 11
+			return input)
+		await _frames(5)
+		hazard.load_state([0, visit, TimedHazard.wait_before(visit) + TimedHazard.WARNING + 82, 0])
+		var contacts: Array[String] = []
+		runner.hit_taken.connect(func(_info: HitInfo) -> void:
+			contacts.append("frame %d at %s" % [hazard.strike_frame(), runner.global_position]))
+		await _frames(5)
+		_check(runner.grounded and runner.percent == 0.0 and runner.global_position.x * way < -0.5,
+				"visit %d: fighter can dash on the deck after the first pack" % visit)
+		await _frames(45)
+		_check(runner.percent == 0.0 and runner.falls == 0, "visit %d: fighter can jump over the second pack (%s)" % [visit, contacts])
+		world.free()
+		var lingered := await _meet_hazard("serengeti", visit, -85, Vector2.ZERO, 45)
+		_check(lingered.hits == 1, "visit %d: staying in the pocket lets the second pack hit" % visit)
+
+
+## The packs, their dust and what the CPU sees agree in both directions and after a rewind.
+func _test_serengeti_herd_replay() -> void:
+	for visit in [0, 1]:
+		var world := _world(_stage_scene("serengeti"))
+		var cpu := _add_cpu(world, CAT, Vector3.ZERO, CpuController.DEBUG_LEVEL, CpuController.Mode.STAND)
+		await _frames(4)
+		world.set_physics_process(false)
+		var hazard := world.stage.hazard as StampedeHazard
+		var way := 1 if visit == 0 else -1
+		var strike_start := TimedHazard.wait_before(visit) + TimedHazard.WARNING
+		hazard.load_state([0, visit, strike_start - 60, 0])
+		hazard.sync_visuals()
+		_check(hazard.dust_left.visible == (way > 0) and hazard.dust_right.visible == (way < 0), "dust warns at the entry edge")
+		hazard.load_state([0, visit, strike_start + 87, 0])
+		hazard.sync_visuals()
+		var saved := hazard.save_state()
+		var zones := hazard.danger_zones()
+		var lead_dust := hazard.dust_packs[0].position.x
+		var trail_dust := hazard.dust_packs[1].position.x
+		_check(zones.size() == 2 and lead_dust * way > 0 and trail_dust * way < 0, "each pack has its own zone and dust plume")
+		_check(hazard.dust_packs[0].visible and hazard.dust_packs[1].visible, "both plumes mark the gap in the center")
+		var ai := HazardSituation.new()
+		cpu.fighter = world.fighters[0]
+		cpu.me = world.ai_world.view(0, 0)
+		cpu.hazard_in = 0
+		_check(not ai.applies(cpu) and cpu.hazard_noticed, "the CPU can stand in the gap without shielding")
+		var ahead := HazardSituation.room_before(cpu, way)
+		var behind := HazardSituation.room_before(cpu, -way)
+		_check(ahead > 0.0 and ahead < 30.0 and behind > 0.0 and behind < 30.0,
+				"the CPU has some room to move at either end of the gap")
+		if zones.size() == 2:
+			_check(HazardSituation.zone_ahead(cpu, way) == zones[0] and HazardSituation.zone_ahead(cpu, -way) == zones[1],
+					"the CPU sees the correct pack ahead in each direction")
+			cpu.me.position.x = zones[1].get_center().x
+			_check(ai.applies(cpu), "the CPU avoids the second pack as well as the first")
+		var animal := hazard.animals[0]
+		var animal_pose := animal.transform
+		var material := animal.material_override as ShaderMaterial
+		var stride: float = material.get_shader_parameter(&"stride")
+		for i in 18:
+			hazard.step([], 1.0)
+		hazard.sync_visuals()
+		hazard.load_state(saved)
+		hazard.sync_visuals()
+		_check(hazard.danger_zones() == zones and animal.transform == animal_pose and material.get_shader_parameter(&"stride") == stride,
+				"rewinding restores the pack zones and the animals' stride")
+		_check(hazard.dust_packs[0].position.x == lead_dust and hazard.dust_packs[1].position.x == trail_dust,
+				"rewinding restores both dust plumes")
+		hazard.enabled = false
+		hazard.sync_visuals()
+		_check(hazard.danger_zones().is_empty() and not animal.visible and not hazard.dust_left.visible and not hazard.dust_right.visible
+				and not hazard.dust_packs[0].visible and not hazard.dust_packs[1].visible, "hazards off hides the stampede and its warning")
+		world.free()
+
+
+func _test_journey() -> void:
+	var progress := JourneyProgress.new()
+	var route := JourneyProgress.DATA
+	var roster := _load_roster()
+	var remaining := roster.duplicate()
+	var places := _load_stages()
+	_check(route.starters.size() == 7 and route.fights.size() == 9, "seven starters and nine stops")
+	for animal in route.starters:
+		_check(progress.is_unlocked(animal) and animal in remaining, "unique starter")
+		remaining.erase(animal)
+	for stop in route.fights:
+		_check(stop.stage in places and stop.rival in remaining, "unique place and rival")
+		places.erase(stop.stage)
+		remaining.erase(stop.rival)
+		_check(not progress.is_unlocked(stop.rival) and progress.recruit(stop), "first win")
+		_check(progress.is_unlocked(stop.rival) and not progress.recruit(stop), "replay")
+	_check(places.is_empty() and remaining.is_empty(), "whole roster and every stage")
+	progress.last = route.fights.back().rival
+	var config := ConfigFile.new()
+	progress.save(config)
+	progress.load_from(config, roster)
+	_check(progress.wins.size() == 9 and progress.last == route.fights.back().rival, "progress round trip")
+	config.set_value("journey", "wins", ["unknown", "rhino", "rhino", "huss"])
+	progress.load_from(config, roster)
+	_check(progress.wins.size() == 1 and progress.last in route.starters, "no skipped stops or locked picks")
+	config.set_value("journey", "wins", 42)
+	progress.load_from(config, roster)
+	_check(progress.wins.is_empty(), "malformed wins")

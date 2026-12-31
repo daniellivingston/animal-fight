@@ -1,0 +1,558 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stages/stage.gd" id="r1"]
+[ext_resource type="Script" path="res://stages/soft_platform.gd" id="r2"]
+[ext_resource type="Script" path="res://stages/stage_piece.gd" id="r3"]
+[ext_resource type="Script" path="res://stages/stage_ledge.gd" id="r4"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/sky.png" id="r5"]
+[ext_resource type="Shader" path="res://stages/shared/painted_sky.gdshader" id="r6"]
+[ext_resource type="PackedScene" path="res://stages/fenway/art/fenway.glb" id="r7"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/deck_albedo.png" id="r8"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/deck_normal.png" id="r9"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/frank_albedo.png" id="r10"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/frank_normal.png" id="r11"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/roll_albedo.png" id="r12"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/roll_normal.png" id="r13"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/bat_albedo.png" id="r14"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/bat_normal.png" id="r15"]
+[ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r16"]
+[ext_resource type="Shader" path="res://stages/fenway/crowd.gdshader" id="r17"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/name.png" id="r18"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/catgo.png" id="r19"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/pole.png" id="r20"]
+[ext_resource type="Shader" path="res://stages/fenway/monster_mouth.gdshader" id="r21"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/board_upper.png" id="r22"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/teeth_upper.png" id="r23"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/board_lower.png" id="r24"]
+[ext_resource type="Texture2D" path="res://stages/fenway/art/teeth_lower.png" id="r25"]
+[ext_resource type="Shader" path="res://stages/fenway/monster_eye.gdshader" id="r26"]
+[ext_resource type="Script" path="res://stages/fenway/fly_ball_hazard.gd" id="r27"]
+[ext_resource type="Shader" path="res://stages/fenway/baseball.gdshader" id="r28"]
+[ext_resource type="Shader" path="res://stages/fenway/ball_shadow.gdshader" id="r29"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r30"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r31"]
+[ext_resource type="PackedScene" path="res://stages/fenway/ambience/ambience.tscn" id="r32"]
+
+[sub_resource type="ShaderMaterial" id="Material_sky"]
+shader = ExtResource("r6")
+shader_parameter/picture = ExtResource("r5")
+shader_parameter/across = 50.0
+shader_parameter/bottom = -20.0
+shader_parameter/top = 10.0
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("Material_sky")
+radiance_size = 0
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.6588, 0.7059, 0.7843, 1)
+ambient_light_energy = 0.95
+reflected_light_source = 1
+
+[sub_resource type="BoxShape3D" id="Solid_1"]
+size = Vector3(17, 1, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_2"]
+size = Vector3(16.4, 11, 6)
+
+[sub_resource type="BoxShape3D" id="Box_Frank"]
+size = Vector3(3.4, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_Roll"]
+size = Vector3(3.4, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_Bat"]
+size = Vector3(4.2, 0.3, 3)
+
+[sub_resource type="StandardMaterial3D" id="Material_deck"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r8")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r9")
+
+[sub_resource type="StandardMaterial3D" id="Material_frank"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r10")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r11")
+
+[sub_resource type="StandardMaterial3D" id="Material_roll"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r12")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r13")
+
+[sub_resource type="StandardMaterial3D" id="Material_bat"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+albedo_texture = ExtResource("r14")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("r15")
+
+[sub_resource type="ShaderMaterial" id="Material_back"]
+shader = ExtResource("r16")
+shader_parameter/sway = 0.0
+
+[sub_resource type="ShaderMaterial" id="Material_crowd"]
+shader = ExtResource("r17")
+
+[sub_resource type="ShaderMaterial" id="Material_lamps"]
+shader = ExtResource("r16")
+shader_parameter/sway = 0.0
+
+[sub_resource type="StandardMaterial3D" id="Material_NameBoard"]
+shading_mode = 0
+albedo_texture = ExtResource("r18")
+
+[sub_resource type="QuadMesh" id="Quad_NameBoard"]
+size = Vector2(8, 0.97)
+
+[sub_resource type="StandardMaterial3D" id="Material_Catgo"]
+shading_mode = 0
+albedo_texture = ExtResource("r19")
+transparency = 2
+
+[sub_resource type="QuadMesh" id="Quad_Catgo"]
+size = Vector2(8, 8)
+
+[sub_resource type="StandardMaterial3D" id="Material_PoleSign"]
+shading_mode = 0
+albedo_texture = ExtResource("r20")
+
+[sub_resource type="QuadMesh" id="Quad_PoleSign"]
+size = Vector2(2.9, 1.13)
+
+[sub_resource type="ShaderMaterial" id="Material_monster_mouth"]
+shader = ExtResource("r21")
+
+[sub_resource type="QuadMesh" id="Quad_Mouth"]
+size = Vector2(9, 2.7)
+
+[sub_resource type="StandardMaterial3D" id="Material_Board"]
+shading_mode = 0
+albedo_texture = ExtResource("r22")
+
+[sub_resource type="QuadMesh" id="Quad_Board"]
+size = Vector2(9.66, 1.17)
+
+[sub_resource type="StandardMaterial3D" id="Material_TeethUpper"]
+shading_mode = 0
+albedo_texture = ExtResource("r23")
+transparency = 2
+
+[sub_resource type="QuadMesh" id="Quad_TeethUpper"]
+size = Vector2(8.9, 1.08)
+
+[sub_resource type="StandardMaterial3D" id="Material_BoardLower"]
+shading_mode = 0
+albedo_texture = ExtResource("r24")
+
+[sub_resource type="QuadMesh" id="Quad_BoardLower"]
+size = Vector2(9.66, 1.17)
+
+[sub_resource type="StandardMaterial3D" id="Material_TeethLower"]
+shading_mode = 0
+albedo_texture = ExtResource("r25")
+transparency = 2
+
+[sub_resource type="QuadMesh" id="Quad_TeethLower"]
+size = Vector2(8.9, 1.08)
+
+[sub_resource type="SphereMesh" id="Lamp"]
+radius = 0.21
+height = 0.42
+radial_segments = 12
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="Material_Lamp1"]
+shading_mode = 0
+albedo_color = Color(0.4902, 1, 0.4157, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_Lamp2"]
+shading_mode = 0
+albedo_color = Color(1, 0.8471, 0.2902, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_Lamp3"]
+shading_mode = 0
+albedo_color = Color(1, 0.2902, 0.2275, 1)
+
+[sub_resource type="ShaderMaterial" id="Material_EyeLeft"]
+shader = ExtResource("r26")
+shader_parameter/slant = 1.0
+
+[sub_resource type="QuadMesh" id="Quad_EyeLeft"]
+size = Vector2(3.3, 2.5)
+
+[sub_resource type="ShaderMaterial" id="Material_EyeRight"]
+shader = ExtResource("r26")
+shader_parameter/slant = -1.0
+
+[sub_resource type="QuadMesh" id="Quad_EyeRight"]
+size = Vector2(3.3, 2.5)
+
+[sub_resource type="SphereMesh" id="Ball"]
+radius = 1.1
+height = 2.2
+radial_segments = 32
+rings = 16
+
+[sub_resource type="ShaderMaterial" id="Material_baseball"]
+shader = ExtResource("r28")
+
+[sub_resource type="PlaneMesh" id="BallShadow"]
+size = Vector2(2.5, 2.5)
+
+[sub_resource type="ShaderMaterial" id="Material_ball_shadow"]
+shader = ExtResource("r29")
+
+[sub_resource type="ShaderMaterial" id="Spray_Dust"]
+shader = ExtResource("r30")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.6
+shader_parameter/box = Vector3(0.8, 0.05, 0.7)
+shader_parameter/throw = Vector3(0, 1.3, 0)
+shader_parameter/spread = Vector3(2.8, 0.8, 0.7)
+shader_parameter/gravity = 1.0
+shader_parameter/size = 0.7
+shader_parameter/growth = 2.0
+shader_parameter/color_a = Color(0.9098, 0.7216, 0.5333, 1)
+shader_parameter/color_b = Color(0.7216, 0.4706, 0.2824, 1)
+shader_parameter/opacity = 0.8
+
+[sub_resource type="ShaderMaterial" id="Spray_Firework1"]
+shader = ExtResource("r30")
+shader_parameter/softness = 0.15
+shader_parameter/life = 1.2
+shader_parameter/box = Vector3(0.1, 0.1, 0.1)
+shader_parameter/throw = Vector3(0, 0.6, 0)
+shader_parameter/spread = Vector3(5, 5, 1.5)
+shader_parameter/gravity = 3.2
+shader_parameter/size = 0.6
+shader_parameter/growth = 0.4
+shader_parameter/color_a = Color(1, 0.8784, 0.4392, 1)
+shader_parameter/color_b = Color(1, 0.5412, 0.2275, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Firework2"]
+shader = ExtResource("r30")
+shader_parameter/softness = 0.15
+shader_parameter/life = 1.2
+shader_parameter/box = Vector3(0.1, 0.1, 0.1)
+shader_parameter/throw = Vector3(0, 0.6, 0)
+shader_parameter/spread = Vector3(5, 5, 1.5)
+shader_parameter/gravity = 3.2
+shader_parameter/size = 0.6
+shader_parameter/growth = 0.4
+shader_parameter/color_a = Color(1, 0.5412, 0.6039, 1)
+shader_parameter/color_b = Color(0.9412, 0.2824, 0.3451, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Firework3"]
+shader = ExtResource("r30")
+shader_parameter/softness = 0.15
+shader_parameter/life = 1.2
+shader_parameter/box = Vector3(0.1, 0.1, 0.1)
+shader_parameter/throw = Vector3(0, 0.6, 0)
+shader_parameter/spread = Vector3(5, 5, 1.5)
+shader_parameter/gravity = 3.2
+shader_parameter/size = 0.6
+shader_parameter/growth = 0.4
+shader_parameter/color_a = Color(0.7216, 0.9412, 1, 1)
+shader_parameter/color_b = Color(0.3529, 0.6588, 1, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Firework4"]
+shader = ExtResource("r30")
+shader_parameter/softness = 0.15
+shader_parameter/life = 1.2
+shader_parameter/box = Vector3(0.1, 0.1, 0.1)
+shader_parameter/throw = Vector3(0, 0.6, 0)
+shader_parameter/spread = Vector3(5, 5, 1.5)
+shader_parameter/gravity = 3.2
+shader_parameter/size = 0.6
+shader_parameter/growth = 0.4
+shader_parameter/color_a = Color(0.8471, 1, 0.6039, 1)
+shader_parameter/color_b = Color(0.3451, 0.7843, 0.4078, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Firework5"]
+shader = ExtResource("r30")
+shader_parameter/softness = 0.15
+shader_parameter/life = 1.2
+shader_parameter/box = Vector3(0.1, 0.1, 0.1)
+shader_parameter/throw = Vector3(0, 0.6, 0)
+shader_parameter/spread = Vector3(5, 5, 1.5)
+shader_parameter/gravity = 3.2
+shader_parameter/size = 0.6
+shader_parameter/growth = 0.4
+shader_parameter/color_a = Color(1, 0.8157, 0.9569, 1)
+shader_parameter/color_b = Color(0.7843, 0.4706, 0.9098, 1)
+shader_parameter/opacity = 1.0
+
+[node name="Fenway" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
+script = ExtResource("r1")
+blast_zone = Rect2(-25, -15, 50, 37)
+camera_bounds = Rect2(-17, -8, 34, 21.5)
+spawn_points = [NodePath("Spawns/P1"), NodePath("Spawns/P2")]
+respawn_marker = NodePath("Respawn")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.7147, -0.7086, 0)
+light_color = Color(1, 0.9381, 0.8367, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 45.0
+
+[node name="Backlight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5864, 2.415, 0)
+light_color = Color(1, 0.7874, 0.6481, 1)
+light_energy = 0.8
+light_cull_mask = 1
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Box1" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -0.5, 0)
+shape = SubResource("Solid_1")
+
+[node name="Box2" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -6.5, 0)
+shape = SubResource("Solid_2")
+
+[node name="Ledge1" type="Marker3D" parent="Ground"]
+position = Vector3(-8.5, 0, 0)
+script = ExtResource("r4")
+side = -1
+
+[node name="Ledge2" type="Marker3D" parent="Ground"]
+position = Vector3(8.5, 0, 0)
+script = ExtResource("r4")
+side = 1
+
+[node name="Frank" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(-5.2, 2.15, 0)
+script = ExtResource("r2")
+visual = NodePath("../Set/frank")
+
+[node name="Shape" type="CollisionShape3D" parent="Frank"]
+shape = SubResource("Box_Frank")
+
+[node name="Roll" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(5, 3.15, 0)
+script = ExtResource("r2")
+visual = NodePath("../Set/roll")
+
+[node name="Shape" type="CollisionShape3D" parent="Roll"]
+shape = SubResource("Box_Roll")
+
+[node name="Bat" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
+position = Vector3(-0.2, 4.75, 0)
+script = ExtResource("r2")
+visual = NodePath("../Set/bat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bat"]
+shape = SubResource("Box_Bat")
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="P1" type="Marker3D" parent="Spawns"]
+position = Vector3(-3.6, 0, 0)
+
+[node name="P2" type="Marker3D" parent="Spawns"]
+position = Vector3(3.6, 0, 0)
+
+[node name="Respawn" type="Marker3D" parent="."]
+position = Vector3(0, 8.5, 0)
+
+[node name="Set" parent="." instance=ExtResource("r7")]
+
+[node name="deck" parent="Set"]
+layers = 2
+material_override = SubResource("Material_deck")
+
+[node name="frank" parent="Set"]
+layers = 2
+material_override = SubResource("Material_frank")
+
+[node name="roll" parent="Set"]
+layers = 2
+material_override = SubResource("Material_roll")
+
+[node name="bat" parent="Set"]
+layers = 2
+material_override = SubResource("Material_bat")
+
+[node name="back" parent="Set"]
+material_override = SubResource("Material_back")
+cast_shadow = 0
+
+[node name="crowd" parent="Set"]
+material_override = SubResource("Material_crowd")
+cast_shadow = 0
+
+[node name="lamps" parent="Set"]
+material_override = SubResource("Material_lamps")
+cast_shadow = 0
+
+[node name="NameBoard" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.9, 1.7)
+material_override = SubResource("Material_NameBoard")
+cast_shadow = 0
+mesh = SubResource("Quad_NameBoard")
+
+[node name="Catgo" type="MeshInstance3D" parent="."]
+position = Vector3(12.5, 13.2, -46)
+material_override = SubResource("Material_Catgo")
+cast_shadow = 0
+mesh = SubResource("Quad_Catgo")
+
+[node name="PoleSign" type="MeshInstance3D" parent="."]
+position = Vector3(12.4, 3.2, -9.3)
+material_override = SubResource("Material_PoleSign")
+cast_shadow = 0
+mesh = SubResource("Quad_PoleSign")
+
+[node name="Mouth" type="MeshInstance3D" parent="."]
+position = Vector3(-7.8, 3.6, -13.42)
+material_override = SubResource("Material_monster_mouth")
+cast_shadow = 0
+mesh = SubResource("Quad_Mouth")
+
+[node name="JawUpper" type="Node3D" parent="."]
+position = Vector3(-7.8, 4.185, -13.3)
+
+[node name="Board" type="MeshInstance3D" parent="JawUpper"]
+position = Vector3(0, 0, 0.06)
+material_override = SubResource("Material_Board")
+cast_shadow = 0
+mesh = SubResource("Quad_Board")
+
+[node name="TeethUpper" type="MeshInstance3D" parent="JawUpper"]
+position = Vector3(0, -0.62, -0.05)
+material_override = SubResource("Material_TeethUpper")
+cast_shadow = 0
+mesh = SubResource("Quad_TeethUpper")
+
+[node name="JawLower" type="Node3D" parent="."]
+position = Vector3(-7.8, 3.015, -13.3)
+
+[node name="BoardLower" type="MeshInstance3D" parent="JawLower"]
+position = Vector3(0, 0, 0.06)
+material_override = SubResource("Material_BoardLower")
+cast_shadow = 0
+mesh = SubResource("Quad_BoardLower")
+
+[node name="TeethLower" type="MeshInstance3D" parent="JawLower"]
+position = Vector3(0, 0.62, -0.01)
+material_override = SubResource("Material_TeethLower")
+cast_shadow = 0
+mesh = SubResource("Quad_TeethLower")
+
+[node name="Lamp1" type="MeshInstance3D" parent="JawUpper"]
+position = Vector3(2.755, 0, 0.1)
+cast_shadow = 0
+mesh = SubResource("Lamp")
+material_override = SubResource("Material_Lamp1")
+
+[node name="Lamp2" type="MeshInstance3D" parent="JawUpper"]
+position = Vector3(3.566, 0, 0.1)
+cast_shadow = 0
+mesh = SubResource("Lamp")
+material_override = SubResource("Material_Lamp2")
+
+[node name="Lamp3" type="MeshInstance3D" parent="JawUpper"]
+position = Vector3(4.377, 0, 0.1)
+cast_shadow = 0
+mesh = SubResource("Lamp")
+material_override = SubResource("Material_Lamp3")
+
+[node name="EyeLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-10.7, 6.75, -13.3)
+material_override = SubResource("Material_EyeLeft")
+cast_shadow = 0
+mesh = SubResource("Quad_EyeLeft")
+
+[node name="EyeRight" type="MeshInstance3D" parent="."]
+position = Vector3(-4.9, 6.75, -13.3)
+material_override = SubResource("Material_EyeRight")
+cast_shadow = 0
+mesh = SubResource("Quad_EyeRight")
+
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("frank", "roll", "eye_left", "eye_right", "jaw_upper", "jaw_lower", "lamps", "ball", "shadow", "dust", "fireworks", "crowd")]
+script = ExtResource("r27")
+frank = NodePath("../Frank")
+roll = NodePath("../Roll")
+eye_left = NodePath("../EyeLeft")
+eye_right = NodePath("../EyeRight")
+jaw_upper = NodePath("../JawUpper")
+jaw_lower = NodePath("../JawLower")
+lamps = [NodePath("../JawUpper/Lamp1"), NodePath("../JawUpper/Lamp2"), NodePath("../JawUpper/Lamp3")]
+ball = NodePath("Ball")
+shadow = NodePath("BallShadow")
+dust = NodePath("Dust")
+fireworks = [NodePath("Firework1"), NodePath("Firework2"), NodePath("Firework3"), NodePath("Firework4"), NodePath("Firework5")]
+crowd = NodePath("../Set/crowd")
+
+[node name="Ball" type="MeshInstance3D" parent="Hazard"]
+layers = 2
+mesh = SubResource("Ball")
+material_override = SubResource("Material_baseball")
+
+[node name="BallShadow" type="MeshInstance3D" parent="Hazard"]
+cast_shadow = 0
+mesh = SubResource("BallShadow")
+material_override = SubResource("Material_ball_shadow")
+
+[node name="Dust" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0.1, 0.3)
+material_override = SubResource("Spray_Dust")
+script = ExtResource("r31")
+count = 40
+
+[node name="Firework1" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(-11, 5.2, -11)
+material_override = SubResource("Spray_Firework1")
+script = ExtResource("r31")
+count = 200
+
+[node name="Firework2" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(1.5, 6.4, -11)
+material_override = SubResource("Spray_Firework2")
+script = ExtResource("r31")
+count = 200
+
+[node name="Firework3" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(-5, 6.8, -11)
+material_override = SubResource("Spray_Firework3")
+script = ExtResource("r31")
+count = 200
+
+[node name="Firework4" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(7, 5.4, -11)
+material_override = SubResource("Spray_Firework4")
+script = ExtResource("r31")
+count = 200
+
+[node name="Firework5" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(-1.8, 4.6, -11)
+material_override = SubResource("Spray_Firework5")
+script = ExtResource("r31")
+count = 200
+
+[node name="Ambience" parent="." instance=ExtResource("r32")]
+
+[editable path="Set"]

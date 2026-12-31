@@ -27,4 +27,5 @@ python effects.py ship ../..         # packs them into match/effects/effect_atla
 - `logo.py` prints where each part of the logo is; `ui/title/title_screen.gd` has the same numbers in `_PARTS`.
 - `sculpt.py`: signed-distance sculpting, brush-dab painting. `kit.py`: foliage, mountains, haze, skies, compositing.
 - `render.py` runs inside Blender. `paintfx.py` is the painterly filter.
+- `ballpark.py`: the props, stands, crowd and skyline of Fenway Bark (`stages.py fenway`).
 - Stage frames use the game's camera (30° FOV, 5° pitch, 19 m) and platform sizes in meters. `final.py` holds every fighter's in-game height.

@@ -10,15 +10,6 @@ const _START_AFTER := 1.6
 ## A step of the stick.
 const _STEP := 90.0
 const _LOGO := preload("res://ui/common/logo.webp")
-## Poem, poet, year.
-const _POEMS: Array[Array] = [
-	["The Tyger", "William Blake", "1794"],
-	["Kangaroo", "D. H. Lawrence", "1923"],
-	["The Eagle", "Alfred, Lord Tennyson", "1851"],
-	["Jubilate Agno", "Christopher Smart", "about 1760"],
-	["Road-Song of the Bandar-Log", "Rudyard Kipling", "1894"],
-	["To Flush, My Dog", "Elizabeth Barrett Browning", "1844"],
-]
 ## By Kevin MacLeod, whose licence asks for his name, the titles and what was changed.
 const _MUSIC: Array[String] = [
 	"World Vice", "Movement Proposition", "Dentaneosuchus Hunt", "There It Is", "Chee Zee Jungle", "Tafi Maradi no voice",
@@ -160,17 +151,22 @@ func _build_roll() -> Control:
 	logo.custom_minimum_size.y = 170.0
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roll.add_child(logo)
+	_small(roll, BuildVersion.label())
 	_part(roll, "Idea and direction")
 	_line(roll, "Daniel Livingston")
-	_part(roll, "Sculpting, painting, animation and code")
-	_line(roll, "Claude")
+	_part(roll, "Character and Set Design")
+	_line(roll, "Claude Opus 5.6")
+	_part(roll, "Programming")
+	_line(roll, "Claude Opus 5.6")
+	_line(roll, "ChatGPT 6.2 Sol")
+	_line(roll, "ChatGPT 6.3 Astra")
 	_part(roll, "Starring")
 	var guests: Array[FighterData] = []
 	for data in _match.roster:
-		if data.species == data.display_name:
+		if data.is_guest():
 			guests.append(data)
 		else:
-			_line(roll, "%s as %s" % [_article(data.species), data.display_name], 24)
+			_line(roll, data.display_name, 24)
 	_part(roll, "Guest stars")
 	for data in guests:
 		_line(roll, data.display_name, 24)
@@ -183,25 +179,18 @@ func _build_roll() -> Control:
 	for title in _MUSIC:
 		_line(roll, title, 22)
 	_small(roll, "incompetech.com. Creative Commons Attribution 4.0 licence.\nCut to loops for this game.")
-	_part(roll, "Poems")
-	for poem in _POEMS:
-		_line(roll, poem[0], 24)
-		_small(roll, "%s, %s" % [poem[1], poem[2]])
 	_part(roll, "Made with")
 	_line(roll, "Godot Engine", 24)
 	_small(roll, "The Godot Engine contributors, Juan Linietsky and Ariel Manzur. MIT licence.")
 	_line(roll, "Lilita One", 24)
 	_small(roll, "Juan Montoreano. SIL Open Font License.")
 	roll.add_child(_space(70.0))
-	_line(roll, "© 2027 Daniel Livingston,\nDario Amodei & Sam Altman", 32)
-	_line(roll, "All rights reserved", 32)
-	_line(roll, "(by Claude)", 78, Look.AMBER)
+	_line(roll, "© 2027 Daniel Livingston,\nDario Amodei & Sam Altman", 24)
+	roll.add_child(_space(4.0))
+	_line(roll, "All rights reserved", 24)
+	_line(roll, "(by Claude)", 24)
 	roll.add_child(_space(150.0))
 	return roll
-
-
-static func _article(species: String) -> String:
-	return ("An " if species.left(1) in "AEIOU" else "A ") + species.to_lower()
 
 
 static func _part(roll: Control, title: String) -> void:

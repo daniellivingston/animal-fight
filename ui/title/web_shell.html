@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<!-- Based on Godot 4.7.2's web export shell. -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+	<title>$GODOT_PROJECT_NAME</title>
+	<style>
+		html, body, #canvas {
+			margin: 0;
+			padding: 0;
+			border: 0;
+		}
+
+		body {
+			color: #fff1df;
+			background-color: black;
+			font: 1rem/1.4 system-ui, sans-serif;
+			overflow: hidden;
+		}
+
+		#canvas {
+			display: block;
+		}
+
+		#canvas:focus {
+			outline: none;
+		}
+
+		#status, #status-splash {
+			position: absolute;
+			inset: 0;
+		}
+
+		#status {
+			background-color: $GODOT_SPLASH_COLOR;
+			display: grid;
+			place-items: center;
+		}
+
+		#status-splash {
+			max-height: 100%;
+			max-width: 100%;
+			margin: auto;
+		}
+
+		#status-splash.show-image--false {
+			display: none;
+		}
+
+		#status-splash.fullsize--true {
+			height: 100%;
+			width: 100%;
+			object-fit: contain;
+		}
+
+		#status-splash.use-filter--false {
+			image-rendering: pixelated;
+		}
+
+		#status-loading {
+			position: absolute;
+			bottom: max(10%, env(safe-area-inset-bottom, 0px));
+			width: min(22rem, calc(100% - 3rem));
+			text-align: center;
+		}
+
+		#status-message {
+			margin: 0 0 0.65rem;
+			font-weight: 700;
+		}
+
+		#status-progress {
+			display: block;
+			width: 100%;
+			height: 0.65rem;
+			accent-color: #e8862e;
+			color-scheme: dark;
+		}
+
+		#status-notice {
+			position: relative;
+			background-color: #5b3943;
+			border: 1px solid #9b3943;
+			border-radius: 0.5rem;
+			margin: 0 2rem;
+			padding: 1rem;
+			text-align: center;
+			white-space: pre-line;
+		}
+	</style>
+	<noscript><style>#status { display: none; }</style></noscript>
+	$GODOT_HEAD_INCLUDE
+</head>
+<body>
+	<canvas id="canvas">
+		Your browser does not support the canvas tag.
+	</canvas>
+	<noscript>Your browser does not support JavaScript.</noscript>
+
+	<div id="status">
+		<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
+		<div id="status-loading">
+			<p id="status-message" role="status">Loading $GODOT_PROJECT_NAME…</p>
+			<progress id="status-progress" aria-label="Game download progress"></progress>
+		</div>
+		<div id="status-notice" role="alert" hidden></div>
+	</div>
+
+	<script src="$GODOT_URL"></script>
+	<script>
+		const GODOT_CONFIG = $GODOT_CONFIG;
+		const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+
+		(function () {
+			const statusOverlay = document.getElementById('status');
+			const statusLoading = document.getElementById('status-loading');
+			const statusMessage = document.getElementById('status-message');
+			const statusProgress = document.getElementById('status-progress');
+			const statusNotice = document.getElementById('status-notice');
+
+			function displayFailureNotice(err) {
+				console.error(err);
+				statusLoading.hidden = true;
+				statusNotice.hidden = false;
+				statusNotice.textContent = err instanceof Error ? err.message : String(err);
+			}
+
+			if (typeof Engine === 'undefined') {
+				displayFailureNotice('Could not load the game. Check your connection and reload the page.');
+				return;
+			}
+
+			const engine = new Engine(GODOT_CONFIG);
+			const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+			if (missing.length !== 0) {
+				const missingMessage = 'The following features required to run the game are missing:\n' + missing.join('\n');
+				if (GODOT_CONFIG.serviceWorker && GODOT_CONFIG.ensureCrossOriginIsolationHeaders && 'serviceWorker' in navigator) {
+					// A service worker can provide missing isolation headers after a reload.
+					Promise.race([
+						navigator.serviceWorker.getRegistration().then((registration) => {
+							if (registration != null) {
+								throw new Error(missingMessage);
+							}
+							return engine.installServiceWorker();
+						}),
+						new Promise((resolve) => setTimeout(resolve, 2000)),
+					]).then(() => window.location.reload(), displayFailureNotice);
+				} else {
+					displayFailureNotice(missingMessage);
+				}
+				return;
+			}
+
+			engine.startGame({
+				onProgress(current, total) {
+					if (current > 0 && total > 0) {
+						statusProgress.max = total;
+						statusProgress.value = current;
+						if (current >= total && statusMessage.textContent !== 'Starting game…') {
+							statusMessage.textContent = 'Starting game…';
+						}
+					} else {
+						statusProgress.removeAttribute('value');
+						statusProgress.removeAttribute('max');
+					}
+				},
+			}).then(() => statusOverlay.remove(), displayFailureNotice);
+		}());
+	</script>
+</body>
+</html>

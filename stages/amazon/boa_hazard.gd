@@ -2,10 +2,10 @@ class_name BoaHazard
 extends TimedHazard
 ## The Amazon's tree boa. It sleeps on a branch over the right edge. Now and
 ## then it wakes: leaves rain down for 1.75 seconds while it draws its head
-## back, then it strikes straight down past the platform, and climbs back up.
+## back and the right raft drifts out. After the strike the raft swings in,
+## briefly leaving a small gap to the left raft, then swings home.
 ##
-## The fight only knows a frame counter and who was already hit; the snake's
-## body is a curve drawn from those.
+## The raft's position follows the same saved counters as the strike.
 
 ## The head comes down, one point of [constant _STRIKE_PATH] per frame, and bites.
 const STRIKE := 9
@@ -13,6 +13,14 @@ const STRIKE := 9
 const HOLD := 18
 ## It climbs back.
 const RETURN := 66
+
+const _TUG_OUT := 10.0
+const _SWING_IN := -48.0
+const _SWING_DIP := 2.8
+const _BRACE := 12
+const _SWING_FRAMES := 65
+const _BRIDGE_FRAMES := 48
+const _RESET_FRAMES := 58
 
 ## Position of the head on each frame of the strike, in units.
 const _STRIKE_PATH: Array[Vector2] = [
@@ -30,6 +38,7 @@ const _COIL_RADIUS := 0.42
 
 @export var skeleton_root: Node3D
 @export var leaves: MeshInstance3D
+@export var raft: SoftPlatform
 @export var boa_material: Material
 
 var _bite := HitboxData.new()
@@ -65,8 +74,15 @@ func _ready() -> void:
 
 #region Simulation
 
+func step(fighters: Array[Fighter], damage_multiplier: float) -> void:
+	if enabled:
+		super(fighters, damage_multiplier)
+	elif raft.offset != Vector2.ZERO:
+		pose(fighters)
+
+
 func strike_length() -> int:
-	return STRIKE + HOLD + RETURN
+	return STRIKE + _SWING_FRAMES + _BRIDGE_FRAMES + _RESET_FRAMES
 
 
 func danger_length() -> int:
@@ -80,6 +96,23 @@ func strike(at: int, fighters: Array[Fighter], damage_multiplier: float) -> void
 
 func danger_zone() -> Rect2:
 	return Rect2(62.0, 0.0, 16.0, 46.0)
+
+
+func pose(riders: Array[Fighter]) -> void:
+	var at := strike_frame()
+	var offset := Vector2.ZERO
+	if enabled:
+		if at < STRIKE:
+			offset.x = _TUG_OUT * smoothstep(-WARNING, -_BRACE, at)
+		else:
+			var after := at - STRIKE
+			var swing := smoothstep(0, _SWING_FRAMES, after)
+			var bridge_end := _SWING_FRAMES + _BRIDGE_FRAMES
+			var reset := smoothstep(bridge_end, bridge_end + _RESET_FRAMES, after)
+			offset.x = lerpf(lerpf(_TUG_OUT, _SWING_IN, swing), 0.0, reset)
+			# Each swing is lowest at its midpoint and level at its ends.
+			offset.y = -4.0 * _SWING_DIP * (swing * (1.0 - swing) + reset * (1.0 - reset))
+	raft.place(offset, false, riders)
 
 #endregion
 

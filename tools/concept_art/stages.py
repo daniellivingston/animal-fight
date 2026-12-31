@@ -159,6 +159,11 @@ def tokyo():
     m = [put('to_deck',scale=6), put('to_side',(-10.5,-1,0),6), put('to_side',(10.5,-1,0),6), put('to_scaf',(3.4,2.8,0),5.4), put('to_scaf',(-3.4,2.8,0),5.4), put('to_beam',(0,5.1,0),6), put('to_tank',(-11.3,1.25,-.9),4.6), put('to_c1',(0,0,-4),haze=hz('#5a3a98',.10,.75,-15,3)), put('to_c1_w',(0,0,-4),mat='glow',glow=1.5), put('to_c2',(0,0,-4),haze=hz('#7a48b0',.45,.9,-15,10)), put('to_c2_w',(0,0,-4),mat='glow',glow=.7), put('to_b1',(10.7,3.3,-1.5),1.0,-8), put('to_s1',(10.7,3.3,-1.4),1.0,-8,mat='glow',glow=5), put('to_b1',(-7.0,4.4,-6),.8,14), put('to_s2',(-7.0,4.4,-5.9),1.0,14,mat='glow',glow=4)]
     m += [fighter('cassowary',-6.6,1.1), fighter('gorilla',1.5,face=-1)]
     run('tokyo', m, [['SUN',[-2,8,5],[0,0,0],.9,[.65,.65,1],4],['AREA',[10.5,6,-3.5],[2,0,0],3000,[1,.16,.50],4],['AREA',[-12,5,-3.5],[-2,0,0],2600,[.15,.80,1],4],['AREA',[-1,4.5,10],[0,1,0],1900,[.86,.80,1],5]], [[.34,.28,.62],.75], lambda S: sky(S,[(0,'#120c34'),(.4,'#3a2070'),(.7,'#a0408f'),(1,'#5a3a98')],(.6,.75),'#ff7ab0',.45,.6), c=cam(28.5,0,1.7), rain=430, vig=.35, bloom=.6)
+def fenway():
+    import ballpark; ballpark.make()
+    m = [put('fw_deck',scale=6), put('fw_frank',(-5.2,2.3,0),6), put('fw_roll',(5.0,3.3,0),6), put('fw_bat',(-.2,4.9,0),6), put('fw_field',haze=hz('#ffd9a8',.12)), put('fw_wall',haze=hz('#ffd9a8',.12,.16)), put('fw_stands',haze=hz('#ffdcb0',.26)), put('fw_crowd',haze=hz('#ffdcb0',.26)), put('fw_pole',haze=hz('#ffdcb0',.10)),
+         put('fw_lights',haze=hz('#ffd0a8',.34)), put('fw_lights_w',mat='glow',glow=1.6), put('fw_city',haze=hz('#f6b89c',.50,.72,-8,20)), put('fw_city_w',mat='glow',glow=.9)]
+    run('fenway', m, [['SUN',[-6,8,7],[0,0,0],3.0,[1,.88,.70],5],['AREA',[8,8,-9],[0,1,0],1800,[1,.62,.42],6]], [[.50,.58,.74],.95], lambda S: sky(S,[(0,'#3f86cc'),(.40,'#8cc4e4'),(.68,'#ffe0b0'),(.86,'#ffb088'),(1,'#f09a80')],(.72,.80),'#fff0c0',.35,.6,.85,'#fff4e4',5,(.05,.62)), c=cam(21,0,2.3), motes=20)
 SIZE, SAMP = (1120,630), 12
 if __name__ == '__main__':
     if len(sys.argv) > 2: SIZE, SAMP = (1600,900), 20

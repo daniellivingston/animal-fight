@@ -101,8 +101,9 @@ func _think(cpu: CpuController) -> void:
 		if stage.wall_ahead(me.position, direction, stats.radius + 12.0):
 			tactics.append(Tactic.new(&"hop out", 1.6 + aggression * 0.6,
 					func(plan: InputPlan) -> void: plan.full_hop(direction, 14), true))
-		if hazard_room < CROSS_ROOM and cpu.hazard_in == 0 and gap > hazard_room + cpu.world.hazard.danger_zone().size.x \
-				and cpu.world.hazard.danger_zone().size.x < HOP_OVER and cpu.world.hazard.danger_zone().end.y < 20.0:
+		var hazard_ahead := HazardSituation.zone_ahead(cpu, direction)
+		if hazard_room < CROSS_ROOM and cpu.hazard_in == 0 and gap > hazard_room + hazard_ahead.size.x \
+				and hazard_ahead.size.x < HOP_OVER and hazard_ahead.end.y < 20.0:
 			tactics.append(Tactic.new(&"hop over the hazard", 1.4 + aggression * 0.6,
 					func(plan: InputPlan) -> void: plan.full_hop(direction, 30), true))
 		if apart and room_toward < CROSS_ROOM and hazard_room == INF:

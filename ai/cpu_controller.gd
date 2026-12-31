@@ -538,7 +538,7 @@ func recoverable_after(option: MoveBook.Option) -> bool:
 	var body := Predict.Body.new(me.stats, after[switch], after[switch] - after[switch - 1])
 	body.fast_falling = me.fast_falling and not jumping
 	for i in range(switch, frames):
-		Predict.air_frame(body, stage, stage.home_direction(body.position, me.stats.radius))
+		Predict.air_frame(body, stage, stage.home_direction(body.position, me.stats.radius), false, i)
 		if body.grounded:
 			break
 	var end := body.position

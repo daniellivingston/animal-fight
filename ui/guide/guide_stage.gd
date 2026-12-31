@@ -2,7 +2,7 @@ class_name GuideStage
 extends TextureRect
 ## One fighter on a patch of ground, to look at from every side. It's a real
 ## [Fighter] in a world of its own that does its real moves, so whatever it shows
-## here is what happens in a fight. For throws, somebody volunteers.
+## here is what happens in a fight. For throws, somebody volunteers. Tapped, it shows off.
 
 const _SOFT_SIDES := preload("res://ui/guide/soft_sides.gdshader")
 const _GROUND := preload("res://ui/guide/guide_ground.gdshader")
@@ -13,6 +13,8 @@ const _TURN_RATE := 2.6
 const _HOME := 0.38
 ## Frames that both are left alone after a move.
 const _REST := 40
+## How far a finger may slip, in pixels of the canvas, and still tap.
+const _SLIP := 12.0
 
 ## Whether it's in the middle of a move.
 var busy := false
@@ -36,6 +38,9 @@ var _yaw := _HOME
 var _goal := _HOME
 var _look := Vector3(0.0, 1.0, 12.0)
 var _held := false
+var _pressed_at := Vector2.ZERO
+## The finger went too far for a tap.
+var _dragged := false
 
 
 func _init(fighter_scene: PackedScene) -> void:
@@ -109,6 +114,24 @@ func watch(slot: StringName) -> void:
 	_goal = 0.0
 
 
+## Roars, beats its chest or whatever this animal does to impress.
+func show_off() -> void:
+	if is_showing_off() or _show_length() <= 0.0:
+		return
+	_stand()
+	_fighter.cheering = KeyframedFighterModel.CHEER_AFTER
+
+
+func is_showing_off() -> bool:
+	return _fighter != null and _fighter.cheering >= 0
+
+
+## In frames.
+func _show_length() -> float:
+	var model := _fighter.model as KeyframedFighterModel if _fighter else null
+	return model.length_of(&"flourish") if model else 0.0
+
+
 ## Back to the middle, doing nothing.
 func _stand() -> void:
 	busy = false
@@ -116,6 +139,7 @@ func _stand() -> void:
 	_slot = &""
 	_rest = 0
 	_projectiles.clear()
+	_fighter.cheering = -1
 	_fighter.spawn(Vector3.ZERO)
 	_fighter.facing = 1
 	_volunteer.spawn(Vector3(500.0, 0.0, 0.0))
@@ -136,6 +160,10 @@ func _physics_process(_delta: float) -> void:
 	for fighter in fighters:
 		fighter.sync_visuals()
 	_projectiles.sync(fighters)
+	if is_showing_off():
+		_fighter.cheering += 1
+		if _fighter.cheering - KeyframedFighterModel.CHEER_AFTER >= _show_length():
+			_fighter.cheering = -1
 	if busy and not _waiting and _fighter.state is IdleState:
 		_rest += 1
 		if _rest > _REST:
@@ -191,7 +219,7 @@ func _framing() -> Vector3:
 	var at := _fighter.get_global_transform_interpolated().origin
 	var half := tan(deg_to_rad(AnimalWorld.FOV) * 0.5)
 	var aspect := maxf(size.x / maxf(size.y, 1.0), 0.4)
-	var room := 1.0 if not busy else 1.45
+	var room := 1.45 if busy or is_showing_off() else 1.0
 	var distance := maxf(tall * 1.75 * room / half, wide * 1.6 * room / (half * aspect)) * 0.5
 	var up := at.y
 	if up > tall * 0.5:
@@ -202,7 +230,14 @@ func _framing() -> Vector3:
 func _gui_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
+		if button.pressed:
+			_pressed_at = button.position
+			_dragged = false
+		elif _held and not _dragged:
+			show_off()
 		_held = button.pressed
 	elif event is InputEventMouseMotion and _held:
-		_goal -= (event as InputEventMouseMotion).relative.x / maxf(size.x, 1.0) * _TURN
+		var motion := event as InputEventMouseMotion
+		_dragged = _dragged or motion.position.distance_to(_pressed_at) > _SLIP
+		_goal -= motion.relative.x / maxf(size.x, 1.0) * _TURN
 	accept_event()

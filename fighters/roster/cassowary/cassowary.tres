@@ -35,7 +35,7 @@ air_dodge_frames = 51
 
 [resource]
 script = ExtResource("data")
-display_name = "Kick Drum"
+display_name = "Cassowary"
 species = "Cassowary"
 description = "Cassowary. Kicker: all legs, and each one ends in a dagger. Fast on foot and rude up close. Short on ways home, being a bird that cannot fly."
 latin_name = "Casuarius casuarius"

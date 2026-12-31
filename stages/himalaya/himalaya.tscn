@@ -14,8 +14,10 @@
 [ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r12"]
 [ext_resource type="Shader" path="res://stages/shared/weather.gdshader" id="r13"]
 [ext_resource type="Script" path="res://stages/himalaya/crumble_hazard.gd" id="r14"]
-[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r15"]
-[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r16"]
+[ext_resource type="Shader" path="res://stages/himalaya/claim_frost.gdshader" id="r15"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r16"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r17"]
+[ext_resource type="PackedScene" path="res://stages/himalaya/ambience/ambience.tscn" id="r18"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -37,9 +39,12 @@ ambient_light_energy = 0.85
 reflected_light_source = 1
 
 [sub_resource type="BoxShape3D" id="Solid_1"]
-size = Vector3(11.4, 2.6, 6)
+size = Vector3(8.4, 2.6, 6)
 
 [sub_resource type="BoxShape3D" id="Solid_2"]
+size = Vector3(3, 3.35, 6)
+
+[sub_resource type="BoxShape3D" id="Solid_3"]
 size = Vector3(7.98, 2, 6)
 
 [sub_resource type="BoxShape3D" id="Box_LedgeWest"]
@@ -47,6 +52,9 @@ size = Vector3(3.12, 0.3, 3)
 
 [sub_resource type="BoxShape3D" id="Box_LedgeEast"]
 size = Vector3(3.12, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_Switchback"]
+size = Vector3(1.8, 0.3, 3)
 
 [sub_resource type="StandardMaterial3D" id="Material_deck"]
 albedo_color = Color(0.8, 0.8, 0.82, 1)
@@ -83,8 +91,24 @@ shader = ExtResource("r13")
 shader_parameter/fall = Vector3(-1.2, -0.7, 0)
 shader_parameter/opacity = 0.7
 
-[sub_resource type="ShaderMaterial" id="Spray_Crumbs"]
+[sub_resource type="ShaderMaterial" id="Frost_ClaimWest"]
+resource_local_to_scene = true
 shader = ExtResource("r15")
+shader_parameter/side = -1
+
+[sub_resource type="QuadMesh" id="Quad_ClaimWest"]
+size = Vector2(3.48, 1.2)
+
+[sub_resource type="ShaderMaterial" id="Frost_ClaimEast"]
+resource_local_to_scene = true
+shader = ExtResource("r15")
+shader_parameter/side = 1
+
+[sub_resource type="QuadMesh" id="Quad_ClaimEast"]
+size = Vector2(3.48, 1.2)
+
+[sub_resource type="ShaderMaterial" id="Spray_Crumbs"]
+shader = ExtResource("r16")
 shader_parameter/softness = 0.3
 shader_parameter/life = 0.9
 shader_parameter/box = Vector3(1.5, 0.15, 0.7)
@@ -98,7 +122,7 @@ shader_parameter/color_b = Color(0.7216, 0.7843, 0.9333, 1)
 shader_parameter/opacity = 1.0
 
 [sub_resource type="ShaderMaterial" id="Spray_Burst"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/softness = 1.0
 shader_parameter/life = 0.9
 shader_parameter/box = Vector3(1.5, 0.2, 0.7)
@@ -112,7 +136,7 @@ shader_parameter/color_b = Color(0.7216, 0.7843, 0.9333, 1)
 shader_parameter/opacity = 0.85
 
 [sub_resource type="ShaderMaterial" id="Spray_Frost"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/softness = 0.0
 shader_parameter/life = 0.7
 shader_parameter/box = Vector3(1.6, 0.3, 0.8)
@@ -123,6 +147,20 @@ shader_parameter/size = 0.12
 shader_parameter/growth = 1.0
 shader_parameter/color_a = Color(1, 1, 1, 1)
 shader_parameter/color_b = Color(0.6235, 0.8471, 1, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Landing"]
+shader = ExtResource("r16")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.48
+shader_parameter/box = Vector3(0.78, 0.06, 0.8)
+shader_parameter/throw = Vector3(0, 1.2, 0)
+shader_parameter/spread = Vector3(2, 0.7, 0.7)
+shader_parameter/gravity = 3.0
+shader_parameter/size = 0.19
+shader_parameter/growth = 1.4
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(0.7216, 0.7843, 0.9333, 1)
 shader_parameter/opacity = 1.0
 
 [node name="Himalaya" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
@@ -152,12 +190,16 @@ light_cull_mask = 1
 [node name="Ground" type="StaticBody3D" parent="."]
 
 [node name="Box1" type="CollisionShape3D" parent="Ground"]
-position = Vector3(0, -1.3, 0)
+position = Vector3(-1.5, -1.3, 0)
 shape = SubResource("Solid_1")
 
 [node name="Box2" type="CollisionShape3D" parent="Ground"]
-position = Vector3(0, -3.6, 0)
+position = Vector3(4.2, -0.925, 0)
 shape = SubResource("Solid_2")
+
+[node name="Box3" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -3.6, 0)
+shape = SubResource("Solid_3")
 
 [node name="Ledge1" type="Marker3D" parent="Ground"]
 position = Vector3(-5.7, 0, 0)
@@ -165,7 +207,7 @@ script = ExtResource("r4")
 side = -1
 
 [node name="Ledge2" type="Marker3D" parent="Ground"]
-position = Vector3(5.7, 0, 0)
+position = Vector3(5.7, 0.75, 0)
 script = ExtResource("r4")
 side = 1
 
@@ -185,13 +227,20 @@ visual = NodePath("../Set/l__2")
 [node name="Shape" type="CollisionShape3D" parent="LedgeEast"]
 shape = SubResource("Box_LedgeEast")
 
+[node name="Switchback" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.15, 0)
+script = ExtResource("r2")
+
+[node name="Shape" type="CollisionShape3D" parent="Switchback"]
+shape = SubResource("Box_Switchback")
+
 [node name="Spawns" type="Node3D" parent="."]
 
 [node name="P1" type="Marker3D" parent="Spawns"]
 position = Vector3(-3.5, 0, 0)
 
 [node name="P2" type="Marker3D" parent="Spawns"]
-position = Vector3(3.5, 0, 0)
+position = Vector3(3.5, 0.75, 0)
 
 [node name="Respawn" type="Marker3D" parent="."]
 position = Vector3(0, 7, 0)
@@ -226,30 +275,67 @@ cast_shadow = 0
 material_override = SubResource("Material_snow")
 cast_shadow = 0
 
-[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("left", "right", "crumbs", "burst", "frost")]
+[node name="Shoulder" type="MeshInstance3D" parent="Ground/Box2"]
+layers = 2
+position = Vector3(0, 1.675, 0)
+
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("left", "right", "step_piece", "shoulder", "fragment", "fragment_mesh", "claim_left", "claim_right", "crumbs", "burst", "frost", "landing")]
 script = ExtResource("r14")
 left = NodePath("../LedgeWest")
 right = NodePath("../LedgeEast")
+step_piece = NodePath("../Switchback")
+shoulder = NodePath("../Ground/Box2/Shoulder")
+fragment = NodePath("Fragment")
+fragment_mesh = NodePath("Fragment/Ice")
+claim_left = NodePath("ClaimWest")
+claim_right = NodePath("ClaimEast")
 crumbs = NodePath("Crumbs")
 burst = NodePath("Burst")
 frost = NodePath("Frost")
+landing = NodePath("Landing")
+
+[node name="Fragment" type="Node3D" parent="Hazard"]
+visible = false
+
+[node name="Ice" type="MeshInstance3D" parent="Hazard/Fragment"]
+layers = 2
+
+[node name="ClaimWest" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(-7.5, 2.27, 1.03)
+material_override = SubResource("Frost_ClaimWest")
+cast_shadow = 0
+mesh = SubResource("Quad_ClaimWest")
+
+[node name="ClaimEast" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(7.7, 3.47, 1.03)
+material_override = SubResource("Frost_ClaimEast")
+cast_shadow = 0
+mesh = SubResource("Quad_ClaimEast")
 
 [node name="Crumbs" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(0, 0, 0)
 material_override = SubResource("Spray_Crumbs")
-script = ExtResource("r16")
+script = ExtResource("r17")
 count = 60
 
 [node name="Burst" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(0, 0, 0)
 material_override = SubResource("Spray_Burst")
-script = ExtResource("r16")
+script = ExtResource("r17")
 count = 60
 
 [node name="Frost" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(0, 0, 0)
 material_override = SubResource("Spray_Frost")
-script = ExtResource("r16")
+script = ExtResource("r17")
 count = 50
+
+[node name="Landing" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0, 0)
+material_override = SubResource("Spray_Landing")
+script = ExtResource("r17")
+count = 28
+
+[node name="Ambience" parent="." instance=ExtResource("r18")]
 
 [editable path="Set"]

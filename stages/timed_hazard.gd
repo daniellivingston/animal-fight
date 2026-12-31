@@ -22,7 +22,7 @@ var visit := 0
 var frame := 0
 var struck := 0
 
-var _debug: MeshInstance3D
+var _debug: Array[MeshInstance3D] = []
 
 
 func reset() -> void:
@@ -106,20 +106,24 @@ func hit_all(hitbox: HitboxData, from: Vector2, to: Vector2, direction: int, by:
 			struck |= bit
 
 
-## With hitboxes shown: the zone, while it warns and strikes.
+## With hitboxes shown: the zones, while the hazard warns and strikes.
 func draw_debug() -> void:
-	var shown := DebugSettings.show_hitboxes and danger_in() >= 0
-	if _debug:
-		_debug.visible = shown
-	if not shown:
-		return
-	if not _debug:
-		_debug = MeshInstance3D.new()
-		_debug.mesh = BoxMesh.new()
-		_debug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_debug)
-	var zone := danger_zone()
-	(_debug.mesh as BoxMesh).size = Vector3(zone.size.x, zone.size.y, 10.0) / Units.PER_METER
-	_debug.material_override = FighterDebugDraw.shape_material(Color(1.0, 0.1, 0.1, 0.35 if danger_in() == 0 else 0.15))
-	var middle := zone.get_center() / Units.PER_METER
-	_debug.global_position = Vector3(middle.x, middle.y, 0.0)
+	var zones: Array[Rect2] = []
+	if DebugSettings.show_hitboxes and danger_in() >= 0:
+		zones = danger_zones()
+	for mesh in _debug:
+		mesh.hide()
+	for i in zones.size():
+		if i >= _debug.size():
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = BoxMesh.new()
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mesh)
+			_debug.append(mesh)
+		var mesh := _debug[i]
+		var zone := zones[i]
+		(mesh.mesh as BoxMesh).size = Vector3(zone.size.x, zone.size.y, 10.0) / Units.PER_METER
+		mesh.material_override = FighterDebugDraw.shape_material(Color(1.0, 0.1, 0.1, 0.35 if danger_in() == 0 else 0.15))
+		var middle := zone.get_center() / Units.PER_METER
+		mesh.global_position = Vector3(middle.x, middle.y, 0.0)
+		mesh.show()

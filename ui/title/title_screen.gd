@@ -34,9 +34,7 @@ const _PARTS: Dictionary[String, Rect2] = {
 }
 const _SHEEN_EVERY := 6.5
 const _OWNERS := "© 2027 Daniel Livingston, Dario Amodei & Sam Altman"
-const _RIGHTS := "All rights reserved"
-## Tiny and raised, behind the last line. It's a joke.
-const _RIGHTS_NOTE := "(by Claude)"
+const _RIGHTS := "All rights reserved (by Claude)"
 const _KEYS_THAT_DONT_COUNT: Array[Key] = [KEY_ESCAPE, KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_PRINT,
 		KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]
 
@@ -45,6 +43,7 @@ var _sheet := Control.new()
 var _backdrop := ColorRect.new()
 var _drift := TitleDrift.new()
 var _prompt: Label
+var _safe := SafeArea.new()
 var _notice := VBoxContainer.new()
 var _tiger: TextureRect
 var _eagle: TextureRect
@@ -89,7 +88,7 @@ func _ready() -> void:
 	_prompt.pivot_offset.x = _SHEET.x * 0.5
 	_prompt.size.x = _SHEET.x
 	_sheet.add_child(_prompt)
-	_add_notice()
+	_add_small_print()
 	GameInput.device_changed.connect(_on_device_changed)
 	_on_device_changed(GameInput.device)
 	_place()
@@ -123,7 +122,7 @@ func finish_intro() -> void:
 	_set_letters(1.1, &"painted", "two")
 	_drift.strength = 1.0
 	_prompt.visible = true
-	_notice.visible = true
+	_safe.visible = true
 	_sheen = _SHEEN_EVERY * 0.6
 
 
@@ -132,7 +131,7 @@ func finish_intro() -> void:
 func _play_intro() -> void:
 	_playing = true
 	_prompt.visible = false
-	_notice.visible = false
+	_safe.visible = false
 	for part in _letters:
 		_letters[part].visible = false
 	for side in 2:
@@ -158,7 +157,7 @@ func _play_intro() -> void:
 	_tween.tween_callback(func() -> void:
 		_playing = false
 		_prompt.visible = true
-		_notice.visible = true)
+		_safe.visible = true)
 
 
 ## A word flies in from its animal's side and hits the screen.
@@ -276,34 +275,30 @@ func _on_device_changed(device: GameInput.Device) -> void:
 			_prompt.text = "Press any key"
 
 
-## Whose game it is, at the very bottom of the screen, whatever its shape.
-func _add_notice() -> void:
-	var safe := SafeArea.new()
-	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(safe)
+## Keeps the version and copyright within the visible screen on every device.
+func _add_small_print() -> void:
+	_safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_safe)
+	var version := _small_print(BuildVersion.label())
+	_safe.add_child(version)
+	version.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.offset_right = -20.0
+	version.offset_top = 14.0
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice.add_theme_constant_override(&"separation", -3)
-	safe.add_child(_notice)
+	_safe.add_child(_notice)
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_notice.offset_top = -4.0
 	_notice.offset_bottom = -4.0
-	var owners := _small_print(_OWNERS, 13)
-	owners.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice.add_child(owners)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override(&"separation", 2)
-	_notice.add_child(row)
-	row.add_child(_small_print(_RIGHTS, 13))
-	var note := _small_print(_RIGHTS_NOTE, 7)
-	note.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(note)
+	_notice.add_child(_small_print(_OWNERS))
+	_notice.add_child(_small_print(_RIGHTS))
 
 
-func _small_print(text: String, font_size: int) -> Label:
-	var label := Look.body(text, font_size, Color(Look.SAND, 0.75))
+func _small_print(text: String) -> Label:
+	var label := Look.body(text, 15, Color(Look.SAND, 0.75))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return label
 

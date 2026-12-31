@@ -1,6 +1,6 @@
 # Art direction
 
-**Status: built.** All twelve fighters, the four guests and eight stages are in the game. The images are in [`concepts/`](../concepts), which Godot ignores.
+**Status: built.** All twelve fighters, the four guests and nine stages are in the game. The images are in [`concepts/`](../concepts), which Godot ignores.
 
 ## Decisions
 
@@ -19,22 +19,24 @@
 
 ## Cast
 
+The animals are called what they are, with no nicknames: only the guests have names of their own.
+
 Heights are of the concept pose, in Smash units (10 = 1 m). In-game stats: [fighter-stats.md](fighter-stats.md#the-roster).
 
-| Fighter | Name | Role | Weight | Height | Mark |
-|---|---|---|---|---|---|
-| Gorilla | Silver Lining | Grappler | 118 | 19.5 | Scarred, cocked brow |
-| Tiger | Symmetry | Rushdown | 100 | 14 | Scar through the cheek stripes |
-| Chimpanzee | Shenanigan | Trickster | 82 | 17.5 (arm raised) | Torn ear |
-| Puma | Hush | Hit and run | 87 | 13 | Claw rake on the shoulder |
-| Grizzly bear | Overbear | Bruiser | 122 | 23 (reared) | Claw scars down both shoulders |
-| Golden eagle | Talon Show | Flyer | 74 | 21 (wings raised) | Missing flight feather |
-| Saltwater crocodile | Snap Judgment | Trapper | 110 | 11.5 | Gap where a tooth was knocked out |
-| Black rhino | Moot Point | Super-heavy | 127 | 18.5 | Snapped second horn, oxpecker |
-| Red kangaroo | Jab Hopkins | Boxer | 96 | 22 | Notched ear, chest scar |
-| King cobra | Hoodwink | Zoner | 80 | 17 | One band broken on top |
-| Wolverine | Short Fuse | Berserker | 79 | 10.5 | Blond mask and blaze |
-| Cassowary | Kick Drum | Kicker | 92 | 21 | Chipped casque |
+| Fighter | Role | Weight | Height | Mark |
+|---|---|---|---|---|
+| Silverback gorilla | Grappler | 118 | 19.5 | Scarred, cocked brow |
+| Tiger | Rushdown | 100 | 14 | Scar through the cheek stripes |
+| Chimpanzee | Trickster | 82 | 17.5 (arm raised) | Torn ear |
+| Puma | Hit and run | 87 | 13 | Claw rake on the shoulder |
+| Grizzly bear | Bruiser | 122 | 23 (reared) | Claw scars down both shoulders |
+| Golden eagle | Flyer | 74 | 21 (wings raised) | Missing flight feather |
+| Saltwater crocodile | Trapper | 110 | 11.5 | Gap where a tooth was knocked out |
+| Black rhino | Super-heavy | 127 | 18.5 | Snapped second horn, oxpecker |
+| Red kangaroo | Boxer | 96 | 22 | Notched ear, chest scar |
+| King cobra | Zoner | 80 | 17 | One band broken on top |
+| Wolverine | Berserker | 79 | 10.5 | Blond mask and blaze |
+| Cassowary | Kicker | 92 | 21 | Chipped casque |
 
 ### Guests
 
@@ -55,18 +57,23 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 
 | Stage | Colour key | Layout | Hazard |
 |---|---|---|---|
-| Amazon canopy | Teal, gold; dawn | 16 m log, two hung platforms | Tree boa strikes from a branch |
-| Serengeti kopje | Orange, plum; dusk | 17 m of flat rock, a low side ledge, a high acacia crown | Wildebeest stampede along the whole deck |
-| Arctic ice shelf | Violet, mint; polar night | 18 m slab with 40% of the usual traction, a drifting floe on each side | In turn: the middle breaks through into freezing water; gusts |
-| Himalayan ridge | Cobalt, rose; sunrise | 11 m floor, two far, high ledges | The ledges crumble and refreeze |
-| Outback gorge | Ochre, turquoise; noon | Two cliffs, 4 m gap, log bridge | Flash flood in the gap |
-| Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace, triangle of platforms | Geyser launches whoever is over the pool |
-| Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, one wide lintel | Two paving stones sink in turn |
-| Tokyo rooftop | Magenta, cyan; rain | Three rooftops: 11 m centre, a 4 m roof each side, 1 m lower, across 3 m gaps; two scaffolds and a moving beam over the centre | Neon sign arcs across a scaffold |
+| Amazon canopy | Teal, gold; dawn | 16 m log, two vine rafts and a low root shelf under the left perch | The boa strikes and swings the right raft out, then toward the left raft |
+| Serengeti kopje | Orange, plum; dusk | 17 m of flat rock, a low side ledge and two stepped acacia branches | Two packs of wildebeest stampede along the deck with a gap between them |
+| Arctic ice shelf | Violet, mint; polar night | Slick 18 m slab with two grippy snow strips and a floe dock on either side | The middle sinks, then rises as a perch; on alternate visits, wind sweeps the shelf |
+| Himalayan ridge | Cobalt, rose; sunrise | 11 m ridge with a raised east shoulder and two outboard cornices | A cornice can be claimed before it crumbles into a temporary inboard step |
+| Outback gorge | Ochre, turquoise; noon | Two cliffs, a 4 m gap, a log above it and a sandstone shelf below the west rim | Flash flood in the gap carries the log sideways |
+| Yellowstone geysers | Sulphur, sky blue; morning | 16 m terrace with a stepped mineral bowl below the crown platform | Geyser launches fighters, then a harmless updraft lets them ride above the crown |
+| Flooded Angkor | Jade, moonlight; midnight | 15 m causeway, broken lintel with a high west piece and low east piece | Pavers sink; a counterweight step can rise over the dry side |
+| Tokyo rooftops | Magenta, cyan; rain | 11 m centre roof, low ramen roof and raised penthouse across 3 m gaps; crane beam docks beside both alley rims | Neon sign arcs across a scaffold |
+| Fenway Bark | Wall green, brick; a summer afternoon | 17 m infield on top of the park; a hot dog low on the left and a lobster roll higher on the right drift on balloons, a bat hangs between them | The wall wakes up and spits a giant baseball that bounces across. Any attack bats it back |
 
 The numbers behind the hazards are in [physics.md](physics.md#stage-hazards).
 
 Angkor's stone faces and the Himalayan prayer flags are scenery only: never platforms, targets or breakable.
+
+Fenway Bark is the silly one, after Fenway Park in Boston. True: the wall with its scoreboard and ladder, the seats on top, the pole in right field, the one red seat in the bleachers, the brick front from 1912, and the ducklings from the Public Garden. Every sign is a joke of ours; there are no real logos or team names. It has more words and brighter toys than the other stages, so the wall and the stands behind the fighters stay hazy.
+
+The stages' small wildlife and moving scenery follow the same rule. These details live in separate `ambience` scenes. Their loops are independent of the fight and still play when stage hazards are off.
 
 ## How it's built
 

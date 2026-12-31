@@ -1,4 +1,4 @@
-"""Builds the seven stages from their concept scenes: meshes with the light and haze painted in, baked textures for what
+"""Builds the stages (all but the Amazon) from their concept scenes: meshes with the light and haze painted in, baked textures for what
 is fought on, the painted sky, and the Godot scene. Run: python stage_build.py <name> ... [scene]  ("scene": .tscn only)"""
 import os, sys, json, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -91,7 +91,8 @@ def scene(name, S):
     G = S['play']; sc = Scene(); stage = sc.res('stages/stage.gd', 'Script'); soft = sc.res('stages/soft_platform.gd', 'Script'); piece = sc.res('stages/stage_piece.gd', 'Script'); ledge = sc.res('stages/stage_ledge.gd', 'Script'); art = f'stages/{name}/art/'; cap = scenes.capture(name); l = cap['lights']
     names = json.load(open(f'glb/{name}/nodes.json')); mesh_nodes = {}
     bx, by, bt = G['blast']; cx, cy, ct = G['camera']; title = name.capitalize()
-    sc.node(title, 'Node3D', None, paths=('spawn_points','respawn_marker'), script=stage, blast_zone=f'Rect2({num(-bx)}, {num(by)}, {num(2*bx)}, {num(bt-by)})', camera_bounds=f'Rect2({num(-cx)}, {num(cy)}, {num(2*cx)}, {num(ct-cy)})', spawn_points='[NodePath("Spawns/P1"), NodePath("Spawns/P2")]', respawn_marker=path('Respawn'), **(dict(grip=G['grip']) if 'grip' in G else {}))
+    patches = ', '.join(f'Rect2({", ".join(map(num, rect))})' for rect in G.get('grip_patches', ()))
+    sc.node(title, 'Node3D', None, paths=('spawn_points','respawn_marker'), script=stage, blast_zone=f'Rect2({num(-bx)}, {num(by)}, {num(2*bx)}, {num(bt-by)})', camera_bounds=f'Rect2({num(-cx)}, {num(cy)}, {num(2*cx)}, {num(ct-cy)})', spawn_points='[NodePath("Spawns/P1"), NodePath("Spawns/P2")]', respawn_marker=path('Respawn'), **(dict(grip=G['grip']) if 'grip' in G else {}), **(dict(grip_patches=f'Array[Rect2]([{patches}])') if patches else {}), **(dict(water_level=G['water']) if 'water' in G else {}))
     sky = sc.make('Sky', 'Sky_1', sky_material=paint(sc, 'Material_sky', 'painted_sky', picture=sc.res(art+'sky.png', 'Texture2D'), across=50., bottom=-20., top=10., **S.get('sky', {})), radiance_size=0)
     sc.node('WorldEnvironment', 'WorldEnvironment', environment=sc.make('Environment', 'Environment_1', background_mode=2, sky=sky, ambient_light_source=2, ambient_light_color=col(S['ambient'][0]), ambient_light_energy=S['ambient'][1], reflected_light_source=1))
     sc.node('Sun', 'DirectionalLight3D', rotation=direction(l[0][1]), light_color=col(np.sqrt(np.clip(np.array(l[0][5 if len(l[0]) > 6 else 4]), 0, 1))), light_energy=S['sun'], shadow_enabled='true', directional_shadow_mode=0, directional_shadow_max_distance=45.)
@@ -106,12 +107,16 @@ def scene(name, S):
     looks = dict(back=dict(sway=0.), leaves=dict(sway=.3), grass=dict(sway=.8, speed=1.4), clouds=dict(sway=.5, speed=.25), flags=dict(sway=.25, speed=2.6)); looks.update(S.get('looks', {}))
     for n in names:
         b = n.split('__')[0]
+        props = dict(visible='false') if n in S.get('hide', ()) else {}
+        if n in S.get('mesh_offsets', {}): props['position'] = vec(*S['mesh_offsets'][n])
         if os.path.exists(f'glb/{name}/{b}_albedo.png'):
             if b not in lit: lit[b] = sc.make('StandardMaterial3D', 'Material_'+b, albedo_color=col(S.get('tint', [.9,.9,.9])), albedo_texture=sc.res(f'{art}{b}_albedo.png', 'Texture2D'), metallic_specular=S.get('shine', .2), roughness=S.get('rough', .95), normal_enabled='true', normal_texture=sc.res(f'{art}{b}_normal.png', 'Texture2D'))
-            sc.node(n, None, 'Set', layers=2, material_override=lit[b])
+            sc.node(n, None, 'Set', layers=2, material_override=lit[b], **props)
         else:
-            q = dict(looks.get(n, {})); shader = q.pop('shader', 'foliage'); sc.node(n, None, 'Set', material_override=paint(sc, 'Material_'+n, shader, **q), cast_shadow=0)
-    S['hazard'](sc); sc.write(f'{ROOT}/stages/{name}/{name}.tscn', '\n[editable path="Set"]\n')
+            q = dict(looks.get(n, {})); shader = q.pop('shader', 'foliage'); sc.node(n, None, 'Set', material_override=paint(sc, 'Material_'+n, shader, **q), cast_shadow=0, **props)
+    S['hazard'](sc)
+    sc.node('Ambience', instance=sc.res(f'stages/{name}/ambience/ambience.tscn', 'PackedScene'))
+    sc.write(f'{ROOT}/stages/{name}/{name}.tscn', '\n[editable path="Set"]\n')
     open(f'{ROOT}/stages/{name}/{name}.tres', 'w').write(f'''[gd_resource type="Resource" script_class="StageData" format=3]
 
 [ext_resource type="Script" path="res://stages/stage_data.gd" id="script"]

@@ -292,6 +292,8 @@ func _move() -> void:
 	if grounded:
 		velocity_knockback = SmashFormulas.decay_ground_launch(velocity_knockback, traction())
 	else:
+		if stage and stage.updraft_frames > 0:
+			total.y = Stage.updraft_velocity(Units.point_to_units(global_position), total.y, stage.updraft_zone, stage.updraft_speed)
 		velocity_knockback = SmashFormulas.decay_launch(velocity_knockback)
 	var was_grounded := grounded
 	var landing_speed := -total.y
@@ -636,7 +638,8 @@ func break_shield() -> void:
 
 ## How fast it slows down on this stage's ground, units/frame each frame.
 func traction() -> float:
-	return stats.traction * (stage.grip if stage else 1.0)
+	var grip := Stage.surface_grip(Units.point_to_units(global_position), stage.grip, stage.grip_patches) if stage else 1.0
+	return stats.traction * grip
 
 
 func apply_traction(multiplier: float = 1.0) -> void:

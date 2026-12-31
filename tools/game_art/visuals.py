@@ -1,6 +1,6 @@
 """What the guests' moves show besides the fighter: props, effects and another body. Read by export.py.
 A visual: dict(name, slot, frames (first, last), at: frame -> (x, y, z, pitch, yaw, roll, size) in units from the feet, and what hangs below it:
-glb='ball' (a prop), model='mog' (a rigged body), or shader='waves', quad=(w, h), left=True (the quad starts at its left edge), set=dict(parameters)."""
+glb='ball' (a prop), glb='vine' with vine=dict(hands, palm, grab_frame, let_go_frame, length, clearance) (held and bent, see VineVisual; at is where it hangs from), model='mog' (a rigged body), or shader='waves', quad=(w, h), left=True (the quad starts at its left edge), set=dict(parameters)."""
 import importlib, numpy as np
 from common import S, C
 ease = lambda f, a, b: (lambda t: t*t*(3-2*t))(float(np.clip((f-a)/(b-a), 0, 1)))
@@ -64,9 +64,12 @@ def grizzly():
             dict(name='Crash', slot='side_special', frames=(26, 48), at=lambda f: (13, 1.35*5-.6, 7, 0, 0, 0, 1), shader='quake', quad=(5.2, 1.35), stays=True, turns=False, set=dict(aspect=1.93, crest=.18)),
             dict(name='Doze', slot='down_special', frames=(30, 69), at=lambda f: (11, 20, 6, 0, 0, 0, 1), shader='doze', quad=(1.7, 2.2), left=True, turns=False)], \
            [dict(name='fish', glb='fish', tumble=(0,0,-14), drop_color=(.86,.93,.96), drop_size=.12)]
+PALM = np.array((.05, -.03, 0))
 def chimp():
     at = bone('chimp'); hand = lambda f: at('neutral_special', f, 'handR', (.05,-.03,0))
-    return [dict(name='InHand', slot='neutral_special', frames=(2, 15), at=lambda f: (*hand(f), 0, 0, 30, .95*pop(f, 1, 3)), glb='nut', on_body=True)], [dict(name='nut', glb='nut', tumble=(0,0,-24), drop_color=(.72,.48,.26), drop_size=.12)]
+    return [dict(name='InHand', slot='neutral_special', frames=(2, 15), at=lambda f: (*hand(f), 0, 0, 30, .95*pop(f, 1, 3)), glb='nut', on_body=True),
+            dict(name='Swing', slot='side_special', frames=(1, 44), at=lambda f: (25, 92, 0, 0, 0, 0, 1), glb='vine', stays=True, vine=dict(hands=['handR'], palm=PALM, grab_frame=7, let_go_frame=28, length=88., clearance=4.)),
+            dict(name='Climb', slot='up_special', frames=(1, 46), at=lambda f: (5, 118, 0, 0, 0, 0, 1), glb='vine', stays=True, vine=dict(hands=['handR','handL'], palm=PALM, grab_frame=6, let_go_frame=31, length=114.))], [dict(name='nut', glb='nut', tumble=(0,0,-24), drop_color=(.72,.48,.26), drop_size=.12)]
 def kangaroo():
     at = bone('kangaroo')
     def junior(f): p = at('down_special', f, 'spine', (.17,-.02,0)); w = ease(f, 3, 8)*(1-ease(f, 31, 38)); u = ease(f, 6, 9)*(1-ease(f, 16, 24)); return (p[0]-1.0-3.4*(1-w)+1.4*u, p[1]-3.6-4.2*(1-w)+2.6*u, .8, -44*w+16*u, 0, 0, 1.12*(.45+.55*w))

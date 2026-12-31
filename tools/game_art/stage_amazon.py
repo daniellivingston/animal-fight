@@ -57,10 +57,41 @@ tri = lambda F: F if F.shape[1] == 3 else np.vstack([F[:, [0,1,2]], F[:, [0,2,3]
 def ndown(a): return B.nz((a[::2, ::2]+a[1::2, ::2]+a[::2, 1::2]+a[1::2, 1::2])/4)
 def textured(n, tris, S, scale):
     d = np.load(f'mesh/{n}.npz'); m = B.low(f'mesh/{n}.npz', f'mesh/{n}_low.npz', tris); m['T'] = B.tangents(m); im, nm, ok = B.bake(m, d, S); im = srgb(im*1.12); nn = n[3:]; B.png(im, f'{OUT}/{nn}_albedo.png'); B.png(ndown(nm)*.5+.5 if S > 1024 else nm*.5+.5, f'{OUT}/{nn}_normal.png'); print(nn, len(m['F']), 'tris, texels %.0f%%' % (ok.mean()*100)); return dict(name=nn, P=m['P']*scale, N=m['N'], U=m['U'], T=m['T'], F=m['F'])
+
+
+def root():
+    """The Root Loop, in meters about the scene's RootLoop landing surface."""
+    os.makedirs('mesh', exist_ok=True)
+    s = Sculpt(dict(P, moss='#7e9a42'))
+    s.chain([(2.5,-.54,-.45,.38), (1.65,-1.02,-.2,.35), (.82,-1.48,.08,.30),
+             (-.25,-1.60,.20,.29), (-1.13,-1.36,.12,.26), (-1.48,-.92,.06,.24),
+             (-1.42,-.53,0,.23), (-1.00,-.28,0,.25), (.12,-.22,0,.24),
+             (1.12,-.27,-.05,.16)], k=.15, col='root')
+    # Secondary roots tether the curl to the underside of the deck.
+    s.chain([(2.40,-.56,.32,.19), (1.58,-1.20,.48,.15), (.70,-1.62,.46,.11),
+             (-.34,-1.73,.33,.07), (-.95,-1.57,.27,.025)], k=.09, col='bark')
+    s.chain([(1.25,-.31,-.16,.15), (.64,-.27,-.54,.19), (-.53,-.26,-.56,.18),
+             (-1.13,-.32,-.41,.13)], k=.12, col='bark')
+    s.box((-.02,-.15,0), (1.16,.15,.83), k=.12, col='moss', rd=.12)
+    s.box((0,.24,0), (1.7,.24,1.1), k=.015, col='moss', op='cut', rd=0)
+    for x, y, z, size in ((-.96,-.43,.48,.18), (-.76,-.48,.56,.13),
+                          (.49,-.41,.53,.20), (.69,-.48,.51,.11)):
+        s.ell((x,y,z), (size,.04,size*.64), (14,0,8), k=.035, col='fungus')
+    def pat(s, v, n, c):
+        patches = smooth(-.25, .32, noise3(v, 5, 21, 2))
+        return mixc(c, L('#536c33'), patches * np.clip(s.reg['moss'], 0, 1) * .53)
+
+    sculpted('am_root_loop', s, .035, pattern=pat, chisel_size=.24, dab=.09)
+    v, n, f, c = lowres('am_root_loop', 3500)
+    glbout.write(f'{OUT}/root_loop.glb', [dict(name='root_loop', P=v, N=n, F=f, C=rgba(srgb(c)))])
+
+
 TREES = ((-10.5,-9,5.6,0,.20,.75,'#8fc0a0'),(9.5,-11,6.2,40,.26,.80,'#8fc0a0'),(-2.6,-22,6.5,80,.52,.92,'#e0c884'),(16,-24,7,10,.50,.90,'#9cc4a4'),(-19,-25,7,130,.52,.90,'#b8c890'),(5.5,-38,8,200,.72,.96,'#f0cf88'),(-11,-42,8,20,.74,.97,'#f4d28a'),(24,-44,8,90,.74,.96,'#b9d0a8'),(-31,-44,8,250,.74,.96,'#b9d0a8'),(-24,-13,6.4,200,.34,.84,'#8fc0a0'),(25,-15,6.6,300,.36,.84,'#8fc0a0'),(38,-46,8,30,.76,.97,'#b9d0a8'))
 CANOPY = ((-10,9.8,-9,1.1,0,.10,'#8fc0a0'),(10,10.4,-10,1.2,30,.16,'#8fc0a0'),(0,12.6,-14,1.3,0,.30,'#e0c884'),(-19,11,-26,1.9,10,.52,'#cfcf90'),(17,12,-26,1.9,0,.50,'#9cc4a4'),(4,16,-34,1.9,0,.62,'#f0cf88'),(-21,11.5,-12,1.4,60,.22,'#8fc0a0'),(22,12,-13,1.4,100,.26,'#8fc0a0'))
 BUSH = ((-9,-5.2,-5,1.5,0,.12,.6,'#7fb8a0'),(9,-5.6,-6,1.6,20,.15,.6,'#7fb8a0'),(0,-7.6,-9,1.9,0,.30,.8,'#a8c896'),(-14,-7,-18,2.6,0,.55,.9,'#c8cc90'),(13,-7,-18,2.6,0,.52,.9,'#a0c8a4'),(1,-9,-30,3.4,0,.74,.97,'#eccf8c'),(-20,-6,-9,1.9,50,.25,.7,'#7fb8a0'),(20,-6.4,-10,1.9,80,.27,.7,'#7fb8a0'),(-26,-8,-32,3.6,0,.72,.96,'#c8cc90'),(27,-8,-32,3.6,0,.72,.96,'#b9d0a8'))
 def build():
+    root()
+    # amazon.tscn places the left instance over the root and drives the right one with its soft platform.
     M = [textured('am_deck', 9000, 2048, 6), {**textured('am_plat', 3200, 1024, 6), 'at': [('plat_left',(-3.75,2.6,0),0), ('plat_right',(3.75,2.6,0),180)]}]
     near = lowres('am_tree', 11000); far = lowres('am_tree', 2200); parts = []
     for x, z, k, y, f, low, col in TREES:
@@ -112,6 +143,7 @@ def boa():
     glbout.write(f'{OUT}/boa.glb', [parts], [(f'b{i:02d}', (x, 0, 0)) for i, x in enumerate(xs)]+[('jaw', (.03, -.03, 0))])
 if __name__ == '__main__':
     if sys.argv[1] == 'sculpt': sculpt(sys.argv[2])
+    if sys.argv[1] == 'root': root()
     if sys.argv[1] == 'build': build()
     if sys.argv[1] == 'boa': boa()
     if sys.argv[1] == 'export':

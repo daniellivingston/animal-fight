@@ -1,14 +1,24 @@
 class_name NeonHazard
 extends TimedHazard
 ## Rain gets into one of Tokyo's neon signs. It flickers and spits sparks for
-## 1.75 seconds, then arcs over to the scaffold next to it. The beam on the
-## crane swings over the middle roof the whole time.
+## 1.75 seconds, then arcs over to the scaffold next to it. The crane beam
+## shuttles over the roofs and dips into each alley to dock.
 
 const ARC := 26
 ## Middle and half width of the scaffold, and the height the arc runs at, in units.
 const SCAFFOLD := 34.0
 const HALF := 17.0
 const HEIGHT := 33.0
+## Frames for each phase of a crane trip from center to a dock and back.
+const CENTER_PAUSE := 30
+const CROSS := 96
+const LOWER := 40
+const DOCK_PAUSE := 36
+const TRIP := (CENTER_PAUSE + CROSS + LOWER) * 2 + DOCK_PAUSE
+## The dock is outside both scaffolds before the beam drops below them.
+const DOCK_X := 75.0
+const WEST_DROP := 43.0
+const EAST_DROP := 28.5
 
 @export var beam: StagePiece
 @export var sign_left: MeshInstance3D
@@ -51,7 +61,15 @@ func strike(at: int, fighters: Array[Fighter], damage_multiplier: float) -> void
 
 
 func pose(riders: Array[Fighter]) -> void:
-	beam.place(Vector2(30.0 * sin(clock * TAU / 840.0), 0.0), false, riders)
+	var offset := Vector2.ZERO
+	if enabled:
+		var phase := clock % TRIP
+		var out := mini(phase, TRIP - phase)
+		var east := (clock / TRIP) % 2 == 1
+		var distance := smoothstep(CENTER_PAUSE, CENTER_PAUSE + CROSS, out)
+		var descent := smoothstep(CENTER_PAUSE + CROSS, CENTER_PAUSE + CROSS + LOWER, out)
+		offset = Vector2(DOCK_X * distance * (1.0 if east else -1.0), -descent * (EAST_DROP if east else WEST_DROP))
+	beam.place(offset, false, riders)
 
 
 func danger_zone() -> Rect2:

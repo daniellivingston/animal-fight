@@ -82,6 +82,17 @@ static func hit_by_stage(hitbox: ActiveHitbox, facing: int, hazard_name: String,
 	return true
 
 
+## Whether an attack of [param fighter] (not a grab, nor just wind) meets a ball of
+## [param radius] on its way from [param from] to [param to], in units.
+static func attack_touches(fighter: Fighter, from: Vector2, to: Vector2, radius: float) -> bool:
+	for hitbox in fighter.get_active_hitboxes():
+		if hitbox.data.grab or hitbox.data.wind != Vector2.ZERO:
+			continue
+		if _segment_distance(hitbox.from, hitbox.to, from, to) <= hitbox.data.radius + radius:
+			return true
+	return false
+
+
 ## Whoever is waiting with a trap snaps when somebody steps into it. The hit
 ## itself comes with the move's next frames.
 static func _spring_traps(fighters: Array[Fighter]) -> void:

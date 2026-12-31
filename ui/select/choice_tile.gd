@@ -13,6 +13,7 @@ var tags: Array[String] = ["", ""]
 var second_cursor := false
 ## Chosen where there are no players to tell apart: a frame without a tag.
 var marked := false
+var locked := false
 
 var _lean := 0.0
 var _picture: TilePicture
@@ -36,6 +37,12 @@ func _init(picture: Texture2D, tint: Color, lean: float = 0.0, middle: Vector2 =
 	refresh()
 
 
+func set_lean(value: float) -> void:
+	_lean = value
+	_picture.lean = value
+	_frame.queue_redraw()
+
+
 func _has_point(point: Vector2) -> bool:
 	return Look.is_in_slant(point, size, _lean)
 
@@ -50,6 +57,7 @@ func show_picture(picture: Texture2D, tint: Color) -> void:
 ## Call after changing [member tags] or [member second_cursor].
 func refresh() -> void:
 	_picture.lit = is_chosen() or marked or has_focus() or second_cursor or is_hovered()
+	_picture.dimmed = locked
 	z_index = 2 if has_focus() or second_cursor or is_hovered() else 1 if is_chosen() or marked else 0
 	_frame.queue_redraw()
 
@@ -65,6 +73,11 @@ func pop() -> void:
 
 
 func _draw_frame() -> void:
+	if locked:
+		var center := size * Vector2(0.5, 0.4)
+		_frame.draw_arc(center, 8, PI, TAU, 12, Look.CREAM, 4, true)
+		_frame.draw_rect(Rect2(center - Vector2(12, 0), Vector2(24, 17)), Look.CREAM)
+		_frame.draw_circle(center + Vector2(0, 8), 3, Look.INK)
 	if tags[0] != "" and tags[1] != "":
 		_outline(2.0, Look.PLAYERS[0], _PICKED)
 		_outline(2.0 - _PICKED, Look.PLAYERS[1], _PICKED)

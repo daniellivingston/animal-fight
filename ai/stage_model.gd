@@ -37,16 +37,22 @@ var center := 0.0
 var wind := Vector2.ZERO
 ## Multiplies traction.
 var grip := 1.0
+## Local current last seen on the stage, in units and units/frame.
+var updraft_zone := Rect2()
+var updraft_speed := 0.0
+var updraft_frames := 0
 
 # The stage, and its pieces that can move with their place in solids or
 # platforms and in surfaces.
 var _stage: Stage
 var _pieces: Array[StagePiece] = []
 var _piece_index := PackedInt32Array()
+var _grip_patches: Array[Rect2] = []
 
 
 func _init(stage: Stage) -> void:
 	_stage = stage
+	_grip_patches = stage.grip_patches.duplicate()
 	for node in stage.find_children("*", "StaticBody3D", true, false):
 		var body := node as StaticBody3D
 		if body is SoftPlatform:
@@ -118,6 +124,14 @@ func refresh() -> void:
 		else:
 			solids[index] = rect
 			surfaces[index] = top
+	updraft_zone = _stage.updraft_zone
+	updraft_speed = _stage.updraft_speed
+	updraft_frames = _stage.updraft_frames
+
+
+## The traction multiplier at [param feet], in units.
+func grip_at(feet: Vector2) -> float:
+	return Stage.surface_grip(feet, grip, _grip_patches)
 
 
 ## The stage's blast zone, which closes in during sudden death.

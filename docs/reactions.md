@@ -48,6 +48,7 @@ tick, so a rewind corrects it by itself.
 | Down | flat out, eyes closed | a thud of dust, a halo |
 | Shield | the bubble dents where it was hit and wobbles | sparks and chips; sweat when little is left |
 | Shield broken | up it goes, then dizzy and hardly able to keep its eyes open | shards, a halo of its favourite things |
+| Into the water and out again (Angkor) | | drops, mist and rings by speed and size, ripples around whoever wades (`Stage.water_at()`) |
 | Knocked out, sides and below | | a fan of light, everything it held dear |
 | Knocked out over the top | takes turns: off into the sky until there's a twinkle, or splat against the screen, holding on, sliding down (`KnockoutDouble`) | cracks in the glass |
 | Next life | sits up in a crate that comes down on balloons | bursts when it leaves |
@@ -66,7 +67,7 @@ and the colours of the fur around them are measured from the sculpt by `export.p
 small domes in those colours and lit like the body. The eyes themselves are the painted ones, always.
 
 The select screen uses the same model and the same two clips (`LivingAnimal`): it hops in, breathes, blinks, fidgets, shows
-off when it's chosen, and notices being poked.
+off when it's chosen, and notices being poked. In the field guide, a tap makes the animal show off (`GuideStage.show_off()`).
 
 ## Limits
 

@@ -1,4 +1,4 @@
-"""Snap Judgment: frame data and performance. A long mouth at one end, a long tail at the other, and patience in between."""
+"""Saltwater Crocodile: frame data and performance. A long mouth at one end, a long tail at the other, and patience in between."""
 from kin import *
 import numpy as np, tiger_moves as T
 from tiger_moves import R, L, H, FR, FL, F2, AIR

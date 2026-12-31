@@ -46,9 +46,20 @@ func sync_visuals() -> void:
 	pass
 
 
+## Height of the water it lets in at [param _x], in meters, or -INF. See [method Stage.water_at].
+func water_at(_x: float) -> float:
+	return -INF
+
+
 ## Where it can hit, in units (position is the bottom-left corner).
 func danger_zone() -> Rect2:
 	return Rect2()
+
+
+## Separate threatened areas, in units. Most hazards have just one.
+func danger_zones() -> Array[Rect2]:
+	var zone := danger_zone()
+	return [zone] if zone.has_area() else []
 
 
 ## Frames since the warning started, or -1 while there's nothing to see.

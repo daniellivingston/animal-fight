@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://stages/outback/flood_hazard.gd" id="r20"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r21"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r22"]
+[ext_resource type="PackedScene" path="res://stages/outback/ambience/ambience.tscn" id="r23"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -50,6 +51,9 @@ size = Vector3(7.44, 15, 6)
 
 [sub_resource type="BoxShape3D" id="Box_Log"]
 size = Vector3(4.8, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_SmugglersShelf"]
+size = Vector3(1.65, 0.3, 3)
 
 [sub_resource type="StandardMaterial3D" id="Material_a"]
 albedo_color = Color(0.9, 0.9, 0.9, 1)
@@ -101,7 +105,7 @@ shader = ExtResource("r17")
 shader_parameter/tint = Color(1, 0.8784, 0.6902, 1)
 
 [sub_resource type="PlaneMesh" id="Plane_River"]
-size = Vector2(240, 100)
+size = Vector2(480, 260)
 
 [sub_resource type="ShaderMaterial" id="Material_River"]
 shader = ExtResource("r18")
@@ -151,6 +155,29 @@ shader_parameter/growth = 1.0
 shader_parameter/color_a = Color(0.9412, 1, 0.9725, 1)
 shader_parameter/color_b = Color(0.498, 0.8471, 0.8, 1)
 shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="Spray_Current"]
+shader = ExtResource("r21")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.62
+shader_parameter/box = Vector3(0.12, 0.09, 0.06)
+shader_parameter/throw = Vector3(0, 4, 0)
+shader_parameter/spread = Vector3(0.35, 0.22, 0.1)
+shader_parameter/gravity = 1.1
+shader_parameter/size = 0.22
+shader_parameter/growth = 0.55
+shader_parameter/color_a = Color(0.9412, 1, 0.9725, 1)
+shader_parameter/color_b = Color(0.498, 0.8471, 0.8, 1)
+shader_parameter/opacity = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_SmugglersShelf"]
+albedo_color = Color(0.9098, 0.749, 0.5608, 1)
+albedo_texture = ExtResource("r8")
+roughness = 0.95
+
+[sub_resource type="PrismMesh" id="Mesh_SmugglersShelf"]
+size = Vector3(1.65, 0.62, 3)
+left_to_right = 0.64
 
 [node name="Outback" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
 script = ExtResource("r1")
@@ -214,6 +241,13 @@ visual = NodePath("../Set/log")
 [node name="Shape" type="CollisionShape3D" parent="Log"]
 shape = SubResource("Box_Log")
 
+[node name="SmugglersShelf" type="StaticBody3D" parent="."]
+position = Vector3(-1.115, -2, 0)
+script = ExtResource("r2")
+
+[node name="Shape" type="CollisionShape3D" parent="SmugglersShelf"]
+shape = SubResource("Box_SmugglersShelf")
+
 [node name="Spawns" type="Node3D" parent="."]
 
 [node name="P1" type="Marker3D" parent="Spawns"]
@@ -260,7 +294,7 @@ material_override = SubResource("Material_motes")
 cast_shadow = 0
 
 [node name="River" type="MeshInstance3D" parent="."]
-position = Vector3(0, -7.8, -44)
+position = Vector3(0, -7.8, -124)
 cast_shadow = 0
 mesh = SubResource("Plane_River")
 material_override = SubResource("Material_River")
@@ -271,11 +305,13 @@ material_override = SubResource("Material_flood")
 cast_shadow = 0
 mesh = SubResource("Quad_Flood")
 
-[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("water", "spray", "bubbles")]
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("water", "spray", "bubbles", "current", "log_bridge")]
 script = ExtResource("r20")
 water = NodePath("../Flood")
 spray = NodePath("Spray")
 bubbles = NodePath("Bubbles")
+current = NodePath("Current")
+log_bridge = NodePath("../Log")
 
 [node name="Spray" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(0, 0.3, 1)
@@ -288,5 +324,20 @@ position = Vector3(0, -6.2, 1.1)
 material_override = SubResource("Spray_Bubbles")
 script = ExtResource("r22")
 count = 60
+
+[node name="Current" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, -1.15, 1.65)
+material_override = SubResource("Spray_Current")
+script = ExtResource("r22")
+count = 36
+
+[node name="Sandstone" type="MeshInstance3D" parent="SmugglersShelf"]
+position = Vector3(0, -0.16, 0)
+rotation = Vector3(0, 0, 3.142)
+layers = 2
+mesh = SubResource("Mesh_SmugglersShelf")
+material_override = SubResource("Material_SmugglersShelf")
+
+[node name="Ambience" parent="." instance=ExtResource("r23")]
 
 [editable path="Set"]

@@ -17,9 +17,12 @@
 [ext_resource type="Shader" path="res://stages/shared/weather.gdshader" id="r15"]
 [ext_resource type="Shader" path="res://stages/shared/water.gdshader" id="r16"]
 [ext_resource type="Shader" path="res://stages/shared/crack.gdshader" id="r17"]
-[ext_resource type="Script" path="res://stages/arctic/ice_hazard.gd" id="r18"]
-[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r19"]
-[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r20"]
+[ext_resource type="Shader" path="res://stages/arctic/packed_snow.gdshader" id="r18"]
+[ext_resource type="Script" path="res://stages/arctic/ice_hazard.gd" id="r19"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r20"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r21"]
+[ext_resource type="Shader" path="res://stages/shared/water_section.gdshader" id="r22"]
+[ext_resource type="PackedScene" path="res://stages/arctic/ambience/ambience.tscn" id="r23"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -54,7 +57,7 @@ size = Vector3(3, 1, 6)
 size = Vector3(14.8, 1.6, 6)
 
 [sub_resource type="BoxShape3D" id="Box_Slab"]
-size = Vector3(3, 1, 6)
+size = Vector3(3, 2.65, 6)
 
 [sub_resource type="BoxShape3D" id="Box_FloeLeft"]
 size = Vector3(3.5, 0.3, 3)
@@ -96,7 +99,7 @@ shader_parameter/tint = Color(0.9333, 0.9412, 1, 1)
 shader_parameter/fall = Vector3(-0.5, -1.1, 0)
 
 [sub_resource type="PlaneMesh" id="Plane_Sea"]
-size = Vector2(240, 100)
+size = Vector2(480, 260)
 
 [sub_resource type="ShaderMaterial" id="Material_Sea"]
 shader = ExtResource("r16")
@@ -125,8 +128,44 @@ shader = ExtResource("r17")
 size = Vector2(3.6, 3)
 orientation = 1
 
+[sub_resource type="ShaderMaterial" id="Material_brakes"]
+shader = ExtResource("r18")
+
+[sub_resource type="QuadMesh" id="Quad_SnowBrakesWest"]
+size = Vector2(2.3, 2.95)
+orientation = 1
+
+[sub_resource type="QuadMesh" id="Quad_SnowBrakesEast"]
+size = Vector2(2.3, 2.95)
+orientation = 1
+
+[sub_resource type="ShaderMaterial" id="Material_refreezing"]
+shader = ExtResource("r18")
+shader_parameter/refreezing = true
+shader_parameter/strength = 0.0
+
+[sub_resource type="QuadMesh" id="Quad_Refreezing"]
+size = Vector2(3.92, 2.95)
+orientation = 1
+
+[sub_resource type="StandardMaterial3D" id="Material_docks"]
+albedo_color = Color(0.3608, 0.6627, 0.7451, 1)
+roughness = 0.85
+
+[sub_resource type="PrismMesh" id="Dock_West1"]
+size = Vector3(0.24, 0.12, 0.46)
+
+[sub_resource type="PrismMesh" id="Dock_West2"]
+size = Vector3(0.24, 0.12, 0.46)
+
+[sub_resource type="PrismMesh" id="Dock_East1"]
+size = Vector3(0.24, 0.12, 0.46)
+
+[sub_resource type="PrismMesh" id="Dock_East2"]
+size = Vector3(0.24, 0.12, 0.46)
+
 [sub_resource type="ShaderMaterial" id="Spray_Splash"]
-shader = ExtResource("r19")
+shader = ExtResource("r20")
 shader_parameter/softness = 1.0
 shader_parameter/life = 0.9
 shader_parameter/box = Vector3(1.3, 0.1, 0.8)
@@ -140,7 +179,7 @@ shader_parameter/color_b = Color(0.498, 0.6902, 0.9412, 1)
 shader_parameter/opacity = 1.0
 
 [sub_resource type="ShaderMaterial" id="Spray_Chips"]
-shader = ExtResource("r19")
+shader = ExtResource("r20")
 shader_parameter/softness = 0.0
 shader_parameter/life = 0.7
 shader_parameter/box = Vector3(1.6, 0.05, 1)
@@ -153,6 +192,42 @@ shader_parameter/color_a = Color(1, 1, 1, 1)
 shader_parameter/color_b = Color(0.6275, 0.7843, 0.9569, 1)
 shader_parameter/opacity = 1.0
 
+[sub_resource type="ShaderMaterial" id="Spray_FrostMist"]
+shader = ExtResource("r20")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.8
+shader_parameter/box = Vector3(1.45, 0.04, 1)
+shader_parameter/throw = Vector3(0, 1.5, 0)
+shader_parameter/spread = Vector3(0.45, 0.5, 0.4)
+shader_parameter/gravity = 0.6
+shader_parameter/size = 0.44
+shader_parameter/growth = 1.5
+shader_parameter/color_a = Color(0.9451, 1, 1, 1)
+shader_parameter/color_b = Color(0.3961, 0.7882, 1, 1)
+shader_parameter/opacity = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Material_SeaCutawayBack"]
+shading_mode = 0
+albedo_color = Color(0.1098, 0.1255, 0.3255, 1)
+
+[sub_resource type="QuadMesh" id="Quad_SeaCutawayBack"]
+size = Vector2(480, 40)
+
+[sub_resource type="ShaderMaterial" id="Material_SeaCutawayFront"]
+shader = ExtResource("r22")
+shader_parameter/near_color = Color(0.1412, 0.1882, 0.4784, 1)
+shader_parameter/deep_color = Color(0.1098, 0.1255, 0.3255, 1)
+shader_parameter/glint = Color(0.3255, 0.3608, 0.5961, 1)
+shader_parameter/surface = -5.2
+shader_parameter/reach = 7.0
+shader_parameter/line = 0.09
+shader_parameter/opacity = 0.52
+shader_parameter/deep_opacity = 0.65
+shader_parameter/speed = 0.6
+
+[sub_resource type="QuadMesh" id="Quad_SeaCutawayFront"]
+size = Vector2(480, 40)
+
 [node name="Arctic" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
 script = ExtResource("r1")
 blast_zone = Rect2(-29, -15, 58, 37)
@@ -160,6 +235,7 @@ camera_bounds = Rect2(-20, -8, 40, 21)
 spawn_points = [NodePath("Spawns/P1"), NodePath("Spawns/P2")]
 respawn_marker = NodePath("Respawn")
 grip = 0.4
+grip_patches = Array[Rect2]([Rect2(-3.9, -0.06, 2.3, 0.12), Rect2(1.6, -0.06, 2.3, 0.12)])
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_1")
@@ -207,7 +283,7 @@ script = ExtResource("r4")
 side = 1
 
 [node name="Slab" type="StaticBody3D" parent="." node_paths=PackedStringArray("visual")]
-position = Vector3(0, -0.5, 0)
+position = Vector3(0, -1.325, 0)
 script = ExtResource("r3")
 visual = NodePath("../Set/plug")
 
@@ -268,7 +344,7 @@ material_override = SubResource("Material_snow")
 cast_shadow = 0
 
 [node name="Sea" type="MeshInstance3D" parent="."]
-position = Vector3(0, -5.2, -44)
+position = Vector3(0, -5.2, -124)
 cast_shadow = 0
 mesh = SubResource("Plane_Sea")
 material_override = SubResource("Material_Sea")
@@ -285,26 +361,90 @@ material_override = SubResource("Material_cracks")
 cast_shadow = 0
 mesh = SubResource("Quad_Cracks")
 
-[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("slab", "floe_left", "floe_right", "splash", "chips", "cracks", "snow")]
-script = ExtResource("r18")
+[node name="SnowBrakesWest" type="MeshInstance3D" parent="."]
+position = Vector3(-2.75, 0.035, 0)
+material_override = SubResource("Material_brakes")
+cast_shadow = 0
+mesh = SubResource("Quad_SnowBrakesWest")
+
+[node name="SnowBrakesEast" type="MeshInstance3D" parent="."]
+position = Vector3(2.75, 0.035, 0)
+material_override = SubResource("Material_brakes")
+cast_shadow = 0
+mesh = SubResource("Quad_SnowBrakesEast")
+
+[node name="Refreezing" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.045, 0)
+material_override = SubResource("Material_refreezing")
+cast_shadow = 0
+mesh = SubResource("Quad_Refreezing")
+
+[node name="DockWest1" type="MeshInstance3D" parent="."]
+position = Vector3(-8.72, 0.025, -0.9)
+cast_shadow = 0
+mesh = SubResource("Dock_West1")
+material_override = SubResource("Material_docks")
+
+[node name="DockWest2" type="MeshInstance3D" parent="."]
+position = Vector3(-8.72, 0.025, 0.9)
+cast_shadow = 0
+mesh = SubResource("Dock_West2")
+material_override = SubResource("Material_docks")
+
+[node name="DockEast1" type="MeshInstance3D" parent="."]
+position = Vector3(8.72, 0.025, -0.9)
+cast_shadow = 0
+mesh = SubResource("Dock_East1")
+material_override = SubResource("Material_docks")
+
+[node name="DockEast2" type="MeshInstance3D" parent="."]
+position = Vector3(8.72, 0.025, 0.9)
+cast_shadow = 0
+mesh = SubResource("Dock_East2")
+material_override = SubResource("Material_docks")
+
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("slab", "floe_left", "floe_right", "splash", "chips", "cracks", "frost", "frost_mist", "snow")]
+script = ExtResource("r19")
 slab = NodePath("../Slab")
 floe_left = NodePath("../FloeLeft")
 floe_right = NodePath("../FloeRight")
 splash = NodePath("Splash")
 chips = NodePath("Chips")
 cracks = NodePath("../Cracks")
+frost = NodePath("../Refreezing")
+frost_mist = NodePath("FrostMist")
 snow = NodePath("../Set/snow")
 
 [node name="Splash" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(0, -0.4, 0.2)
 material_override = SubResource("Spray_Splash")
-script = ExtResource("r20")
+script = ExtResource("r21")
 count = 70
 
 [node name="Chips" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(0, 0.05, 0.3)
 material_override = SubResource("Spray_Chips")
-script = ExtResource("r20")
+script = ExtResource("r21")
 count = 50
+
+[node name="FrostMist" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0.1, 0.3)
+material_override = SubResource("Spray_FrostMist")
+script = ExtResource("r21")
+count = 48
+
+[node name="SeaCutawayBack" type="MeshInstance3D" parent="."]
+position = Vector3(0, -25.2, -10)
+material_override = SubResource("Material_SeaCutawayBack")
+cast_shadow = 0
+mesh = SubResource("Quad_SeaCutawayBack")
+
+[node name="SeaCutawayFront" type="MeshInstance3D" parent="."]
+position = Vector3(0, -25.2, 6)
+material_override = SubResource("Material_SeaCutawayFront")
+cast_shadow = 0
+mesh = SubResource("Quad_SeaCutawayFront")
+
+[node name="Ambience" parent="." instance=ExtResource("r23")]
 
 [editable path="Set"]

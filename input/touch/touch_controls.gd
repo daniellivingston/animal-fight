@@ -107,6 +107,26 @@ func arrange() -> void:
 		button.font_size = roundi(_font_sizes[button] * scale)
 
 
+## Where everything is on the screen, for a picture of it, by node name.
+func places() -> Dictionary[StringName, Rect2]:
+	var found: Dictionary[StringName, Rect2] = {}
+	for child: Control in _root.get_children():
+		found[child.name] = child.get_rect()
+	return found
+
+
+func extent() -> Vector2:
+	return _root.size
+
+
+func stick_middle() -> Vector2:
+	return _stick.position + _stick.size * _stick.rest_ratio
+
+
+func stick_radius() -> float:
+	return _stick.radius
+
+
 func _button_scale() -> float:
 	if not _portrait:
 		return GameOptions.touch_scale

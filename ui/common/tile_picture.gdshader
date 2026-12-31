@@ -7,6 +7,7 @@ uniform vec2 picture_size = vec2(256.0);
 // The part of the picture that should be in the middle.
 uniform vec2 focus = vec2(0.5);
 uniform float radius = 14.0;
+uniform bool ground_only = false;
 uniform float lean = 0.0;
 uniform float light = 1.0;
 varying vec3 tint;
@@ -33,7 +34,7 @@ void vertex() {
 void fragment() {
 	vec2 shown = box / (picture_size * max(box.x / picture_size.x, box.y / picture_size.y));
 	vec2 uv = at / box;
-	vec4 picture = texture(TEXTURE, clamp(focus, shown * 0.5, 1.0 - shown * 0.5) + (uv - 0.5) * shown);
+	vec4 picture = ground_only ? vec4(0.0) : texture(TEXTURE, clamp(focus, shown * 0.5, 1.0 - shown * 0.5) + (uv - 0.5) * shown);
 	vec2 q = vec2(uv.x * 0.8 + uv.y * 0.6, uv.y * 0.8 - uv.x * 0.6);
 	float tone = floor(noise(q * vec2(1.6, 9.0) + tint.rg * 20.0) * 4.0 + noise(q * vec2(4.0, 40.0))) / 4.0;
 	vec3 wall = mix(tint * tint * 0.35, tint * 0.95, clamp(tone * 0.65 + 0.42 - uv.y * 0.5, 0.0, 1.0));

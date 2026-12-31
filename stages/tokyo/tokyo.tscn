@@ -26,6 +26,7 @@
 [ext_resource type="Shader" path="res://stages/tokyo/arc.gdshader" id="r24"]
 [ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r25"]
 [ext_resource type="Script" path="res://stages/shared/spray.gd" id="r26"]
+[ext_resource type="PackedScene" path="res://stages/tokyo/ambience/ambience.tscn" id="r27"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -53,7 +54,7 @@ size = Vector3(11, 15, 6)
 size = Vector3(4, 14, 6)
 
 [sub_resource type="BoxShape3D" id="Solid_3"]
-size = Vector3(4, 14, 6)
+size = Vector3(4, 15.85, 6)
 
 [sub_resource type="BoxShape3D" id="Box_ScaffoldWest"]
 size = Vector3(3.46, 0.3, 3)
@@ -155,6 +156,16 @@ shader_parameter/color_a = Color(1, 1, 1, 1)
 shader_parameter/color_b = Color(1, 0.8157, 0.3765, 1)
 shader_parameter/opacity = 1.0
 
+[sub_resource type="BoxMesh" id="DockStripe"]
+size = Vector3(0.14, 0.024, 1.2)
+
+[sub_resource type="StandardMaterial3D" id="DockPaint"]
+albedo_color = Color(0.9686, 0.7333, 0.3451, 1)
+roughness = 0.85
+emission_enabled = true
+emission = Color(0.8627, 0.4353, 0.1882, 1)
+emission_energy_multiplier = 0.28
+
 [node name="Tokyo" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
 script = ExtResource("r1")
 blast_zone = Rect2(-29, -15, 58, 37)
@@ -190,7 +201,7 @@ position = Vector3(-10.5, -8, 0)
 shape = SubResource("Solid_2")
 
 [node name="Box3" type="CollisionShape3D" parent="Ground"]
-position = Vector3(10.5, -8, 0)
+position = Vector3(10.5, -7.075, 0)
 shape = SubResource("Solid_3")
 
 [node name="Ledge1" type="Marker3D" parent="Ground"]
@@ -214,12 +225,12 @@ script = ExtResource("r4")
 side = 1
 
 [node name="Ledge5" type="Marker3D" parent="Ground"]
-position = Vector3(8.5, -1, 0)
+position = Vector3(8.5, 0.85, 0)
 script = ExtResource("r4")
 side = -1
 
 [node name="Ledge6" type="Marker3D" parent="Ground"]
-position = Vector3(12.5, -1, 0)
+position = Vector3(12.5, 0.85, 0)
 script = ExtResource("r4")
 side = 1
 
@@ -269,6 +280,7 @@ material_override = SubResource("Material_side")
 [node name="side__2" parent="Set"]
 layers = 2
 material_override = SubResource("Material_side")
+position = Vector3(0, 1.85, 0)
 
 [node name="scaf" parent="Set"]
 layers = 2
@@ -343,5 +355,63 @@ position = Vector3(8.6, 5.2, -1)
 material_override = SubResource("Spray_Sparks")
 script = ExtResource("r26")
 count = 60
+
+[node name="WestDockStripe1" type="MeshInstance3D" parent="."]
+position = Vector3(-8.66, -0.953, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="WestDockStripe2" type="MeshInstance3D" parent="."]
+position = Vector3(-8.88, -0.953, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="WestDockStripe3" type="MeshInstance3D" parent="."]
+position = Vector3(-9.1, -0.953, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="WestDockStripe4" type="MeshInstance3D" parent="."]
+position = Vector3(-9.32, -0.953, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="EastDockStripe1" type="MeshInstance3D" parent="."]
+position = Vector3(8.66, 0.897, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="EastDockStripe2" type="MeshInstance3D" parent="."]
+position = Vector3(8.88, 0.897, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="EastDockStripe3" type="MeshInstance3D" parent="."]
+position = Vector3(9.1, 0.897, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="EastDockStripe4" type="MeshInstance3D" parent="."]
+position = Vector3(9.32, 0.897, 0.28)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("DockStripe")
+material_override = SubResource("DockPaint")
+
+[node name="Ambience" parent="." instance=ExtResource("r27")]
 
 [editable path="Set"]

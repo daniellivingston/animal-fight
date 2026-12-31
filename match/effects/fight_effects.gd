@@ -16,6 +16,10 @@ const _BURSTS: Array[StringName] = [&"burst_a", &"burst_b"]
 const _SHARDS: Array[StringName] = [&"shard_a", &"shard_b"]
 ## From a tap to a wallop.
 const _HEAT: Array[Color] = [Color(1.0, 0.87, 0.36), Color(1.0, 0.62, 0.18), Color(1.0, 0.32, 0.18)]
+const _WATER := Color(0.66, 0.93, 0.85)
+## Wading at least this fast (units/frame) makes ripples, once in so many ticks.
+const _WADE_SPEED := 0.3
+const _WADE_TICKS := 9
 const _VENOM := Color(0.62, 0.86, 0.2)
 ## Knockback from which the world holds its breath.
 const _BIG_FORCE := 135.0
@@ -41,6 +45,7 @@ var _airborne: Array[bool] = []
 var _jumps: Array[int] = []
 var _landing: Array[float] = []
 var _arrived: Array[int] = []
+var _wet: Array[bool] = []
 var _ticks := 0
 
 
@@ -60,7 +65,7 @@ func setup(fighters: Array[Fighter], stage: Stage, camera: FightCamera) -> void:
 	for double in _doubles:
 		double.queue_free()
 	_doubles.clear()
-	for list: Array in [_states, _entered, _airborne, _jumps, _landing, _arrived]:
+	for list: Array in [_states, _entered, _airborne, _jumps, _landing, _arrived, _wet]:
 		list.resize(fighters.size())
 	for i in fighters.size():
 		fighters[i].hit_taken.connect(_on_hit.bind(i))
@@ -101,6 +106,7 @@ func tick() -> void:
 		_show_halo(fighter)
 		_show_trail(fighter)
 		_show_worries(fighter)
+		_show_water(fighter, i)
 		_remember(i)
 
 
@@ -111,6 +117,7 @@ func _remember(i: int) -> void:
 	_airborne[i] = not fighter.grounded
 	_jumps[i] = fighter.jumps_used
 	_landing[i] = (fighter.velocity_self + fighter.velocity_knockback).y
+	_wet[i] = _in_water(fighter)
 
 
 #region Hits
@@ -299,6 +306,47 @@ func _show_worries(fighter: Fighter) -> void:
 			fume.angle = randf() * TAU
 
 
+## Splashes on the way into the water and out of it, and ripples around whoever wades.
+func _show_water(fighter: Fighter, i: int) -> void:
+	# Knockouts and new lives move a fighter without passing the surface.
+	if fighter.state is KOState or fighter.state is RespawnState or _states[i] is KOState or _states[i] is RespawnState:
+		return
+	var wet := _in_water(fighter)
+	var at := _feet(fighter)
+	if wet != _wet[i]:
+		# Whoever comes out leaves the water that was over it a tick ago.
+		var surface := _stage.water_at(at.x)
+		if surface > -INF:
+			var speed := maxf(absf((fighter.velocity_self + fighter.velocity_knockback).y), absf(_landing[i]))
+			_splash(Vector3(at.x, surface, 0.5), _girth(fighter), clampf(speed / 2.4, 0.0, 1.5) * (1.0 if wet else 0.6))
+	elif wet and fighter.grounded and absf(fighter.velocity_self.x) > _WADE_SPEED and _ticks % _WADE_TICKS == 0:
+		_splash(Vector3(at.x, _stage.water_at(at.x), 0.5), _girth(fighter), 0.12)
+
+
+## Water thrown up at [param at], on its surface, by something [param wide] meters across.
+## [param force] goes from 0 (a ripple) to 1.5.
+func _splash(at: Vector3, wide: float, force: float) -> void:
+	for k in 1 if force < 0.3 else 2:
+		var ripple := _expanding_ring(at, wide * (1.3 + 0.7 * force), 0.45 + 0.2 * force, _WATER)
+		# Seen from the side, and all of it above the surface.
+		ripple.angle = 0.0
+		ripple.size.y *= 0.16
+		ripple.at.y += ripple.size.y * ripple.growth * 0.4
+		ripple.later(0.14 * k)
+	for k in int(22.0 * force):
+		var drop := _spray(&"drop", at + Vector3(randf_range(-0.4, 0.4) * wide, 0.05, randf_range(-0.3, 0.3)), Vector2(0.0, 1.0), 0.6,
+				Vector2(3.5, 9.5) * (0.4 + 0.6 * force), Vector2(0.18, 0.40) * (0.7 + 0.3 * wide), 0.75, _WATER)
+		drop.gravity = 15.0
+		drop.along = true
+		drop.tilt = PI / 2.0
+	for k in int(4.0 * force):
+		var mist := sprites.toss(_any(_PUFFS), at + Vector3(randf_range(-0.35, 0.35) * wide, 0.1, -0.2), Vector3(randf_range(-1.0, 1.0), randf_range(1.5, 3.5) * force, 0.0),
+				randf_range(0.5, 0.8) * wide, 0.4, Color(_WATER, 0.3))
+		mist.drag = 3.0
+		mist.angle = randf() * TAU
+		mist.fades = true
+
+
 ## The crate an animal arrives in: at the start of a fight, and after a knockout.
 func _show_crate(fighter: Fighter, i: int) -> void:
 	var out := Delivery.out_for(fighter)
@@ -479,6 +527,8 @@ func _expanding_ring(at: Vector3, width: float, life: float, color: Color) -> Ef
 
 ## Dust from the feet: to both sides, or to the one of [param side].
 func _kick_up(feet: Vector3, side: float, many: int, size: float) -> void:
+	if feet.y < _stage.water_at(feet.x):
+		return
 	for k in many:
 		var way := side if side != 0.0 else (-1.0 if k % 2 == 0 else 1.0)
 		var puff := sprites.toss(_any(_PUFFS), feet + Vector3(way * randf_range(0.1, 0.5), 0.12, randf_range(-0.3, 0.8)),
@@ -502,6 +552,16 @@ func _puff_ring(at: Vector3, size: float) -> void:
 ## The colour of whoever plays it.
 static func _team(fighter: Fighter) -> Color:
 	return Look.PLAYERS[(fighter.player_slot - 1) % Look.PLAYERS.size()]
+
+
+func _in_water(fighter: Fighter) -> bool:
+	var feet := _feet(fighter)
+	return feet.y < _stage.water_at(feet.x)
+
+
+## How wide a splash it makes, in meters.
+func _girth(fighter: Fighter) -> float:
+	return clampf(Units.to_meters(fighter.stats.radius) * 2.0, 0.8, 2.0)
 
 
 func _feet(fighter: Fighter) -> Vector3:

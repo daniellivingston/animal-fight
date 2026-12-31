@@ -21,6 +21,8 @@ enum Page { FIGHTERS, STAGE }
 
 const _COLUMNS := 8
 const _PHONE_COLUMNS := 4
+const _STAGE_COLUMNS := 5
+const _PHONE_STAGE_COLUMNS := 3
 const _MARGIN := 24.0
 const _TOP := 14.0
 const _BAR := 58.0
@@ -55,7 +57,7 @@ var _bar := HBoxContainer.new()
 var _heading: Label
 var _hint: Label
 var _fighter_grid := LeanGrid.new(_COLUMNS)
-var _stage_grid := LeanGrid.new(_COLUMNS)
+var _stage_grid := LeanGrid.new(_STAGE_COLUMNS)
 var _cards: Array[FighterCard] = [FighterCard.new(0), FighterCard.new(1)]
 var _fighter_tiles: Array[ChoiceTile] = []
 var _stage_tiles: Array[ChoiceTile] = []
@@ -239,6 +241,9 @@ func _has_page(which: Page) -> bool:
 
 ## [param index] is the fighter for [param side].
 func _pick(side: int, index: int) -> void:
+	if not _match.progress.is_unlocked(_match.roster[index]):
+		_look_at(side, index)
+		return
 	_match.slots[side].character = index
 	_chosen[side] = true
 	_preview[side] = -1
@@ -300,7 +305,8 @@ func _choose_random() -> void:
 		var others := range(_match.stages.size()).filter(func(i: int) -> bool: return i != _match.stage_index)
 		_choose_stage(others.pick_random())
 	else:
-		_pick(0 if _has_two_cursors() else _active, randi() % _match.roster.size())
+		var choices := _match.roster.filter(_match.progress.is_unlocked)
+		_pick(0 if _has_two_cursors() else _active, _match.roster.find(choices.pick_random()))
 
 
 ## Shows stage [param index] without choosing it.
@@ -346,6 +352,7 @@ func _next_kind(side: int) -> void:
 		slot.cpu_mode = next[1]
 	_active = 0
 	_chosen = [false, false]
+	_match.refresh_keyboard()
 	_reset_inputs()
 	_refresh()
 
@@ -435,7 +442,9 @@ func _refresh() -> void:
 		var card := _cards[side]
 		card.visible = page == Page.FIGHTERS and side < _sides()
 		var shown := _shown(side)
-		card.show_fighter(_match.roster[shown], _ratings[shown])
+		var data := _match.roster[shown]
+		var hint := "" if _match.progress.is_unlocked(data) else JourneyProgress.DATA.stop_for(data).stage.display_name
+		card.show_fighter(data, _ratings[shown], hint)
 		var all := _chosen[0] and _chosen[1] or _sides() == 1
 		card.show_turn(not _chosen[side] if two else side == _active and not all, not two and not all and side > _active)
 		var kind := "Human"
@@ -448,6 +457,7 @@ func _refresh() -> void:
 		_pair_tiles[side].refresh()
 	for i in _fighter_tiles.size():
 		var tile := _fighter_tiles[i]
+		tile.locked = not _match.progress.is_unlocked(_match.roster[i])
 		for side in 2:
 			tile.tags[side] = _player_name(side) if side < _sides() and _match.slots[side].character == i else ""
 		tile.second_cursor = two and _second_cursor == i and not _chosen[1]
@@ -492,7 +502,7 @@ func _hint_text() -> String:
 		GameInput.Device.GAMEPAD:
 			return _KEYS_HINT % ["A", "B"]
 		GameInput.Device.KEYBOARD_MOUSE:
-			return "P1: WASD, J, K     P2: arrows, comma, period" if _has_two_cursors() else _KEYS_HINT % ["Enter", "Esc"]
+			return "P1: WASD, J, K     P2: arrows, comma, period (or Num 4, 5)" if _has_two_cursors() else _KEYS_HINT % ["Enter", "Esc"]
 	return ""
 
 
@@ -670,11 +680,12 @@ func _build_strip() -> void:
 
 
 ## Reconnect the focus paths on rotation, including the now exposed row edges.
-func _link_tiles(columns: int) -> void:
+func _link_tiles() -> void:
 	var grid := _fighter_grid if page == Page.FIGHTERS else _stage_grid
 	_link(_random, SIDE_RIGHT, grid.get_child(0) as Control)
-	_link(_next, SIDE_LEFT, grid.get_child(mini(columns, grid.get_child_count()) - 1) as Control)
+	_link(_next, SIDE_LEFT, grid.get_child(mini(grid.columns, grid.get_child_count()) - 1) as Control)
 	for tiles: Array[ChoiceTile] in [_fighter_tiles, _stage_tiles]:
+		var columns := (_fighter_grid if tiles == _fighter_tiles else _stage_grid).columns
 		for i in tiles.size():
 			var column := i % columns
 			tiles[i].focus_neighbor_top = NodePath()
@@ -712,11 +723,11 @@ func _step_out() -> void:
 func _lay_out() -> void:
 	var screen := _area.size
 	var portrait := _area.is_portrait()
-	var columns := _PHONE_COLUMNS if portrait else _COLUMNS
+	_fighter_grid.columns = _PHONE_COLUMNS if portrait else _COLUMNS
+	_stage_grid.columns = _PHONE_STAGE_COLUMNS if portrait else _STAGE_COLUMNS
 	for grid: LeanGrid in [_fighter_grid, _stage_grid]:
-		grid.columns = columns
 		grid.queue_sort()
-	_link_tiles(columns)
+	_link_tiles()
 	_hint.visible = not portrait
 	_random.add_theme_font_size_override(&"font_size", 28 if portrait else 22)
 	_back.custom_minimum_size.y = 64.0 if portrait else 54.0

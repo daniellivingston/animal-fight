@@ -14,11 +14,13 @@
 [ext_resource type="Texture2D" path="res://stages/serengeti/art/acacia_albedo.png" id="r12"]
 [ext_resource type="Texture2D" path="res://stages/serengeti/art/acacia_normal.png" id="r13"]
 [ext_resource type="Shader" path="res://stages/shared/foliage.gdshader" id="r14"]
-[ext_resource type="Shader" path="res://stages/serengeti/gnu.gdshader" id="r15"]
-[ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="r16"]
-[ext_resource type="Script" path="res://stages/serengeti/stampede_hazard.gd" id="r17"]
-[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r18"]
-[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r19"]
+[ext_resource type="Shader" path="res://stages/serengeti/forked_leaves.gdshader" id="r15"]
+[ext_resource type="Shader" path="res://stages/serengeti/gnu.gdshader" id="r16"]
+[ext_resource type="Shader" path="res://stages/shared/motes.gdshader" id="r17"]
+[ext_resource type="Script" path="res://stages/serengeti/stampede_hazard.gd" id="r18"]
+[ext_resource type="Shader" path="res://stages/shared/spray.gdshader" id="r19"]
+[ext_resource type="Script" path="res://stages/shared/spray.gd" id="r20"]
+[ext_resource type="PackedScene" path="res://stages/serengeti/ambience/ambience.tscn" id="r21"]
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("r6")
@@ -48,8 +50,11 @@ size = Vector3(13.29, 2, 6)
 [sub_resource type="BoxShape3D" id="Box_Rock"]
 size = Vector3(3.24, 0.3, 3)
 
-[sub_resource type="BoxShape3D" id="Box_Crown"]
-size = Vector3(6, 0.3, 3)
+[sub_resource type="BoxShape3D" id="Box_Branch"]
+size = Vector3(4.5, 0.3, 3)
+
+[sub_resource type="BoxShape3D" id="Box_Perch"]
+size = Vector3(2, 0.3, 3)
 
 [sub_resource type="StandardMaterial3D" id="Material_deck"]
 albedo_color = Color(0.9, 0.9, 0.9, 1)
@@ -81,8 +86,9 @@ shader_parameter/sway = 0.8
 shader_parameter/speed = 1.4
 
 [sub_resource type="ShaderMaterial" id="Material_leaves"]
-shader = ExtResource("r14")
-shader_parameter/sway = 0.3
+shader = ExtResource("r15")
+shader_parameter/branch = Vector3(3.25, 2.85, 4.5)
+shader_parameter/perch = Vector3(6.25, 5.15, 2)
 
 [sub_resource type="ShaderMaterial" id="Material_back"]
 shader = ExtResource("r14")
@@ -94,7 +100,7 @@ shader_parameter/sway = 0.5
 shader_parameter/speed = 0.25
 
 [sub_resource type="ShaderMaterial" id="Material_herd"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/speed = 5.5
 shader_parameter/stretch = 60.0
 shader_parameter/hip = 1.6
@@ -104,47 +110,79 @@ shader_parameter/swing = 1.2
 shader = ExtResource("r14")
 
 [sub_resource type="ShaderMaterial" id="Material_motes"]
-shader = ExtResource("r16")
+shader = ExtResource("r17")
 shader_parameter/tint = Color(1, 0.8157, 0.502, 1)
 
+[sub_resource type="StandardMaterial3D" id="BranchBark"]
+albedo_color = Color(0.4784, 0.2941, 0.1961, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="BranchBough"]
+height = 4.5
+top_radius = 0.1
+bottom_radius = 0.27
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="PerchBough"]
+height = 2.0
+top_radius = 0.1
+bottom_radius = 0.19
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="BranchJoinMesh"]
+height = 1.98
+top_radius = 0.11
+bottom_radius = 0.23
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="PerchJoinMesh"]
+height = 3.553
+top_radius = 0.11
+bottom_radius = 0.25
+radial_segments = 8
+rings = 0
+
 [sub_resource type="ShaderMaterial" id="Gnu_0"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/speed = 0.0
 shader_parameter/hip = 0.95
 shader_parameter/swing = 0.7
 
 [sub_resource type="ShaderMaterial" id="Gnu_1"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/speed = 0.0
 shader_parameter/hip = 0.95
 shader_parameter/swing = 0.7
 
 [sub_resource type="ShaderMaterial" id="Gnu_2"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/speed = 0.0
 shader_parameter/hip = 0.95
 shader_parameter/swing = 0.7
 
 [sub_resource type="ShaderMaterial" id="Gnu_3"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/speed = 0.0
 shader_parameter/hip = 0.95
 shader_parameter/swing = 0.7
 
 [sub_resource type="ShaderMaterial" id="Gnu_4"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/speed = 0.0
 shader_parameter/hip = 0.95
 shader_parameter/swing = 0.7
 
 [sub_resource type="ShaderMaterial" id="Gnu_5"]
-shader = ExtResource("r15")
+shader = ExtResource("r16")
 shader_parameter/speed = 0.0
 shader_parameter/hip = 0.95
 shader_parameter/swing = 0.7
 
 [sub_resource type="ShaderMaterial" id="Spray_DustLeft"]
-shader = ExtResource("r18")
+shader = ExtResource("r19")
 shader_parameter/softness = 1.0
 shader_parameter/life = 1.3
 shader_parameter/box = Vector3(1.6, 0.3, 1.2)
@@ -158,7 +196,7 @@ shader_parameter/color_b = Color(0.7529, 0.4784, 0.2824, 1)
 shader_parameter/opacity = 0.7
 
 [sub_resource type="ShaderMaterial" id="Spray_DustRight"]
-shader = ExtResource("r18")
+shader = ExtResource("r19")
 shader_parameter/softness = 1.0
 shader_parameter/life = 1.3
 shader_parameter/box = Vector3(1.6, 0.3, 1.2)
@@ -171,19 +209,33 @@ shader_parameter/color_a = Color(0.9412, 0.6902, 0.4392, 1)
 shader_parameter/color_b = Color(0.7529, 0.4784, 0.2824, 1)
 shader_parameter/opacity = 0.7
 
-[sub_resource type="ShaderMaterial" id="Spray_DustTrail"]
-shader = ExtResource("r18")
+[sub_resource type="ShaderMaterial" id="Spray_DustLeadingPack"]
+shader = ExtResource("r19")
 shader_parameter/softness = 1.0
-shader_parameter/life = 1.3
-shader_parameter/box = Vector3(8.2, 0.1, 1.2)
-shader_parameter/throw = Vector3(0, 1.6, 0)
-shader_parameter/spread = Vector3(1.6, 1.2, 0.6)
+shader_parameter/life = 0.55
+shader_parameter/box = Vector3(2.5, 0.08, 0.85)
+shader_parameter/throw = Vector3(0, 1.35, 0)
+shader_parameter/spread = Vector3(0.4, 0.6, 0.5)
 shader_parameter/gravity = -0.3
-shader_parameter/size = 0.7
-shader_parameter/growth = 2.4
-shader_parameter/color_a = Color(0.9412, 0.6902, 0.4392, 1)
+shader_parameter/size = 0.85
+shader_parameter/growth = 1.6
+shader_parameter/color_a = Color(1, 0.8392, 0.6275, 1)
 shader_parameter/color_b = Color(0.7529, 0.4784, 0.2824, 1)
-shader_parameter/opacity = 0.55
+shader_parameter/opacity = 0.85
+
+[sub_resource type="ShaderMaterial" id="Spray_DustTrailingPack"]
+shader = ExtResource("r19")
+shader_parameter/softness = 1.0
+shader_parameter/life = 0.55
+shader_parameter/box = Vector3(2.5, 0.08, 0.85)
+shader_parameter/throw = Vector3(0, 1.35, 0)
+shader_parameter/spread = Vector3(0.4, 0.6, 0.5)
+shader_parameter/gravity = -0.3
+shader_parameter/size = 0.85
+shader_parameter/growth = 1.6
+shader_parameter/color_a = Color(1, 0.8392, 0.6275, 1)
+shader_parameter/color_b = Color(0.7529, 0.4784, 0.2824, 1)
+shader_parameter/opacity = 0.85
 
 [node name="Serengeti" type="Node3D" node_paths=PackedStringArray("spawn_points", "respawn_marker")]
 script = ExtResource("r1")
@@ -236,12 +288,19 @@ script = ExtResource("r2")
 [node name="Shape" type="CollisionShape3D" parent="Rock"]
 shape = SubResource("Box_Rock")
 
-[node name="Crown" type="StaticBody3D" parent="."]
-position = Vector3(4.7, 5.2, 0)
+[node name="Branch" type="StaticBody3D" parent="."]
+position = Vector3(3.25, 2.7, 0)
 script = ExtResource("r2")
 
-[node name="Shape" type="CollisionShape3D" parent="Crown"]
-shape = SubResource("Box_Crown")
+[node name="Shape" type="CollisionShape3D" parent="Branch"]
+shape = SubResource("Box_Branch")
+
+[node name="Perch" type="StaticBody3D" parent="."]
+position = Vector3(6.25, 5, 0)
+script = ExtResource("r2")
+
+[node name="Shape" type="CollisionShape3D" parent="Perch"]
+shape = SubResource("Box_Perch")
 
 [node name="Spawns" type="Node3D" parent="."]
 
@@ -296,17 +355,44 @@ cast_shadow = 0
 material_override = SubResource("Material_motes")
 cast_shadow = 0
 
+[node name="acacia" parent="Set"]
+scale = Vector3(1, 0.62, 1)
+
+[node name="Bough" type="MeshInstance3D" parent="Branch"]
+position = Vector3(0, -0.03, -0.38)
+rotation = Vector3(0, 0, 1.571)
+scale = Vector3(1, 1, 2.8)
+mesh = SubResource("BranchBough")
+material_override = SubResource("BranchBark")
+
+[node name="Bough" type="MeshInstance3D" parent="Perch"]
+position = Vector3(0, -0.03, -0.38)
+rotation = Vector3(0, 0, -1.571)
+scale = Vector3(1, 1, 2.8)
+mesh = SubResource("PerchBough")
+material_override = SubResource("BranchBark")
+
+[node name="BranchJoin" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.7725, -0.303, 0.558, 0.635, 0.3687, -0.6789, -0, 0.8788, 0.4772, 4.4, 2.265, -1.29)
+mesh = SubResource("BranchJoinMesh")
+material_override = SubResource("BranchBark")
+
+[node name="PerchJoin" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9316, 0.3152, -0.1811, -0.3635, 0.8078, -0.4641, 0, 0.4982, 0.8671, 5.66, 3.535, -1.285)
+mesh = SubResource("PerchJoinMesh")
+material_override = SubResource("BranchBark")
+
 [node name="herd" parent="Set"]
 position = Vector3(0, -3.9, 0)
 custom_aabb = AABB(-40, -2, -40, 80, 8, 40)
 
-[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("model", "animals", "dust_left", "dust_right", "dust_trail")]
-script = ExtResource("r17")
+[node name="Hazard" type="Node3D" parent="." node_paths=PackedStringArray("model", "animals", "dust_left", "dust_right", "dust_packs")]
+script = ExtResource("r18")
 model = NodePath("../Set/runner")
 animals = [NodePath("Gnu1"), NodePath("Gnu2"), NodePath("Gnu3"), NodePath("Gnu4"), NodePath("Gnu5"), NodePath("Gnu6")]
 dust_left = NodePath("DustLeft")
 dust_right = NodePath("DustRight")
-dust_trail = NodePath("DustTrail")
+dust_packs = [NodePath("DustLeadingPack"), NodePath("DustTrailingPack")]
 
 [node name="Gnu1" type="MeshInstance3D" parent="Hazard"]
 material_override = SubResource("Gnu_0")
@@ -341,19 +427,27 @@ custom_aabb = AABB(-3, -3, -2, 6, 8, 4)
 [node name="DustLeft" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(-8.6, -0.4, 0.2)
 material_override = SubResource("Spray_DustLeft")
-script = ExtResource("r19")
+script = ExtResource("r20")
 count = 60
 
 [node name="DustRight" type="MeshInstance3D" parent="Hazard"]
 position = Vector3(8.6, -0.4, 0.2)
 material_override = SubResource("Spray_DustRight")
-script = ExtResource("r19")
+script = ExtResource("r20")
 count = 60
 
-[node name="DustTrail" type="MeshInstance3D" parent="Hazard"]
-position = Vector3(0, 0.1, 0.3)
-material_override = SubResource("Spray_DustTrail")
-script = ExtResource("r19")
-count = 110
+[node name="DustLeadingPack" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0.1, 0.28)
+material_override = SubResource("Spray_DustLeadingPack")
+script = ExtResource("r20")
+count = 48
+
+[node name="DustTrailingPack" type="MeshInstance3D" parent="Hazard"]
+position = Vector3(0, 0.1, 0.28)
+material_override = SubResource("Spray_DustTrailingPack")
+script = ExtResource("r20")
+count = 48
+
+[node name="Ambience" parent="." instance=ExtResource("r21")]
 
 [editable path="Set"]
