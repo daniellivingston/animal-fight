@@ -51,7 +51,7 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 
 - **6 stays 6.** A fighter who turns around is rotated, not mirrored, and the numerals always face the camera, so they read from both sides.
 - **Black fur on dark stages.** Toast and Gnocci have a stronger rim light than the others.
-- **The mog.** For half a second Gnocci is a different sculpture, and the world goes black and white out of respect. It is a cat with a jaw, not anybody in particular.
+- **The mog.** For half a second Gnocci is a different sculpture, and the world goes black and white out of respect. It is a cat with a jaw, not anybody in particular. His dash attack has a third one, in passing: brows down, lips out, a paw framing the chin. The world keeps its colours for that.
 
 ## Stages
 

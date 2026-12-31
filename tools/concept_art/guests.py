@@ -189,15 +189,19 @@ def gnocci(h=.0085):
         bib = smooth(-.02,.06,x-.02-.04*n2-.10*smooth(.45,.25,y))*smooth(.175,.135,np.abs(z)+.03*n)*w['body']; C = mixc(C, W_, bib); C = mixc(C, W_, smooth(.20,.13,y+.03*n2)*w['leg'])
         cf = smooth(.24,.28,x)*w['arm']*smooth(.05,.1,z); C = mixc(C, W_, cf*.95); C = mixc(C, W_, smooth(.92,.96,y+.03*n2)*w['tail']); k = np.clip(1-C.mean(1)*3.2, 0, 1)*(1-w['cup']); return mixc(C, hexc('#55546a'), smooth(.55,1.0,N[:,1]+.25*n)*k*.40)
     return s.build(h).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.40, contrast=.80, clump=.060, clump_h=.010, chisel=.32, tip_v=.14, dab_h=.02, furry=('fur','white','cheek','bridge','chin'))
-def chad(s):
-    """The same cat after the zoom: jaw, cheekbones, cleft chin, hunter eyes."""
+def chad(s, pout=False):
+    """The same cat after the zoom: jaw, cheekbones, cleft chin, hunter eyes. pout: brows pulled together and pushed-out lips."""
     s.tag = 'head'; s.ell((-.01,.075,0),(.200,.165,.195), k=.05); s.box((.000,-.115,0),(.150,.100,.170), k=.05, col='chin', rd=.05)
     s.both(lambda z: s.cone((-.03,-.150,z*.178),(.175,-.225,z*.045),.052,.044, k=.028, col='chin')); s.box((.172,-.222,0),(.050,.044,.066), k=.03, col='chin', rd=.024)                    # jaw line to a square chin
     s.both(lambda z: s.cone((.170,-.006,z*.080),(.050,.012,z*.166),.036,.034, k=.02, col='cheek')); s.both(lambda z: s.ell((.150,-.108,z*.150),(.095,.046,.034),(z*14,z*38,0), k=.028, col='shade', op='cut'))
     s.both(lambda z: s.ell((.150,.050,z*.096),(.050,.040,.050), k=.02, col='dark', op='cut'))
     for z in (1,-1): c, l = (.132,.046,z*.098), (1,-.02,z*.10); s.eye(c,.056,l,'#d0ad3a',pupil='oval',psize=.46); s.lid(c,.056,l,.10,'lidc',tilt=z*-9)
-    s.both(lambda z: s.cone((.198,.090,z*.022),(.140,.122,z*.158),.030,.024, k=.012, col='fur')); s.cone((.16,.075,0),(.222,-.020,0),.042,.036, k=.022, col='bridge'); s.both(lambda z: s.ell((.180,-.070,z*.042),(.056,.042,.056), k=.02, col='white'))
-    s.ell((.238,-.028,0),(.022,.020,.032), k=.010, col='nose'); s.cone((.236,-.262,0),(.226,-.212,0),.012,.009, k=.012, col='shade', op='cut'); s.ell((.150,-.140,0),(.075,.040,.075), k=.03, col='chin'); s.chain([(.206,-.140,-.056,.009),(.224,-.146,0,.010),(.198,-.118,.080,.009)], k=.006, col='dark', op='cut')
+    if pout: s.both(lambda z: (s.cone((.212,.066,z*.024),(.146,.136,z*.160),.034,.025, k=.010, col='fur'), s.cone((.226,.082,z*.013),(.214,.128,z*.017),.009,.006, k=.010, col='shade', op='cut')))
+    else: s.both(lambda z: s.cone((.198,.090,z*.022),(.140,.122,z*.158),.030,.024, k=.012, col='fur'))
+    s.cone((.16,.075,0),(.222,-.020,0),.042,.036, k=.022, col='bridge'); s.both(lambda z: s.ell((.180,-.070,z*.042),(.056,.042,.056), k=.02, col='white'))
+    s.ell((.238,-.028,0),(.022,.020,.032), k=.010, col='nose'); s.cone((.236,-.262,0),(.226,-.212,0),.012,.009, k=.012, col='shade', op='cut'); s.ell((.150,-.140,0),(.075,.040,.075), k=.03, col='chin'); 
+    if pout: s.ell((.224,-.116,0),(.034,.019,.046), k=.010, col='pad'); s.ell((.226,-.150,0),(.036,.022,.040), k=.010, col='pad'); s.chain([(.232,-.142,-.056,.007),(.262,-.132,0,.007),(.232,-.142,.056,.007)], k=.005, col='dark', op='cut')
+    else: s.chain([(.206,-.140,-.056,.009),(.224,-.146,0,.010),(.198,-.118,.080,.009)], k=.006, col='dark', op='cut')
     for z in (1,-1):
         with s.frame((-.045,.165,z*.132),(z*18, z*10, 6)): s.cone((-.01,-.03,0),(-.01,.235,0),.092,.016, k=.03, flat=((1,0,0),.42), col='earc'); s.wire([(-.012,.225,0),(-.018,.27,.004),(-.030,.325,.010)],.011,'#1c1a20',taper=True); s.ell((.030,.082,0),(.022,.115,.050), k=.012, col='inner', op='cut')
     whisker_fan(s, r=.0036, size=.92)
