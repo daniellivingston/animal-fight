@@ -228,7 +228,7 @@ Neutral, side, up and down special are moveset slots like any other; an empty on
 | Espresso Shot | Gnocci (jab) | A projectile with gravity, `supply` 3, `refill` |
 | Caffeine Rush | Gnocci (up) | `motion_aim_speed` |
 
-A special's props and effects are `MoveVisual` nodes in the fighter's scene: a toaster, a tennis ball, the rings of a bark, another body. They're placed by the move's frame like the clips, so rollbacks and hitlag need no care. The chimp's vines (side and up special) are `VineVisual`s: they hang from a spot above the move's start, bend from there to the hand, and swing away when it lets go. They're only a picture; the path of the move is in its motions.
+A special's props and effects are `MoveVisual` nodes in the fighter's scene: a toaster, a frisbee, the rings of a bark, another body. They're placed by the move's frame like the clips, so rollbacks and hitlag need no care. The chimp's vines (side and up special) are `VineVisual`s: they hang from a spot above the move's start, bend from there to the hand, and swing away when it lets go. They're only a picture; the path of the move is in its motions.
 
 ## Stage hazards
 

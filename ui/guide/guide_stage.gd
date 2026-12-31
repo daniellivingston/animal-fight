@@ -11,6 +11,11 @@ const _TURN := 5.0
 const _TURN_RATE := 2.6
 ## How it stands when nobody turns it, in radians: a little toward the camera.
 const _HOME := 0.38
+## How fast the camera follows, per second, and how fast when a move takes off.
+const _LOOK_RATE := 7.0
+const _LEAP_RATE := 30.0
+## Room above an animal for what it leaps for (a frisbee, a vine), as a share of its height.
+const _HEADROOM := 1.9
 ## Frames that both are left alone after a move.
 const _REST := 40
 ## How far a finger may slip, in pixels of the canvas, and still tap.
@@ -201,7 +206,9 @@ func _process(delta: float) -> void:
 		return
 	_goal += turning * _TURN_RATE * delta
 	_yaw = lerp_angle(_yaw, _goal, 1.0 - exp(-delta * 9.0))
-	_look = _look.lerp(_framing(), 1.0 - exp(-delta * 7.0))
+	var framing := _framing()
+	# Quick to keep up with a leap, in no hurry to come back down.
+	_look = _look.lerp(framing, 1.0 - exp(-delta * (_LEAP_RATE if framing.z > _look.z and busy else _LOOK_RATE)))
 	var at := Vector3(_look.x, _look.y, 0.0)
 	_camera.position = at + Vector3(sin(_yaw), 0.16, cos(_yaw)) * _look.z
 	_camera.look_at(at)
@@ -222,9 +229,12 @@ func _framing() -> Vector3:
 	var room := 1.45 if busy or is_showing_off() else 1.0
 	var distance := maxf(tall * 1.75 * room / half, wide * 1.6 * room / (half * aspect)) * 0.5
 	var up := at.y
-	if up > tall * 0.5:
-		distance += (up - tall * 0.5) * 0.9
-	return Vector3(at.x, tall * 0.52 + up * 0.55, distance)
+	var middle := tall * 0.52 + up * 0.75
+	if busy:
+		# What it leaps for has to be in the picture from the start.
+		var top := up + tall * (1.0 + (_HEADROOM if _slot == Moveset.UP_SPECIAL else 0.0))
+		distance = maxf(distance, (top - middle) / half)
+	return Vector3(at.x, middle, distance)
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -1,13 +1,19 @@
-"""The guests' things: ball, toaster, butter, coffee and its pot. Small vertex-painted meshes in glb/props/, in meters.   python props.py ball"""
+"""The guests' things: frisbee, toaster, butter, coffee and its pot. Small vertex-painted meshes in glb/props/, in meters.   python props.py frisbee"""
 import sys, os, numpy as np
 from bodies_guests import *
 from bake import low, nz
 from glbout import write
 from scipy.spatial import cKDTree
-def ball():
-    s = Pal(dict(fur='#cfe23a', seam='#f6f4e4')); s.ell((0,0,0),(.17,.17,.17))
-    def pat(s, V, N, C): x, y, z = (V/np.linalg.norm(V, axis=1, keepdims=True)).T; a = np.arctan2(y, x); return mixc(C, s.pal['seam'], smooth(.16,.09,np.abs(z-.52*np.cos(2*a))))       # the seam of every tennis ball
-    return s.build(.005).paint(pattern=pat, dab=.05, dab_n=.2, clump=.03, clump_h=.004, chisel=.05, tip_v=.1), 700
+def frisbee(k=40):
+    """A red disc with a rolled rim and two white arcs that show it spinning. Lies flat, its top toward +y."""
+    a = np.linspace(-.5*np.pi, .5*np.pi, 7); rim = [(.262+.020*np.cos(q), .010-.026*np.sin(q)) for q in a]
+    q = np.array([(0,.050), (.075,.050), (.080,.046), (.092,.046), (.097,.050), (.140,.049), (.190,.046), (.225,.042)]+rim+[(.246,.0), (.238,.024), (.190,.032), (.0,.036)]); t = nz(np.gradient(q, axis=0)); n = np.c_[-t[:,1], t[:,0]]; w = np.arange(k)*2*np.pi/k
+    P = np.stack([np.outer(q[:,0], np.cos(w)), np.repeat(q[:,1:], k, 1), np.outer(q[:,0], np.sin(w))], -1).reshape(-1, 3); N = np.stack([np.outer(n[:,0], np.cos(w)), np.repeat(n[:,1:], k, 1), np.outer(n[:,0], np.sin(w))], -1).reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(len(q)-1), np.arange(k), indexing='ij'); m = (j+1) % k; f = np.stack([i*k+j, i*k+m, i*k+k+m, i*k+k+j], -1).reshape(-1, 4); F = np.r_[f[:, [0,1,2]], f[:, [0,2,3]]]; c = np.cross(P[F[:,1]]-P[F[:,0]], P[F[:,2]]-P[F[:,0]]); F = F[np.linalg.norm(c, axis=1) > 1e-9]
+    if N[0, 1] < 0: N = -N
+    c = np.cross(P[F[:,1]]-P[F[:,0]], P[F[:,2]]-P[F[:,0]]); flip = (c*N[F].sum(1)).sum(1) < 0; F[flip] = F[flip][:, ::-1]
+    C = np.tile(hexc('#e0261f'), (len(P), 1)); row = np.repeat(np.arange(len(q)), k); C[(row == 2) | (row == 3)] = hexc('#a3140f'); C[(row >= 5) & (row <= 6) & (np.abs(np.cos(np.tile(w, len(q)))) > .55)] = hexc('#fff4e4'); C[row >= len(q)-4] = hexc('#b81a15')
+    return P, N, F, np.c_[C, np.ones(len(P))]
 def pat():
     s = Pal(dict(pat='#ffd548')); s.box((0,0,0),(.27,.105,.23), col='pat', rd=.045); return s.build(.006).paint(dab=.08, dab_n=.25, chisel=.3, furry=()), 300
 def drop():

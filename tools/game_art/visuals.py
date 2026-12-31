@@ -1,8 +1,9 @@
 """What the guests' moves show besides the fighter: props, effects and another body. Read by export.py.
 A visual: dict(name, slot, frames (first, last), at: frame -> (x, y, z, pitch, yaw, roll, size) in units from the feet, and what hangs below it:
-glb='ball' (a prop), glb='vine' with vine=dict(hands, palm, grab_frame, let_go_frame, length, clearance) (held and bent, see VineVisual; at is where it hangs from), model='mog' (a rigged body), or shader='waves', quad=(w, h), left=True (the quad starts at its left edge), set=dict(parameters)."""
+glb='frisbee' (a prop), glb='vine' with vine=dict(hands, palm, grab_frame, let_go_frame, length, clearance) (held and bent, see VineVisual; at is where it hangs from), model='mog' (a rigged body), or shader='waves', quad=(w, h), left=True (the quad starts at its left edge), set=dict(parameters)."""
 import importlib, numpy as np
 from common import S, C
+from scipy.spatial.transform import Rotation as Ro
 ease = lambda f, a, b: (lambda t: t*t*(3-2*t))(float(np.clip((f-a)/(b-a), 0, 1)))
 pop = lambda f, a, n=5: (lambda t: 1+2.7*(t-1)**3+1.7*(t-1)**2 if t > 0 else 0.)(float(np.clip((f-a)/n, 0, 1)))                                     # grows past its size and settles
 mix = lambda a, b, w: tuple(p*(1-w)+q*w for p, q in zip(a, b))
@@ -10,14 +11,14 @@ def bone(n):
     r = importlib.import_module(n+'_moves').animate(); return lambda slot, f, b, off=(0,0,0): tuple(r.tip(slot, f, b, off)*10)
 def sammy():
     at = bone('sammy'); mouth = lambda f: at('up_special', f, 'jaw', BITE)
-    def ball(f):
-        if f <= 4: p = mouth(f)
-        elif f < 23: t = (f-4)/19; far = (10+4*S(t/2), 30, 0); p = mix(mix(mouth(4), far, ease(f, 4, 12)), mouth(f), ease(f, 12, 23))
-        else: p = mouth(f)
-        return (*p, 0, 0, -23*f if f < 23 else 0, 1-ease(f, 40, 44))
+    def frisbee(f):
+        """Sails above him all the way up, until he has it by the rim."""
+        bite = np.array(mouth(f))+(1.9,.3,0); w = ease(f, 13, 23); sky = np.array((5+7*ease(f, 1, 12), 20+6*ease(f, 1, 11), 0)); p = sky*(1-w)+bite*w
+        turn = Ro.from_euler('zx', (12+4*w, 24*(1-w)), degrees=True)*Ro.from_euler('y', -34*min(f, 23), degrees=True); yaw, pitch, roll = turn.as_euler('YZX', degrees=True)
+        return (*map(float, p), float(pitch), float(yaw), float(roll), pop(f, 0, 5) if f < 40 else 1-ease(f, 40, 44))
     m = at('neutral_special', 15, 'jaw', BITE)
     return [dict(name='Rings', slot='neutral_special', frames=(14, 30), at=lambda f: (m[0]-1, m[1]+.6, 4, 4, 0, 0, 1), shader='waves', quad=(3.5, 3.5), left=True, set=dict(half_angle=.50)),
-            dict(name='Ball', slot='up_special', frames=(1, 44), at=ball, glb='ball', on_body=True),
+            dict(name='Frisbee', slot='up_special', frames=(1, 44), at=frisbee, glb='frisbee', on_body=True),
             dict(name='Bone', slot='forward_smash', frames=(1, 15), at=lambda f: (*at('forward_smash', f, 'jaw', (.52,-.04,0)), 0, 90, 0, pop(f, 0, 4)), glb='bone', on_body=True)], \
            [dict(name='bone', glb='bone', tumble=(0,0,-30), bursts=False)]
 BITE = (.47, -.03, 0)                                                                    # from the hinge of the jaw to between the front teeth
