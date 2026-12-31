@@ -4,10 +4,12 @@ extends RefCounted
 ##
 ## Room messages contain the players' network addresses and pass through public
 ## brokers that anyone can listen to. So the code never leaves the devices: the
-## topic, the encryption key and the authentication key are derived from it,
-## slowly enough that trying out all codes isn't worth it.
+## topic, the encryption key and the authentication key are derived from it, slowly.
+## Codes are short to be easy to pass on, so that only keeps out the curious.
 
-const LENGTH := 8
+const LENGTH := 6
+## No I and O, which look like digits.
+const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 const _STRETCH_BYTES := 1 << 22
 const _IV_SIZE := 16
@@ -23,7 +25,7 @@ var _mac_key: PackedByteArray
 
 ## [param p_code] as typed by a player. Check [method is_valid] first.
 func _init(p_code: String) -> void:
-	code = TextCode.clean(p_code)
+	code = clean(p_code)
 	var line := "animal-fight room %s\n" % code
 	var secret := line.repeat(_STRETCH_BYTES / line.length()).sha256_buffer()
 	topic = "animal-fight/" + _derive(secret, "topic").hex_encode().left(32)
@@ -32,17 +34,38 @@ func _init(p_code: String) -> void:
 
 
 static func generate() -> String:
-	return TextCode.encode(OS.get_entropy(LENGTH * 5 / 8))
+	var result := ""
+	while result.length() < LENGTH:
+		var byte := OS.get_entropy(1)[0]
+		# The rest would make some letters likelier than others.
+		if byte < 256 - 256 % LETTERS.length():
+			result += LETTERS[byte % LETTERS.length()]
+	return result
+
+
+## Upper case, and only the letters that codes are made of.
+static func clean(text: String) -> String:
+	var result := ""
+	for character in text.to_upper():
+		if LETTERS.contains(character):
+			result += character
+	return result
 
 
 static func is_valid(text: String) -> bool:
-	return TextCode.clean(text).length() == LENGTH
+	return clean(text).length() == LENGTH
 
 
-## The code in two groups, easier to read out: "7KQF-M2XA".
+## The code in two groups, easier to read out: "KTM-RWP".
 static func format(text: String) -> String:
-	var cleaned := TextCode.clean(text)
+	var cleaned := clean(text)
 	return cleaned.left(LENGTH / 2) + "-" + cleaned.substr(LENGTH / 2) if cleaned.length() > LENGTH / 2 else cleaned
+
+
+## The code in a pasted message, or else whatever could be the start of one.
+static func find(text: String) -> String:
+	var written := RegEx.create_from_string("(?i)\\b[%s]{3}-[%s]{3}\\b" % [LETTERS, LETTERS]).search(text)
+	return clean(written.get_string() if written else text).left(LENGTH)
 
 
 ## Encrypts and signs [param message] (AES-256-CBC, then HMAC-SHA256).

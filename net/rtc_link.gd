@@ -11,11 +11,6 @@ extends NetLink
 ## packets repeat the old ones, so sending more would only add delay.
 const _MAX_BUFFERED := 4096
 
-## Time between retries (ms). Chromium forgets an address after about 30 s and
-## takes any number of retries; libdatachannel tries each for 39.5 s.
-const _RETRY_WEB := 3000
-const _RETRY_NATIVE := 30000
-
 ## This side's description, growing as candidates are found. Null until ready.
 var local: ConnectionInfo
 ## Counts changes of [member local].
@@ -26,8 +21,6 @@ var _channel: WebRTCDataChannel
 var _remote: ConnectionInfo
 var _remote_added := 0
 var _early_candidates: PackedStringArray = []
-var _retry_at := 0
-var _retries := 0
 var _failed := false
 
 
@@ -54,49 +47,16 @@ func offer() -> void:
 
 ## Takes the other side's description. An offer makes this side answer
 ## ([member local] follows). Call it again when the other side sends more
-## candidates. [param hold_candidates] keeps from connecting yet: a guest whose
-## reply travels by chat calls [method keep_trying] once it has been made.
-func set_remote(info: ConnectionInfo, hold_candidates: bool = false) -> void:
+## candidates.
+func set_remote(info: ConnectionInfo) -> void:
 	if _failed:
 		return
 	if not _remote:
 		_failed = _peer.set_remote_description(info.type_name(), info.to_sdp()) != OK
 	_remote = info
-	if not hold_candidates:
-		while _remote_added < info.candidates.size():
-			_add_candidate(_remote_added)
-			_remote_added += 1
-
-
-## Tries the other side's addresses again now and then. A person may take minutes
-## to pass on the reply, but WebRTC gives up after a while, and routers only let
-## the other side's packets in if this side sent some lately.
-func keep_trying(now: int) -> void:
-	if not _remote or now < _retry_at:
-		return
-	var web := OS.has_feature("web")
-	_retry_at = now + (_RETRY_WEB if web else _RETRY_NATIVE)
-	if web or _remote_added == 0:
-		for i in _remote.candidates.size():
-			_add_candidate(i)
-		_remote_added = _remote.candidates.size()
-		return
-	# libdatachannel ignores a candidate it knows, so each retry gets a new
-	# foundation, and takes 20 in all, so only public addresses are repeated. An
-	# address nobody has (RFC 5737) keeps it waiting if there are none.
-	_retries += 1
-	var repeated := false
-	for i in _remote.candidates.size():
-		if _remote.candidates[i].kind == ConnectionInfo.PUBLIC:
-			_peer.add_ice_candidate("0", 0, _remote.candidate_line(i, _retries * 100 + i))
-			repeated = true
-	if not repeated:
-		_peer.add_ice_candidate("0", 0, "candidate:%d 1 udp 1 192.0.2.1 9 typ host" % (_retries * 100))
-
-
-## Whether no more candidates will be found.
-func is_gathered() -> bool:
-	return local != null and _peer.get_gathering_state() == WebRTCPeerConnection.GATHERING_STATE_COMPLETE
+	while _remote_added < info.candidates.size():
+		_peer.add_ice_candidate("0", 0, info.candidate_line(_remote_added))
+		_remote_added += 1
 
 
 func poll() -> void:
@@ -151,7 +111,3 @@ func _on_candidate(_media: String, _index: int, line: String) -> void:
 		_early_candidates.append(line)
 	elif local.add_candidate(line):
 		revision += 1
-
-
-func _add_candidate(index: int) -> void:
-	_peer.add_ice_candidate("0", 0, _remote.candidate_line(index))

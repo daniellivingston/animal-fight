@@ -76,8 +76,6 @@ var _closing_walls := ClosingWalls.new()
 ## Behind the versus card: the fight isn't on yet.
 var _loading := false
 var _results_shown := false
-## What the select screen showed before the online menu borrowed it: mode and page, or empty.
-var _borrowed_select: Array[int] = []
 
 @onready var _fighters_root: Node3D = %Fighters
 @onready var _camera: FightCamera = %FightCamera
@@ -119,7 +117,8 @@ func _ready() -> void:
 	_training_info.setup(self)
 	online.fingerprint = GameFingerprint.of(roster, stages)
 	online.start_round = _start_online_round
-	online.ended.connect(_on_online_ended)
+	for happened: Signal in [online.ended, online.interrupted]:
+		happened.connect(_on_online_stopped)
 	add_child(online)
 	_online_menu.setup(self)
 	_online_banner.setup(online)
@@ -143,7 +142,7 @@ func _ready() -> void:
 		start()
 		_online_menu.open_room_link()
 	elif _online_menu.open_room_link():
-		# Whoever comes for a room doesn't want to wait.
+		# The browser reloaded the page, and the other player is waiting.
 		_menu.open_inside(MainMenu.Entry.ONLINE)
 		refresh_menus()
 	else:
@@ -485,10 +484,10 @@ func open_select(page: SelectScreen.Page = SelectScreen.Page.FIGHTERS) -> void:
 	refresh_menus()
 
 
-## Chooses this player's fighter, or the stage and rules, for an online match. Then
-## it's back to where it was opened.
+## Chooses this player's fighter, or the host the stage and rules, for the next online
+## round. Then it's back to the room.
 func open_online_select(page: SelectScreen.Page) -> void:
-	_borrowed_select.assign([_select.mode, _select.page] if _select.visible else [])
+	online.withdraw_round()
 	_online_menu.close()
 	_results.visible = false
 	_select.open(SelectScreen.Mode.ONLINE_STAGE if page == SelectScreen.Page.STAGE else SelectScreen.Mode.ONLINE_FIGHTER, page, true)
@@ -503,8 +502,6 @@ func _on_select_confirmed() -> void:
 		return
 	save_settings()
 	_return_from_online_select()
-	if is_online():
-		rematch()
 
 
 func _on_select_cancelled() -> void:
@@ -515,15 +512,10 @@ func _on_select_cancelled() -> void:
 
 
 func _return_from_online_select() -> void:
-	if _borrowed_select.is_empty():
-		_select.close()
-	else:
-		_select.open(_borrowed_select[0] as SelectScreen.Mode, _borrowed_select[1] as SelectScreen.Page, true)
-	if is_online():
-		_results.visible = _results_shown
-		refresh_menus()
-	else:
-		open_online_menu()
+	_select.close()
+	_results.visible = _results_shown and is_online()
+	offer_match()
+	open_online_menu()
 
 
 ## Shows the results a moment after the end.
@@ -538,6 +530,8 @@ func _watch_end() -> void:
 		var tags: Array[String] = []
 		for i in fighters.size():
 			tags.append(_hud.tag(i))
+		if is_online():
+			_online_menu.close()
 		_results.open(simulation, tags, _stage_data.display_name)
 		Sounds.music(Sounds.Track.VICTORY)
 		refresh_menus()
@@ -588,8 +582,7 @@ func rematch() -> void:
 		refresh_menus()
 
 
-## From the results: another fighter or stage. Online, whoever wanted another round
-## has to say so again.
+## From the results: another fighter or stage. Online, both are chosen in the room.
 func change_choice(page: SelectScreen.Page) -> void:
 	if setup and setup.stop:
 		if page == SelectScreen.Page.FIGHTERS:
@@ -602,7 +595,7 @@ func change_choice(page: SelectScreen.Page) -> void:
 			open_journey()
 	elif is_online():
 		online.withdraw_round()
-		open_online_select(page)
+		open_online_menu()
 	else:
 		open_select(page)
 
@@ -611,8 +604,9 @@ func change_choice(page: SelectScreen.Page) -> void:
 
 #region Online
 
-## Puts this player's stage and rules into the online session, where they count if it hosts.
+## Tells the online session what this player has chosen. The stage and rules count if it hosts.
 func offer_match() -> void:
+	online.choose_character(slots[0].character)
 	if online.is_host or online.status == OnlineSession.Status.OFFLINE:
 		online.stage = stage_index
 		online.hazards = hazards
@@ -634,7 +628,6 @@ func _start_online_round(characters: Array[int], local_index: int) -> FightSimul
 		fighter.controller = NetController.new()
 	_begin(online.rules)
 	_camera.setup(stage, fighters)
-	_borrowed_select.clear()
 	if _title:
 		_title.queue_free()
 		_title = null
@@ -643,6 +636,7 @@ func _start_online_round(characters: Array[int], local_index: int) -> FightSimul
 	_select.close()
 	_results.close()
 	_pause_menu.close()
+	_online_menu.close()
 	_loading = false
 	_versus.cover(fighters[0].data, fighters[1].data, _place_line(online.stage, online.rules))
 	# Short: the other player isn't waiting for it.
@@ -652,11 +646,27 @@ func _start_online_round(characters: Array[int], local_index: int) -> FightSimul
 	return simulation
 
 
-## Back to the select screen, unless this player was still fighting a CPU.
-func _on_online_ended(_reason: String) -> void:
-	if not fighters.is_empty() and fighters[0].controller is NetController:
+## Away from an online fight, if there was one. The online menu opens on top.
+func _on_online_stopped(_reason: String) -> void:
+	if not fighters.is_empty() and fighters[0].controller is NetController and not _menu.is_open():
 		_versus.dismiss()
-		open_select()
+		_results.close()
+		_select.close()
+		_results_shown = false
+		_menu.open_inside(MainMenu.Entry.ONLINE)
+	elif is_choosing() and online.status == OnlineSession.Status.OFFLINE:
+		_select.close()
+	refresh_menus()
+
+
+## Whether this player is on the select screen for the next online round.
+func is_choosing() -> bool:
+	return _select.visible and _select.mode > SelectScreen.Mode.TRAINING
+
+
+## Whether the results of a fight are due, also while something else is on top of them.
+func has_results() -> bool:
+	return _results_shown
 
 
 func _tick_online() -> void:
@@ -708,19 +718,10 @@ func _open_menu() -> void:
 		_pause_menu.open()
 
 
-## From the main menu or the select screen.
+## From the main menu, the results or the select screen.
 func open_online_menu() -> void:
 	_pause_menu.close()
 	_online_menu.open()
-
-
-## While a room is open, there's time for a fight against a CPU.
-func play_while_waiting() -> void:
-	_online_menu.close()
-	if _menu.is_open():
-		training = false
-		_menu.fade()
-		open_select()
 
 
 static func toggle_fullscreen() -> void:

@@ -128,6 +128,7 @@ class SessionPair extends RefCounted:
 	## Per device: rounds started and why matches ended.
 	var rounds := [0, 0]
 	var ends: Array[String] = ["-", "-"]
+	var interruptions: Array[Array] = [[], []]
 
 	func _init(p_tree: SceneTree, make_simulation: Callable) -> void:
 		tree = p_tree
@@ -138,6 +139,7 @@ class SessionPair extends RefCounted:
 				rounds[i] += 1
 				return make_simulation.call(i)
 			session.ended.connect(func(reason: String) -> void: ends[i] = reason)
+			session.interrupted.connect(func(reason: String) -> void: interruptions[i].append(reason))
 			sessions.append(session)
 			tree.root.add_child(session)
 
@@ -3939,7 +3941,7 @@ func _visited_states(fighter: Fighter, frames: int) -> PackedStringArray:
 #region Online play
 
 ## Packing keeps what the gameplay thresholds see, and packing twice changes nothing.
-## From a room code to a fight, through a new round, a sleeping device, a guest
+## From a room code to a fight, through a new round, a sleeping device, players
 ## that restarted the game, and leaving. Needs WebRTC (tools/get_webrtc_native.sh).
 func _test_online_session() -> void:
 	if not RtcLink.is_supported():
@@ -3964,7 +3966,19 @@ func _test_online_session() -> void:
 	host.rules = MatchRules.new(4, 0)
 	var code := host.host_room(3)
 	guest.join_room(code.to_lower(), 5)
-	_check(await pair.run_until(func() -> bool: return pair.frames() > 60, 10.0), "a room code starts a fight")
+	_check(await pair.run_until(func() -> bool: return pair.both(OnlineSession.Status.ROOM), 10.0), "a code leads both into the room")
+	await pair.run_until(func() -> bool: return false, 0.5)
+	_check(pair.rounds == [0, 0] and host.other_character == 5 and guest.other_character == 3, "where they see each other's choices")
+	_check(guest.stage == 1 and not guest.hazards and guest.rules.stocks == 4, "and the guest the host's stage and rules")
+	host.stage = 2
+	guest.choose_character(6)
+	_check(await pair.run_until(func() -> bool: return host.other_character == 6 and guest.stage == 2, 5.0), "also when they change")
+	host.stage = 1
+	guest.request_round(5)
+	await pair.run_until(func() -> bool: return false, 0.5)
+	_check(pair.rounds == [0, 0] and host.other_wants_round(), "one player who is ready isn't enough")
+	host.request_round(3)
+	_check(await pair.run_until(func() -> bool: return pair.frames() > 60, 10.0), "the fight starts when both are")
 	_check(host.characters == [3, 5] and guest.characters == [3, 5], "both know both characters")
 	_check(guest.stage == 1 and not guest.hazards, "the guest plays on the host's stage, without hazards")
 	_check(guest.rules.stocks == 4 and guest.rules.minutes == 0, "by the host's rules")
@@ -4012,18 +4026,36 @@ func _test_online_session() -> void:
 	guest._link.close()
 	guest._link = null
 	guest.join_room(code, 2)
-	_check(await pair.run_until(func() -> bool: return pair.frames() > 30 and pair.rounds == [4, 4], 15.0), "a guest that restarted gets back in: %s" % str(pair.rounds))
+	_check(await pair.run_until(func() -> bool: return pair.both(OnlineSession.Status.ROOM), 15.0), "a guest that restarted gets back into the room")
+	_check(pair.interruptions == [[OnlineSession.REASON_RESTARTED], []], "and the host hears why the fight is over: %s" % str(pair.interruptions))
+	host.request_round(1)
+	guest.request_round(2)
+	_check(await pair.run_until(func() -> bool: return pair.frames() > 30 and pair.rounds == [4, 4], 10.0), "for another fight: %s" % str(pair.rounds))
 	# The same happens to the host.
 	host._link.close()
 	host._link = null
 	_check(host.host_room(6, code) == code, "the host can open the same room again")
-	_check(await pair.run_until(func() -> bool: return pair.frames() > 30 and pair.rounds == [5, 5], 20.0), "a host that restarted gets its guest back: %s" % str(pair.rounds))
+	_check(await pair.run_until(func() -> bool: return pair.both(OnlineSession.Status.ROOM), 20.0), "a host that restarted gets its guest back")
+	host.request_round(6)
+	guest.request_round(2)
+	_check(await pair.run_until(func() -> bool: return pair.frames() > 30 and pair.rounds == [5, 5], 10.0), "for another fight: %s" % str(pair.rounds))
 	_check(host.characters == [6, 2] and guest.characters == [6, 2], "both know the characters")
 
 	pair.ends = ["-", "-"]
+	pair.interruptions[0].clear()
 	guest.leave()
-	_check(await pair.run_until(func() -> bool: return pair.ends[0] != "-", 5.0), "leaving ends the match")
-	_check(pair.ends == [OnlineSession.REASON_LEFT, ""], "and the other player hears why: %s" % str(pair.ends))
+	_check(await pair.run_until(func() -> bool: return host.status == OnlineSession.Status.WAITING, 5.0), "when the guest leaves, the room stays open")
+	_check(pair.ends == ["-", ""] and pair.interruptions[0] == [OnlineSession.REASON_LEFT] and host.rollback == null, "and the host hears why the fight is over")
+	guest.join_room(code, 4)
+	_check(await pair.run_until(func() -> bool: return pair.both(OnlineSession.Status.ROOM), 15.0), "somebody else can come")
+	# In the room, a phone sleeps for four seconds.
+	await pair.run_until(func() -> bool: return false, 4.0, [1])
+	_check(host.status == OnlineSession.Status.WAITING, "the host notices that the guest isn't there")
+	_check(await pair.run_until(func() -> bool: return pair.both(OnlineSession.Status.ROOM), 20.0), "but they find each other again")
+	pair.ends = ["-", "-"]
+	host.leave()
+	_check(await pair.run_until(func() -> bool: return pair.ends[1] != "-", 5.0), "when the host leaves, the room closes")
+	_check(pair.ends == ["", OnlineSession.REASON_CLOSED], "and the guest hears why: %s" % str(pair.ends))
 
 	# Two versions of the game.
 	guest.fingerprint = 1
@@ -4032,19 +4064,6 @@ func _test_online_session() -> void:
 	_check(await pair.run_until(func() -> bool: return not pair.ends.has("-"), 10.0), "different versions don't play")
 	_check(pair.ends == [OnlineSession.REASON_VERSION, OnlineSession.REASON_VERSION], "and say so: %s" % str(pair.ends))
 	guest.fingerprint = 0
-
-	# Without any server.
-	pair.broker.stop()
-	host.host_by_invite(4)
-	_check(await pair.run_until(func() -> bool: return not host.get_code().is_empty(), 8.0), "makes an invite code")
-	_check(not guest.join_by_invite("nonsense", 8), "refuses other text")
-	_check(not guest.join_by_invite(host.get_code().left(-5), 8), "refuses half a code")
-	_check(guest.join_by_invite(host.get_code(), 8), "takes the invite code")
-	_check(await pair.run_until(func() -> bool: return not guest.get_code().is_empty(), 8.0), "makes a reply code")
-	_check(not host.accept_reply(host.get_code()), "the host refuses its own code")
-	_check(host.accept_reply(guest.get_code()), "takes the reply code")
-	_check(await pair.run_until(func() -> bool: return pair.frames() > 60, 10.0), "invite codes start a fight")
-	_check(host.characters == [4, 8] and guest.characters == [4, 8], "both know both characters")
 	pair.close()
 	for i in 20:
 		await physics_frame
@@ -4053,7 +4072,7 @@ func _test_online_session() -> void:
 
 
 ## Descriptions as Chromium, Firefox and webrtc-native make them survive being
-## turned into a code and back.
+## turned into a few bytes and back.
 func _test_connection_codes() -> void:
 	var print_bytes := PackedByteArray(range(100, 132))
 	var pairs: PackedStringArray = []
@@ -4080,11 +4099,9 @@ func _test_connection_codes() -> void:
 			_check(info.add_candidate(line), "usable candidate: " + line)
 		for line in skipped:
 			_check(not info.add_candidate(line), "candidate to skip: " + line)
-		var text := info.to_text()
-		_check(text.length() < 220, "a code is short (%d characters)" % text.length())
-		# Chats break lines and people add spaces.
-		var copy := ConnectionInfo.from_text(" " + text.to_lower().insert(20, "\n").insert(50, " ") + "\n")
-		_check(copy != null, "a pasted code can be read")
+		_check(info.to_bytes().size() < 130, "a description is short (%d bytes)" % info.to_bytes().size())
+		var copy := ConnectionInfo.from_bytes(info.to_bytes())
+		_check(copy != null, "it can be read")
 		if not copy:
 			continue
 		_check(not copy.is_offer and copy.type_name() == "answer", "keeps the type")
@@ -4094,10 +4111,7 @@ func _test_connection_codes() -> void:
 		_check(copy.candidate_line(0).contains(" 0ac8b42e-6f1f-4d5a-9c57-1c6e6a0c9b11.local 51234 typ host"), "mDNS name: " + copy.candidate_line(0))
 		_check(copy.candidate_line(1).contains(" 203.0.113.77 61000 typ srflx raddr "), "IPv4: " + copy.candidate_line(1))
 		_check(copy.candidate_line(2).contains(" 2001:db8:0:0:8:800:200c:417a 50001 typ host"), "IPv6: " + copy.candidate_line(2))
-		_check(ConnectionInfo.from_text(text.left(-3)) == null, "refuses half a code")
-		_check(ConnectionInfo.from_text(text.left(30) + text.substr(31)) == null, "refuses a code with a missing letter")
-	for text: String in ["", "hello", "7KQF-M2XA", "https://example.com/#room=7KQFM2XA"]:
-		_check(ConnectionInfo.from_text(text) == null, "not a connection code: " + text)
+		_check(ConnectionInfo.from_bytes(info.to_bytes().slice(0, -3)) == null, "refuses half of it")
 	# Whatever arrives from outside may be refused but must not break.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
@@ -4116,12 +4130,14 @@ func _test_room_codes() -> void:
 	var code := RoomCode.generate()
 	_check(code.length() == RoomCode.LENGTH and RoomCode.is_valid(code), "makes a valid code: " + code)
 	_check(RoomCode.generate() != code, "codes differ")
-	_check(RoomCode.format("7kqfm2xa") == "7KQF-M2XA", "formats codes")
-	var room := RoomCode.new("7KQF-M2X0")
-	var same := RoomCode.new(" 7kqf m2xo")
-	var other := RoomCode.new("7KQF-M2X1")
+	_check(RoomCode.format("ktmrwp") == "KTM-RWP" and RoomCode.format("kt") == "KT", "formats codes")
+	_check(not RoomCode.is_valid("KTM-RW") and not RoomCode.is_valid("KTM-RW1") and not RoomCode.is_valid("KTM-RWPA"), "six letters, no digits")
+	_check(RoomCode.find("Join me! The code is ktm-rwp, hurry") == "KTMRWP" and RoomCode.find(" ktm rwp\n") == "KTMRWP", "finds the code in a message")
+	var room := RoomCode.new("KTM-RWP")
+	var same := RoomCode.new(" ktm rwp")
+	var other := RoomCode.new("KTM-RWQ")
 	_check(room.topic == same.topic and room.topic != other.topic, "however it's typed, a code is the same room")
-	_check(not room.topic.contains("7KQF"), "the topic doesn't tell the code")
+	_check(not room.topic.contains("KTM"), "the topic doesn't tell the code")
 	for size in [0, 1, 15, 16, 17, 300]:
 		var message := PackedByteArray()
 		message.resize(size)

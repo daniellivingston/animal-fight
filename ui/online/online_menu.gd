@@ -1,42 +1,53 @@
 class_name OnlineMenu
 extends CanvasLayer
-## Everything to start and run an online match: open or join a room by its code, or
-## swap invite codes when no room server can be reached. The fighter, stage and rules
-## are chosen on the select screen. During a match it offers leaving, without pausing
-## (the other player's fight goes on). The page shown follows [member OnlineSession.status].
+## Everything around an online fight. Two ways in: host a room, or join one by its
+## code. Both lead to the room ([RoomView]), where each player chooses an animal, the
+## host also the stage and the rules, and the fight starts when both are ready. During
+## a fight it offers leaving, without pausing (the other player's fight goes on).
+##
+## What it shows follows from [member OnlineSession.status].
 
-## Pages while offline. The others follow from the session's status.
-enum _Page { HOME, JOIN, INVITE }
+enum View { NONE, HOME, JOIN, ROOM, FIGHT }
 
-const _WIDTH := 620.0
-const _HINT := Look.SAND
-const _ALERT := Look.AMBER
-const _UNREACHABLE := "No room server answers. Check your connection, or use invite codes instead."
-const _BLOCKED := "You found each other, but the direct connection keeps failing. Some mobile networks block it: try Wi-Fi on one of the devices."
+const _UNSUPPORTED := "This build can't connect to other players: it was made without the WebRTC extension (tools/get_webrtc_native.sh). The Web version can."
+const _UNREACHABLE := "Can't look for the room. Check your internet connection."
+## Seconds until a room that isn't found is worth a word. The search goes on: the
+## host's phone may be asleep while they send the code.
+const _PATIENCE := 10.0
+const _MARGIN := 24
 
 var _match: Match
 var _online: OnlineSession
-var _page := _Page.HOME
-## Why the last match ended or an entry was refused.
+var _view := View.NONE
+## Whether somebody who isn't in a room is about to enter a code.
+var _joining := false
+## Why the last match ended, or what happened to the other player.
 var _message := ""
-var _was_playing := false
-## What the shown page was built for.
-var _built: Array = []
+## Whether this player has been in the room they're looking for.
+var _was_inside := false
+var _searched := 0.0
+var _input_device := MenuInput.new(1)
 
-var _content := VBoxContainer.new()
-var _hint: Label
-var _choice_rows: Array[BoxContainer] = []
-var _entries: Array[BoxContainer] = []
+var _shade := ColorRect.new()
+var _backdrop := PaintBackdrop.new()
+var _body := MarginContainer.new()
+var _back: Button
+var _heading: Label
+var _home := VBoxContainer.new()
+var _doors := BoxContainer.new()
+var _host_button: SlantButton
+var _join_button: SlantButton
+var _notice: Label
+var _entry := CodeEntry.new()
+var _room: RoomView
+var _fight := VBoxContainer.new()
+var _resume: Button
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 30
 	visible = false
-	get_viewport().size_changed.connect(_layout)
-	_layout()
-	_content.add_theme_constant_override(&"separation", 14)
-	MenuPanel.add_to(self).add_child(_content)
 
 
 func setup(match_node: Match) -> void:
@@ -44,388 +55,385 @@ func setup(match_node: Match) -> void:
 	_online = match_node.online
 	_online.status_changed.connect(_on_status_changed)
 	_online.ended.connect(_on_ended)
+	_online.interrupted.connect(_on_interrupted)
+	_build()
 
 
-## Opens the page for the current status.
 func open() -> void:
 	if visible:
 		return
 	visible = true
 	_match.refresh_menus()
-	_built = []
+	_show_view()
 
 
 func close() -> void:
+	if not visible:
+		return
 	visible = false
-	_match.refresh_menus()
+	_view = View.NONE
 	_message = ""
+	_match.refresh_menus()
 
 
-## Goes to the room in the page's address: from a shared link, or because the
-## browser reloaded the page during a match.
+## Goes back to the room in the page's address, after the browser reloaded the page.
 ## Returns whether there is one.
 func open_room_link() -> bool:
 	var code := WebPage.room_code()
 	if not RoomCode.is_valid(code) or not RtcLink.is_supported():
 		return false
 	if WebPage.hosted_room():
-		_match.offer_match()
-		_online.host_room(_fighter(), code)
+		_host(code)
 	else:
-		_page = _Page.JOIN
+		_joining = true
+		_entry.code = RoomCode.clean(code)
+		_join(code)
 	open()
 	return true
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed(InputActions.PAUSE) or event.is_action_pressed(&"ui_cancel")):
-		Sounds.back()
-		close()
-		get_viewport().set_input_as_handled()
-
-
-func _process(_delta: float) -> void:
-	if not visible:
-		return
-	# Codes appear a moment after their page.
-	var wanted := [_online.status, _page, _online.get_code(), _message]
-	if wanted != _built:
-		_built = wanted
-		_build()
-	if _hint:
-		_hint.text = _UNREACHABLE if _online.is_room_unreachable() else _BLOCKED if _online.failed_attempts >= 2 else ""
-		_hint.visible = not _hint.text.is_empty()
+## What there is to show now.
+func _wanted_view() -> View:
+	if _online.rollback and not _match.has_results():
+		return View.FIGHT
+	if _online.rollback or _online.status == OnlineSession.Status.ROOM or _online.is_host and _online.status != OnlineSession.Status.OFFLINE:
+		return View.ROOM
+	if _joining or _online.status != OnlineSession.Status.OFFLINE:
+		return View.JOIN
+	return View.HOME
 
 
 func _on_status_changed() -> void:
-	var playing := _online.rollback != null
-	if playing and not _was_playing:
-		close()
-	_was_playing = playing
+	_searched = 0.0
+	if _online.status == OnlineSession.Status.ROOM:
+		_was_inside = true
+		_message = ""
+		Sounds.confirm()
 	if not _online.room_code.is_empty():
 		WebPage.remember_room(_online.room_code, _online.is_host)
 
 
 func _on_ended(reason: String) -> void:
 	WebPage.remember_room("", false)
-	_was_playing = false
-	_page = _Page.HOME
+	# Somebody who never got in may have mistyped the code.
+	_joining = _joining and not _was_inside
 	_message = reason
-	if not reason.is_empty():
+	open()
+
+
+func _on_interrupted(reason: String) -> void:
+	# In the middle of choosing an animal, the room can wait.
+	_message = reason
+	if not _match.is_choosing():
 		open()
-	_match.refresh_menus()
 
 
-#region Pages
-
-func _build() -> void:
-	for child in _content.get_children():
-		child.queue_free()
-	_hint = null
-	_choice_rows.clear()
-	_entries.clear()
-	match _online.status:
-		OnlineSession.Status.OFFLINE:
-			match _page:
-				_Page.JOIN:
-					_build_join()
-				_Page.INVITE:
-					_build_invite()
-				_:
-					_build_home()
-		OnlineSession.Status.WAITING:
-			_build_room()
-		OnlineSession.Status.EXCHANGING:
-			_build_exchange()
-		OnlineSession.Status.PLAYING, OnlineSession.Status.RECONNECTING:
-			_build_match()
-		_:
-			_build_progress()
-	_layout()
-
-
-func _build_home() -> void:
-	_add_title("Play online")
-	_add_message()
-	if not RtcLink.is_supported():
-		_add_text("This build can't connect to other players: it was made without the WebRTC extension (tools/get_webrtc_native.sh). The Web version can.", _ALERT)
-		_focus(_add_buttons([["Back", close]]))
+func _process(delta: float) -> void:
+	if not visible:
 		return
-	_add_choice("Your fighter", _match.roster[_fighter()].head, _match.roster[_fighter()].display_name, SelectScreen.Page.FIGHTERS)
-	_add_choice("If you host", _match.stages[_match.stage_index].picture, "%s\n%s" % [_match.stages[_match.stage_index].display_name,
-			_match.rules.summary()], SelectScreen.Page.STAGE)
-	_focus(_add_buttons([["Open a room", _host_room], ["Join a room", _open_page.bind(_Page.JOIN)]]))
-	_add_text("Share the room's code or link with one other player. The fight runs directly between your two devices, so they learn each other's network address.")
-	_add_buttons([["Use invite codes", _open_page.bind(_Page.INVITE)], ["Back", close]])
-
-
-func _build_join() -> void:
-	_add_title("Join a room")
-	_add_message()
-	var linked := WebPage.room_code()
-	if RoomCode.is_valid(linked):
-		_add_code(RoomCode.format(linked))
-		_focus(_add_buttons([["Join", _join_room.bind(linked)], ["Other room", func() -> void:
-			WebPage.remember_room("", false)
-			_built = []], ["Back", _leave_link]]))
-		return
-	var field := _add_entry("Room code", "Enter the 8 letters and digits", _join_room, "Join")
-	if field:
-		field.grab_focus.call_deferred()
-	_add_buttons([["Back", _open_page.bind(_Page.HOME)]])
-
-
-func _build_invite() -> void:
-	_add_title("Invite codes")
-	_add_message()
-	_add_text("Works without a room server. One player makes an invite code and sends it in any chat, the other answers with a reply code. Keep the game open while you wait.")
-	_focus(_add_buttons([["Make an invite code", _host_by_invite]]))
-	_add_entry("Got one?", "Paste the invite code", _join_by_invite, "Use invite code")
-	_add_buttons([["Back", _open_page.bind(_Page.HOME)]])
-
-
-func _build_room() -> void:
-	_add_title("Your room")
-	_add_code(RoomCode.format(_online.room_code))
-	_add_text("Waiting for the other player. The fight starts as soon as they join; until then you can fight a CPU.")
-	var link := WebPage.room_link(_online.room_code)
-	var buttons: Array[Array] = [["Copy link", _copy.bind(link)] if not link.is_empty() \
-			else ["Copy code", _copy.bind(RoomCode.format(_online.room_code))]]
-	if WebPage.can_share():
-		buttons.push_front(["Share", WebPage.share.bind("Fight me in Animal Fight 2: " + link)])
-	_focus(_add_buttons(buttons))
-	_add_hint()
-	_add_buttons([["Play while waiting", _match.play_while_waiting], ["Close room", _online.leave]])
-
-
-func _build_exchange() -> void:
-	var code := _online.get_code()
-	_add_title("Your invite code" if _online.is_host else "Your reply code")
-	_add_message()
-	if code.is_empty():
-		_add_text("Making the code…")
-	else:
-		_add_code(code, 16)
-		_add_text("1. Send this code to the other player." if _online.is_host
-				else "Send this code back. The fight starts when the other player has entered it.")
-		var name := "invite" if _online.is_host else "reply"
-		var buttons: Array[Array] = [["Copy %s code" % name, _copy.bind(code)]]
-		if WebPage.can_share():
-			buttons.push_front(["Share", WebPage.share.bind(code)])
-		_focus(_add_buttons(buttons))
-		if _online.is_host:
-			_add_entry("2. Their reply", "Paste the reply code", _accept_reply, "Connect")
-	_add_buttons([["Cancel", _online.leave]])
-
-
-func _build_progress() -> void:
-	var searching := _online.status == OnlineSession.Status.SEARCHING
-	_add_title("Looking for the room…" if searching else "Connecting…")
-	if searching:
-		_add_code(RoomCode.format(_online.room_code))
-		_add_text("The other player has to have the room open.")
-	_add_hint()
-	_focus(_add_buttons([["Cancel", _online.leave]]))
-
-
-func _build_match() -> void:
-	_add_title("Online match")
-	_add_text("The fight goes on while this menu is open.")
-	_focus(_add_buttons([["Resume", close], ["Leave match", _online.leave]]))
-
-#endregion
+	if _wanted_view() != _view:
+		_show_view()
+	match _view:
+		View.HOME:
+			_notice.text = _message if RtcLink.is_supported() else _UNSUPPORTED
+			_notice.visible = not _notice.text.is_empty()
+		View.JOIN:
+			_searched += delta
+			_refresh_join()
+		View.ROOM:
+			if _room.refresh(_message, _backdrop, delta):
+				_wake()
+	_move_focus(delta)
 
 
 #region Actions
 
-func _open_page(page: _Page) -> void:
-	_page = page
+func _host(code: String = "") -> void:
 	_message = ""
+	_was_inside = false
+	_joining = false
+	_online.host_room(_match.slots[0].character, code)
+	_match.offer_match()
 
 
-func _leave_link() -> void:
-	WebPage.remember_room("", false)
-	_open_page(_Page.HOME)
-
-
-## This player's fighter, an index in the roster.
-func _fighter() -> int:
-	return _match.slots[0].character
-
-
-func _host_room() -> void:
+func _join(code: String) -> void:
 	_message = ""
-	_match.offer_match()
-	_online.host_room(_fighter())
+	_was_inside = false
+	_online.join_room(code, _match.slots[0].character)
 
 
-func _host_by_invite() -> void:
-	_match.offer_match()
-	_online.host_by_invite(_fighter())
+func _start_joining() -> void:
+	_message = ""
+	_joining = true
+	_entry.code = ""
 
 
-func _join_room(code: String) -> void:
-	if RoomCode.is_valid(code):
-		_message = ""
-		_online.join_room(code, _fighter())
-	else:
-		_message = "A room code has 8 letters and digits. \"%s\" isn't one." % code.left(20)
+func _toggle_ready() -> void:
+	if _online.wants_round:
+		_online.withdraw_round()
+	elif _room.is_full():
+		_match.offer_match()
+		_online.request_round(_match.slots[0].character)
 
 
-func _join_by_invite(code: String) -> void:
-	_message = "" if _online.join_by_invite(code, _fighter()) \
-			else "That isn't a complete invite code. Copy all of it and try again."
+## The button in the corner.
+func _go_back() -> void:
+	match _view:
+		View.JOIN:
+			if _online.status == OnlineSession.Status.OFFLINE:
+				_joining = false
+				_message = ""
+			else:
+				_joining = not _was_inside
+				_online.leave()
+		View.ROOM:
+			_online.leave()
+		_:
+			close()
 
 
-func _accept_reply(code: String) -> void:
-	_message = "" if _online.accept_reply(code) \
-			else "That isn't a complete reply code. Copy all of it and try again."
-
-
-func _copy(text: String) -> void:
-	if WebPage.is_web():
-		WebPage.copy(text)
-	else:
-		DisplayServer.clipboard_set(text)
+## Special or Escape. Nobody should drop out of a room by accident.
+func _step_back(event: InputEvent) -> void:
+	Sounds.back()
+	if _view == View.JOIN and not event is InputEventKey and _entry.erase():
+		return
+	if _view == View.ROOM:
+		if _online.wants_round:
+			_online.withdraw_round()
+			return
+		if not _back.has_focus():
+			_back.grab_focus()
+			return
+	_go_back()
 
 #endregion
 
 
-#region Building blocks
+#region Input
 
-func _add_title(text: String) -> void:
-	_content.add_child(Look.title(text, 44))
-
-
-func _add_text(text: String, color: Color = _HINT) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override(&"font_size", 19)
-	label.add_theme_color_override(&"font_color", color)
-	_content.add_child(label)
-	return label
-
-
-func _add_message() -> void:
-	if not _message.is_empty():
-		_add_text(_message, _ALERT)
-
-
-## A line about connection problems, shown while there are any.
-func _add_hint() -> void:
-	_hint = _add_text("", _ALERT)
-	_hint.visible = false
-
-
-func _add_code(code: String, font_size: int = 60) -> void:
-	# The plain font: in a code, 0 and O or 1 and l must not look alike.
-	var label := Look.body(code, font_size)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	_content.add_child(label)
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	var key := event as InputEventKey
+	if key and _view == View.JOIN and _type(key):
+		get_viewport().set_input_as_handled()
+		return
+	if not MenuInput.is_control(event) and not event.is_action(InputActions.PAUSE):
+		return
+	get_viewport().set_input_as_handled()
+	if event.is_action_pressed(InputActions.PAUSE):
+		_step_back(event)
+		return
+	match _input_device.press(event):
+		MenuInput.Press.CHOOSE:
+			var focused := get_viewport().gui_get_focus_owner() as Button
+			if focused and focused.is_visible_in_tree():
+				if not focused.disabled:
+					focused.pressed.emit()
+			else:
+				_first().grab_focus()
+		MenuInput.Press.BACK:
+			_step_back(event)
 
 
-## What's chosen, with a picture, and a button that opens the select screen's [param page].
-func _add_choice(title: String, picture: Texture2D, text: String, page: SelectScreen.Page) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 16)
-	var label := Look.body(title, 19, _HINT)
-	label.custom_minimum_size.x = 120.0
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var description := BoxContainer.new()
-	description.add_theme_constant_override(&"separation", 6)
-	description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_choice_rows.append(description)
-	description.add_child(label)
-	var tint := _match.roster[_fighter()].color if page == SelectScreen.Page.FIGHTERS else Color.WHITE
-	var tile := TilePicture.new(picture, tint, 12.0)
-	tile.custom_minimum_size = Vector2(72.0 * picture.get_width() / picture.get_height(), 72.0)
-	var holder := HBoxContainer.new()
-	holder.custom_minimum_size.x = 128.0
-	holder.add_child(tile)
-	row.add_child(holder)
-	var chosen := Look.title(text, 24)
-	chosen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chosen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	chosen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.add_child(chosen)
-	row.add_child(description)
-	row.add_child(Look.button("Change", _match.open_online_select.bind(page)))
-	_content.add_child(row)
+## Letters belong to the code here, also those that fight. Returns whether
+## [param key] was for it.
+func _type(key: InputEventKey) -> bool:
+	if key.is_command_or_control_pressed():
+		if key.pressed and not key.echo and key.keycode == KEY_V:
+			_paste_soon()
+		return key.keycode == KEY_V
+	if key.keycode == KEY_BACKSPACE:
+		if key.pressed:
+			_entry.erase()
+		return true
+	if key.keycode == KEY_SPACE or key.keycode >= KEY_A and key.keycode <= KEY_Z:
+		if key.pressed and not key.echo:
+			_entry.type(OS.get_keycode_string(key.keycode) if key.keycode != KEY_SPACE else "")
+		# Or W, A, S and D would also move the focus.
+		_input_device.reset(true)
+		return true
+	return false
 
 
-## A row of buttons from [text, action] pairs. Returns the first.
-func _add_buttons(buttons: Array[Array]) -> Button:
-	var row := BoxContainer.new()
-	_entries.append(row)
-	row.add_theme_constant_override(&"separation", 12)
-	_content.add_child(row)
-	for entry in buttons:
-		var button := Look.button(entry[0], entry[1])
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(button)
-	return row.get_child(0) as Button
-
-
-## A text field with a button that calls [param action] with the text. In the
-## browser, the game's fields get no keyboard on touch screens, and pasting gives
-## them the text of the time before. So there, pasting (or the button, while the
-## field is empty) opens a dialog of the browser, and touch screens get only the
-## button; returns null then.
-func _add_entry(title: String, placeholder: String, action: Callable, button_text: String) -> LineEdit:
-	var submit := func(text: String) -> void:
-		if not text.strip_edges().is_empty():
-			action.call(text)
-	var ask := func() -> void: submit.call(WebPage.prompt(placeholder + ":"))
-	if WebPage.is_web() and GameInput.device == GameInput.Device.TOUCH:
-		_add_buttons([["%s…" % button_text, ask]])
-		return null
-	var row := BoxContainer.new()
-	_entries.append(row)
-	row.add_theme_constant_override(&"separation", 12)
-	_content.add_child(row)
-	var label := Label.new()
-	label.text = title
-	row.add_child(label)
-	var field := LineEdit.new()
-	field.placeholder_text = placeholder
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	field.custom_minimum_size = Vector2(0.0, 56.0)
-	field.text_submitted.connect(submit)
-	row.add_child(field)
-	var button := Button.new()
-	button.text = button_text
-	button.pressed.connect(func() -> void:
-		if WebPage.is_web() and field.text.is_empty():
-			ask.call()
-		else:
-			submit.call(field.text))
+## In a browser, the text arrives a moment after the keys.
+func _paste_soon() -> void:
 	if WebPage.is_web():
-		field.gui_input.connect(func(event: InputEvent) -> void:
-			if event.is_action_pressed(&"ui_paste"):
-				field.accept_event()
-				ask.call())
-	row.add_child(button)
-	return field
+		await get_tree().create_timer(0.1).timeout
+	_entry.replace(DisplayServer.clipboard_get())
 
 
-func _layout() -> void:
+func _move_focus(delta: float) -> void:
+	var direction := _input_device.poll(delta)
+	if direction == Vector2i.ZERO:
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	if not focused or not focused.is_visible_in_tree():
+		_first().grab_focus()
+		return
+	var side: Side = SIDE_LEFT if direction.x < 0 else SIDE_RIGHT if direction.x > 0 else SIDE_TOP if direction.y < 0 else SIDE_BOTTOM
+	var next := focused.find_valid_focus_neighbor(side)
+	if next:
+		next.grab_focus()
+
+
+func _first() -> Control:
+	match _view:
+		View.HOME when RtcLink.is_supported():
+			return _host_button
+		View.JOIN when _entry.editable:
+			return _entry.first()
+		View.ROOM:
+			return _room.first()
+		View.FIGHT:
+			return _resume
+	return _back
+
+
+## Puts the focus where a keyboard or gamepad starts. Fingers need none.
+func _wake() -> void:
+	_input_device.reset(true)
+	if GameInput.device == GameInput.Device.TOUCH:
+		get_viewport().gui_release_focus()
+	else:
+		_first().grab_focus.call_deferred()
+
+#endregion
+
+
+#region Showing
+
+func _show_view() -> void:
+	_view = _wanted_view()
+	_home.visible = _view == View.HOME
+	_entry.visible = _view == View.JOIN
+	_room.visible = _view == View.ROOM
+	_backdrop.visible = _room.visible
+	_shade.visible = not _room.visible
+	_fight.visible = _view == View.FIGHT
+	_heading.text = ["", "Online PvP", "Join a room", "Room", "Online fight"][_view]
+	_back.text = "Leave" if _view == View.ROOM else "Back"
+	if _view == View.JOIN:
+		_refresh_join()
+	elif _view == View.ROOM:
+		_room.refresh(_message, _backdrop, 0.0)
+	_lay_out()
+	_wake()
+
+
+func _refresh_join() -> void:
+	var offline := _online.status == OnlineSession.Status.OFFLINE
+	if _entry.editable != offline:
+		_entry.editable = offline
+		_wake()
+	if offline:
+		_entry.show_status("Enter the code your opponent sent you" if _message.is_empty() else _message, not _message.is_empty())
+	elif _online.is_room_unreachable():
+		_entry.show_status(_UNREACHABLE, true)
+	elif _online.failed_attempts >= 2:
+		_entry.show_status(RoomView.BLOCKED, true)
+	elif _online.status == OnlineSession.Status.CONNECTING:
+		_entry.show_status("Found it! Connecting…", false)
+	elif _was_inside:
+		_entry.show_status("Lost the connection. Getting back to the room…", true)
+	elif _searched > _PATIENCE:
+		_entry.show_status("No room found yet. Check the code, and that your opponent still has the room open.", true)
+	else:
+		_entry.show_status("Looking for the room…", false)
+
+
+func _build() -> void:
+	_shade.color = Color(Look.INK, 0.72)
+	add_child(Look.fill(_shade))
+	add_child(_backdrop)
+	var safe := SafeArea.new()
+	add_child(safe)
+	var margins := MarginContainer.new()
+	for side: StringName in [&"margin_left", &"margin_right"]:
+		margins.add_theme_constant_override(side, _MARGIN)
+	for side: StringName in [&"margin_top", &"margin_bottom"]:
+		margins.add_theme_constant_override(side, 14)
+	safe.add_child(Look.fill(margins))
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override(&"separation", 10)
+	margins.add_child(rows)
+	var bar := HBoxContainer.new()
+	bar.custom_minimum_size.y = 58.0
+	bar.add_theme_constant_override(&"separation", 18)
+	rows.add_child(bar)
+	_back = Look.back_button(_go_back)
+	bar.add_child(_back)
+	_heading = Look.title("", 38, Look.CREAM, 12)
+	bar.add_child(_heading)
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rows.add_child(_body)
+
+	_build_home()
+	_entry.completed.connect(_join)
+	_room = RoomView.new(_match)
+	_room.ready_pressed.connect(_toggle_ready)
+	_room.fighter_pressed.connect(_match.open_online_select.bind(SelectScreen.Page.FIGHTERS))
+	_room.stage_pressed.connect(_match.open_online_select.bind(SelectScreen.Page.STAGE))
+	_build_fight()
+	for view: Control in [_home, _entry, _room, _fight]:
+		view.visible = false
+		_body.add_child(view)
+	get_viewport().size_changed.connect(_lay_out)
+	_lay_out()
+
+
+func _build_home() -> void:
+	_home.alignment = BoxContainer.ALIGNMENT_CENTER
+	_home.add_theme_constant_override(&"separation", 24)
+	_notice = Look.body("", 24, Look.AMBER)
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_home.add_child(_notice)
+	_doors.alignment = BoxContainer.ALIGNMENT_CENTER
+	_doors.add_theme_constant_override(&"separation", 12)
+	_home.add_child(_doors)
+	_host_button = _door("Host a room", "Get a code to send to a friend", _host, true)
+	_join_button = _door("Join a room", "Enter the code a friend sent you", _start_joining, false)
+
+
+func _door(title: String, text: String, action: Callable, primary: bool) -> SlantButton:
+	var button := SlantButton.new(SlantButton.Sign.NONE, action, primary, 52)
+	button.text = title
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		button.get_theme_stylebox(state).content_margin_bottom = 44.0
+	button.disabled = not RtcLink.is_supported()
+	var label := Look.title(text, 23, Color(Look.INK, 0.8) if primary else Look.SAND)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.offset_top = 26.0
+	_doors.add_child(button)
+	return button
+
+
+func _build_fight() -> void:
+	_fight.alignment = BoxContainer.ALIGNMENT_CENTER
+	_fight.add_theme_constant_override(&"separation", 16)
+	var text := Look.title("The fight goes on while this menu is open", 26, Look.SAND, 8)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fight.add_child(text)
+	_resume = Look.button("Resume", close, true, 32)
+	_fight.add_child(_resume)
+	_fight.add_child(Look.button("Leave fight", _online.leave))
+
+
+func _lay_out() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var portrait := screen.y > screen.x
-	_content.custom_minimum_size.x = 536.0 if portrait else _WIDTH
-	for row in _choice_rows:
-		row.vertical = portrait
-	for row in _entries:
-		row.vertical = portrait
-	for row in _content.get_children():
-		if row is BoxContainer:
-			for child in row.get_children():
-				if child is Button:
-					child.custom_minimum_size.y = 72.0 if portrait else 54.0
-
-
-func _focus(button: Button) -> void:
-	button.grab_focus.call_deferred()
+	_back.custom_minimum_size.y = 72.0 if portrait else 54.0
+	_doors.vertical = portrait
+	for door: Button in _doors.get_children():
+		door.custom_minimum_size = Vector2(540.0, 230.0) if portrait else Vector2(570.0, 280.0)
+	_entry.lay_out(portrait)
+	for button in _fight.get_children():
+		if button is Button:
+			button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			button.custom_minimum_size = Vector2(360.0, 84.0 if portrait else 66.0)
 
 #endregion

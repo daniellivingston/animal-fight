@@ -1,18 +1,21 @@
 class_name OnlineSession
 extends Node
 ## An online match against one other player, from finding each other to leaving:
-## opens the WebRTC connection (by room code or by exchanging invite codes),
-## agrees on characters and rounds, runs the [RollbackSession], and reconnects
-## when a phone changes networks.
+## meets in a room by its code, opens the WebRTC connection, agrees on characters
+## and rounds, runs the [RollbackSession], and reconnects when a phone changes
+## networks.
 ##
 ## The host is player 1: it starts the rounds, and its copy of the fight counts.
-## The first round starts by itself, another one when both players want it.
+## A round starts when both players want it. The room is the host's, and stays open
+## when the guest leaves.
 ## [Match] supplies [member start_round] and reads
 ## [member rollback]. docs/netcode.md has the message flow.
 
 signal status_changed
 ## The match is over. [param reason] is for the player, empty after leaving.
 signal ended(reason: String)
+## The fight can't go on, or the host's guest is gone, but the room is still open.
+signal interrupted(reason: String)
 
 enum Status {
 	OFFLINE,
@@ -20,16 +23,16 @@ enum Status {
 	WAITING,
 	## Guest: looking for the host of the room.
 	SEARCHING,
-	## Invite codes: waiting for the person to pass on a code.
-	EXCHANGING,
 	CONNECTING,
+	## Both players are here, and no round has started yet.
+	ROOM,
 	PLAYING,
 	## The connection broke; the fight is paused while a new one is made.
 	RECONNECTING,
 }
 
 ## Kinds of packets on the data channel besides [enum RollbackSession.Packet].
-enum Packet { HELLO = 3, START = 4, BYE = 5, READY = 6 }
+enum Packet { HELLO = 3, START = 4, BYE = 5 }
 ## Kinds of messages in the room (see [Rendezvous]).
 enum Message { JOIN = 1, OFFER = 2, ANSWER = 3, FULL = 4 }
 
@@ -38,6 +41,7 @@ enum Goodbye { NONE = 0, LEFT = 1, VERSION = 2 }
 
 const _MESSAGE_HEADER := 12
 const _TOKEN_SIZE := 8
+const _HELLO_SIZE := 16
 
 ## Times in milliseconds.
 const _RESEND_MESSAGE := 1500
@@ -46,18 +50,16 @@ const _ATTEMPT_TIMEOUT := 14000
 const _SILENCE := 3000
 const _HEALTHY := 500
 const _GIVE_UP := 60000
-const _GATHER_TIME := 4000
 const _GOODBYE_TIME := 250
 ## The other player's wish for a round counts this long after they last repeated it.
 const _WISH_TIME := 1200
-## Invite codes: how long the host tries after getting the reply.
-const _INVITE_TIMEOUT := 40000
 
 const REASON_VERSION := "You and the other player have different versions of the game. Reload or update it on both devices."
 const REASON_FULL := "This room already has two players."
 const REASON_LEFT := "The other player left."
+const REASON_CLOSED := "The host closed the room."
+const REASON_RESTARTED := "The other player had to restart the game."
 const REASON_LOST := "Lost the connection to the other player."
-const REASON_BLOCKED := "Couldn't connect. Some networks block direct connections: try Wi-Fi on one of the devices, then make new codes."
 
 ## Creates the fighters of a round: called with the characters (roster indexes,
 ## host first) and the local player's index, returns the [FightSimulation].
@@ -67,12 +69,14 @@ var fingerprint := 0
 
 var status := Status.OFFLINE
 var is_host := false
-## The room's code, or "" when connecting by invite codes.
+## The room's code, or "" while offline.
 var room_code := ""
 ## Roster indexes of both players' characters, host first.
 var characters: Array[int] = [0, 0]
+## What the other player has chosen for the next round.
+var other_character := 0
 ## The round's stage (index in [member Match.stages]), whether its hazard is on, and its
-## rules. The host's [member start_round] sets them; the guest gets them with the round.
+## rules. The host sets them; the guest hears them in the room and with the round.
 var stage := 0
 var hazards := true
 var rules := MatchRules.new()
@@ -106,19 +110,14 @@ var _goodbye_at := 0
 
 var _character := 0
 var _round := 0
-## Numbers the guest's requests for a round, and the last one the host answered.
-var _request := 0
-var _answered_request := -1
 ## When the other player last said that they want a round, or -1.
 var _wished_at := -1
-## The guest's character and request number that go with it (kept by the host).
-var _wished_character := 0
-var _wished_request := 0
 ## The guest plays the round the host started (kept by the host).
 var _round_confirmed := false
-## The host answered on this connection (kept by the guest). A host that had to
-## restart the game doesn't know about the round.
+## The other side has been heard on this connection. Somebody who had to restart the
+## game doesn't know about the round, which their id tells.
 var _greeted := false
+var _peer_id := 0
 
 
 func _ready() -> void:
@@ -145,68 +144,26 @@ func join_room(code: String, character: int) -> void:
 	_set_status(Status.SEARCHING)
 
 
-## Starts a match without any server but STUN: pass on [method get_code] to the
-## other player, then give their reply to [method accept_reply].
-func host_by_invite(character: int) -> void:
-	_reset(true, character)
-	_pending = RtcLink.new()
-	_pending.offer()
-	_attempt_at = _now()
-	_set_status(Status.EXCHANGING)
-
-
-## Joins with an invite code. Then pass [method get_code] back to the host.
-## Returns false if [param invite] isn't a complete invite code.
-func join_by_invite(invite: String, character: int) -> bool:
-	var info := ConnectionInfo.from_text(invite)
-	if not info or not info.is_offer:
-		return false
-	_reset(false, character)
-	_pending = RtcLink.new()
-	_pending.set_remote(info, true)
-	_attempt_at = _now()
-	_set_status(Status.EXCHANGING)
-	return true
-
-
-## The host got the guest's reply code. Returns false if it isn't one.
-func accept_reply(reply: String) -> bool:
-	var info := ConnectionInfo.from_text(reply)
-	if not info or info.is_offer or not _pending:
-		return false
-	_pending.set_remote(info)
-	_attempt_at = _now()
-	_set_status(Status.CONNECTING)
-	return true
-
-
-## The invite code (host) or reply code (guest) to pass on, or "" while it's
-## being made. Waits a moment to include every address of this device.
-func get_code() -> String:
-	if status != Status.EXCHANGING or not _pending or not _pending.local or _pending.local.candidates.is_empty():
-		return ""
-	if not _pending.is_gathered() and _now() - _attempt_at < _GATHER_TIME:
-		return ""
-	return _pending.local.to_text()
-
-
 ## This player wants a new round, with [param character]. It starts as soon as the
 ## other one wants it too.
 func request_round(character: int) -> void:
-	if not rollback:
+	if status == Status.OFFLINE:
 		return
 	_character = character
-	if not is_host and not wants_round:
-		_request = (_request + 1) & 0xff
 	wants_round = true
 	_packet_at = 0
 
 
 ## Takes the wish for a new round back, for example to choose another fighter first.
 func withdraw_round() -> void:
-	if wants_round and not is_host:
-		_request = _answered_request & 0xff
 	wants_round = false
+	_packet_at = 0
+
+
+## Shows the other player what this one has chosen for the next round.
+func choose_character(character: int) -> void:
+	_character = character
+	_packet_at = 0
 
 
 ## Whether the other player is waiting for a new round.
@@ -253,8 +210,6 @@ func _physics_process(_delta: float) -> void:
 			if status == Status.OFFLINE:
 				return
 		_send_messages(now)
-	elif _pending:
-		_watch_invite(now)
 	if _link:
 		_send_packets(now)
 		_watch_connection(now)
@@ -265,7 +220,12 @@ func _physics_process(_delta: float) -> void:
 func _enter_room(code: String) -> void:
 	_room = RoomCode.new(code)
 	room_code = _room.code
-	_rendezvous = Rendezvous.new(_room, is_host)
+	_open_rendezvous()
+
+
+func _open_rendezvous() -> void:
+	if not _rendezvous:
+		_rendezvous = Rendezvous.new(_room, is_host)
 
 
 func _receive_message(message: PackedByteArray, now: int) -> void:
@@ -317,9 +277,7 @@ func _receive_join(token: PackedByteArray, attempt: int, now: int) -> void:
 		_send_message(Message.FULL, token, attempt, PackedByteArray(), now)
 		return
 	if token != _peer_token or attempt != _attempt or not _pending:
-		if token != _peer_token:
-			_peer_token = token
-			_answered_request = -1
+		_peer_token = token
 		_attempt = attempt
 		_drop_pending()
 		_pending = RtcLink.new()
@@ -392,35 +350,31 @@ func _poll_links(now: int) -> void:
 		_link.poll()
 		for packet in _link.take_packets():
 			_receive_packet(packet, now)
-			if status == Status.OFFLINE:
+			# A goodbye leaves the others behind it unread.
+			if not _link or status == Status.OFFLINE:
 				return
-
-
-## Invite codes: keeps the guest's side trying while the reply travels, and
-## notices when it's no use.
-func _watch_invite(now: int) -> void:
-	if _pending.is_dead() or status == Status.CONNECTING and now - _attempt_at > _INVITE_TIMEOUT:
-		_stop(REASON_BLOCKED)
-	elif not is_host and not get_code().is_empty():
-		_pending.keep_trying(now)
 
 
 ## Notices a broken connection and arranges a new one, or gives up.
 func _watch_connection(now: int) -> void:
 	var silent := now - _heard_at
 	var broken := silent > _SILENCE or _link.is_dead()
-	if silent > _GIVE_UP or _link.is_dead() and not _room:
-		_stop(REASON_LOST)
-	elif broken and not rollback and _room:
-		# Broke before the first round: start over.
-		_link.close()
-		_link = null
+	if silent > _GIVE_UP:
+		if is_host:
+			_lose_guest(REASON_LOST)
+		else:
+			_stop(REASON_LOST)
+	elif broken and not rollback:
+		# Nothing to save: start over.
+		_close_link()
+		wants_round = false
+		_wished_at = -1
 		_attempt += 0 if is_host else 1
 		_set_status(Status.WAITING if is_host else Status.SEARCHING)
 	elif broken and status == Status.PLAYING:
 		_set_status(Status.RECONNECTING)
-		if _room and not _rendezvous:
-			_rendezvous = Rendezvous.new(_room, is_host)
+		if not _rendezvous:
+			_open_rendezvous()
 			_attempt += 0 if is_host else 1
 			_message_at = 0
 	elif not broken and status == Status.RECONNECTING and now - _healthy_since > _HEALTHY:
@@ -445,60 +399,72 @@ func _receive_packet(packet: PackedByteArray, now: int) -> void:
 				_round_confirmed = true
 				_greeted = true
 				rollback.receive(packet, now)
-		Packet.HELLO when is_host and packet.size() >= 9:
+		Packet.HELLO when packet.size() >= _HELLO_SIZE:
 			if packet[1] != NetConfig.PROTOCOL or packet.decode_u32(2) != fingerprint:
 				_stop(REASON_VERSION, Goodbye.VERSION)
-			elif packet[7] != _answered_request:
-				_wished_at = now
-				_wished_character = packet[6]
-				_wished_request = packet[7]
-				# The first round needs no asking, nor does going on with somebody who had to
-				# start the game anew. A restarted host continues with the guest's round number.
-				if not rollback or _answered_request < 0:
-					_begin_wished_round((_round if rollback else packet[8]) + 1)
-		Packet.READY when not is_host and packet.size() >= 2:
-			if packet[1] == _round:
-				_wished_at = now
-		Packet.START when not is_host and packet.size() >= 8:
+			else:
+				_receive_hello(packet, now)
+		Packet.START when not is_host and packet.size() >= 7:
 			var ahead := (packet[1] - _round) & 0xff
 			_greeted = true
 			if not rollback or ahead > 0 and ahead < 128:
 				characters = [packet[2], packet[3]]
-				_answered_request = packet[4]
-				stage = packet[5]
-				hazards = packet[6] != 0
-				rules = MatchRules.from_byte(packet[7])
+				stage = packet[4]
+				hazards = packet[5] != 0
+				rules = MatchRules.from_byte(packet[6])
 				_begin_round(packet[1])
 		Packet.BYE:
-			_stop(REASON_VERSION if packet.size() > 1 and packet[1] == Goodbye.VERSION else REASON_LEFT)
+			if packet.size() > 1 and packet[1] == Goodbye.VERSION:
+				_stop(REASON_VERSION)
+			elif is_host:
+				_lose_guest(REASON_LEFT)
+			else:
+				_stop(REASON_CLOSED)
 
 
-# HELLO: kind, protocol, fingerprint u32, character, request number, round. Asks for a round.
-# READY: kind, round. The host wants another one after it.
-# START: kind, round, both characters, the request it answers, stage, hazards, rules.
+## What the other player has chosen, and whether they're ready.
+func _receive_hello(packet: PackedByteArray, now: int) -> void:
+	_greeted = true
+	var id := packet.decode_u32(6)
+	if id != _peer_id:
+		_peer_id = id
+		if rollback:
+			_end_round()
+			_set_status(Status.ROOM)
+			interrupted.emit(REASON_RESTARTED)
+	other_character = packet[10]
+	if not is_host and _is_between_rounds():
+		if not rollback:
+			_round = packet[11]
+		stage = packet[13]
+		hazards = packet[14] != 0
+		rules = MatchRules.from_byte(packet[15])
+	# Late packets may still ask for the round that is on.
+	_wished_at = now if packet[12] != 0 and packet[11] == _round else -1
+	if not rollback:
+		_set_status(Status.ROOM)
+
+
+func _is_between_rounds() -> bool:
+	return not rollback or rollback.simulation.is_over()
+
+
+# HELLO: kind, protocol, fingerprint u32, the sender's id u32, character, round, whether they
+# want another one after it, and the stage, hazards and rules (the host's count).
+# START: kind, round, both characters, stage, hazards, rules.
 func _send_packets(now: int) -> void:
-	if is_host and rollback and wants_round and other_wants_round():
-		_begin_wished_round(_round + 1)
+	if is_host and wants_round and other_wants_round():
+		characters = [_character, other_character]
+		_begin_round(_round + 1)
 	if now - _packet_at < _RESEND_PACKET or not _link.is_open():
 		return
 	_packet_at = now
-	if is_host:
-		if rollback and not _round_confirmed:
-			_link.send(PackedByteArray([Packet.START, _round, characters[0], characters[1], _answered_request & 0xff,
-					stage, int(hazards), rules.to_byte()]))
-		elif wants_round:
-			_link.send(PackedByteArray([Packet.READY, _round]))
-	elif _request != _answered_request or not _greeted:
-		var hello := PackedByteArray([Packet.HELLO, NetConfig.PROTOCOL, 0, 0, 0, 0, _character, _request, _round])
+	if is_host and rollback and not _round_confirmed and _greeted:
+		_link.send(PackedByteArray([Packet.START, _round, characters[0], characters[1], stage, int(hazards), rules.to_byte()]))
+	elif not _greeted or wants_round or _is_between_rounds():
+		var hello := PackedByteArray([Packet.HELLO, NetConfig.PROTOCOL, 0, 0, 0, 0])
 		hello.encode_u32(2, fingerprint)
-		_link.send(hello)
-
-
-## Host: starts the round that the guest has asked for.
-func _begin_wished_round(number: int) -> void:
-	_answered_request = _wished_request
-	characters = [_character, _wished_character]
-	_begin_round(number)
+		_link.send(hello + _token.slice(0, 4) + PackedByteArray([_character, _round, int(wants_round), stage, int(hazards), rules.to_byte()]))
 
 
 func _begin_round(number: int) -> void:
@@ -512,6 +478,25 @@ func _begin_round(number: int) -> void:
 		if _link:
 			_link.send(packet))
 	_set_status(Status.PLAYING)
+
+
+## Back to the room.
+func _end_round() -> void:
+	rollback = null
+	wants_round = false
+	_wished_at = -1
+	_open_rendezvous()
+
+
+## Host: the guest is gone. The room waits for the next one.
+func _lose_guest(reason: String) -> void:
+	_drop_pending()
+	_close_link()
+	_end_round()
+	_peer_token = PackedByteArray()
+	_peer_id = 0
+	_set_status(Status.WAITING)
+	interrupted.emit(reason)
 
 
 ## Goodbyes can get lost, so it says a few before closing the connection.
@@ -545,12 +530,11 @@ func _reset(host: bool, character: int) -> void:
 	_sent_revision = 0
 	_message_at = 0
 	_round = 0
-	_request = 0
-	_answered_request = -1
 	wants_round = false
 	_wished_at = -1
 	_round_confirmed = false
 	_greeted = false
+	_peer_id = 0
 	_full_since = -1
 	failed_attempts = 0
 

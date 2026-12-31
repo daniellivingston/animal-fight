@@ -972,25 +972,93 @@ func _test_portrait() -> void:
 
 func _test_online_choices() -> void:
 	var select := _match._select
+	var online := _match.online
+	var menu := _match._online_menu
+	var broker := NetConfig.test_broker
+	# Nobody answers there.
+	NetConfig.test_broker = "ws://127.0.0.1:1"
+	select.close()
+	_match._menu.open_inside(MainMenu.Entry.ONLINE)
 	_match.open_online_menu()
 	await _frames(2)
-	var hint := _match._online_menu
-	_check(hint.visible and select.visible and not select.is_active(), "the online menu opens on top")
+	_check(menu._view == OnlineMenu.View.HOME and menu._doors.get_child_count() == 2, "two ways in")
+
+	# A guest types a code.
+	menu._start_joining()
+	await _frames(2)
+	_check(menu._view == OnlineMenu.View.JOIN and menu._entry.is_visible_in_tree(), "a code is entered letter by letter")
+	for key: Key in [KEY_K, KEY_1, KEY_I, KEY_W, KEY_SPACE, KEY_D]:
+		await _type(key)
+	_check(menu._entry.code == "KWD", "only the letters of codes count: " + menu._entry.code)
+	_check(menu._entry.first().has_focus(), "and none of them moves the focus")
+	await _type(KEY_BACKSPACE)
+	await _tap(menu._entry._keys.get_child(0))
+	_check(menu._entry.code == "KWA", "letters can be taken back, and tapped: " + menu._entry.code)
+	if RtcLink.is_supported():
+		for key: Key in [KEY_B, KEY_C, KEY_E]:
+			await _type(key)
+		_check(online.status == OnlineSession.Status.SEARCHING and online.room_code == "KWABCE", "the last one looks for the room")
+		_check(not menu._entry._keys.visible, "which takes the letters away")
+		await _press(&"ui_cancel")
+		_check(online.status == OnlineSession.Status.OFFLINE and menu._view == OnlineMenu.View.JOIN and menu._entry.code == "KWABCE", "until it's called off")
+	menu._entry.replace("the code: abc-xyz")
+	_check(menu._entry.code == "ABCXYZ", "a message can be pasted")
+	online.leave()
+	await _frames(2)
+	await _type(KEY_ESCAPE)
+	_check(menu.visible and menu._view == OnlineMenu.View.HOME, "back leads to both ways in")
+
+	# A host waits.
+	menu._host()
+	await _frames(2)
+	_check(menu._view == OnlineMenu.View.ROOM and online.status == OnlineSession.Status.WAITING, "a room opens at once")
+	_check(menu._room._code.text == RoomCode.format(online.room_code) and menu._room._code.text.length() == 7, "with a short code: " + menu._room._code.text)
+	_check(menu._room._ready_button.disabled and menu._room._change_stage.visible, "the host can pick the stage, but not start alone")
 	_match.open_online_select(SelectScreen.Page.FIGHTERS)
 	await _frames(2)
-	_check(not hint.visible and select.is_active() and not select._cards[1].visible, "one fighter to choose")
+	_check(not menu.visible and select.is_active() and not select._cards[1].visible, "one fighter to choose")
 	select._pick(0, 11)
 	select._go_on()
 	await _frames(2)
-	_check(hint.visible and _match.slots[0].character == 11 and select.mode == SelectScreen.Mode.FIGHT, "then it's back")
+	_check(menu.visible and not select.visible and _match.slots[0].character == 11 and online._character == 11, "then it's back to the room")
 	_match.open_online_select(SelectScreen.Page.STAGE)
 	await _frames(2)
 	_check(select.page == SelectScreen.Page.STAGE, "or the stage")
+	select._choose_stage(4)
 	await _press(&"ui_cancel")
-	_check(hint.visible and select.page == SelectScreen.Page.FIGHTERS, "going back works too")
-	hint.close()
+	_check(menu.visible and online.stage == 4, "which counts")
+
+	# A guest comes.
+	online.other_character = 2
+	online._set_status(OnlineSession.Status.ROOM)
 	await _frames(2)
-	_check(select.is_active(), "closing the online menu wakes the select screen")
+	_check(not menu._room._ready_button.disabled and menu._room._ready_button.has_focus(), "with a guest, the host can get ready")
+	await _press(&"ui_accept")
+	_check(online.wants_round and menu._room._unready_button.is_visible_in_tree(), "gets ready")
+	await _press(&"ui_cancel")
+	_check(not online.wants_round and online.status == OnlineSession.Status.ROOM, "back only takes that back")
+	await _press(&"ui_cancel")
+	_check(online.status == OnlineSession.Status.ROOM and menu._back.has_focus(), "then it points at the way out")
+	_match.open_online_select(SelectScreen.Page.FIGHTERS)
+	online._lose_guest(OnlineSession.REASON_LEFT)
+	await _frames(2)
+	_check(select.is_active() and not menu.visible, "a guest who leaves doesn't interrupt choosing")
+	await _press(&"ui_cancel")
+	_check(menu._view == OnlineMenu.View.ROOM and menu._room._ready_button.disabled, "the room is still open")
+	online.other_character = 2
+	online._set_status(OnlineSession.Status.ROOM)
+	online.is_host = false
+	await _frames(2)
+	_check(not menu._room._change_stage.visible, "guests can't pick the stage")
+	_match.open_online_select(SelectScreen.Page.FIGHTERS)
+	online._stop(OnlineSession.REASON_CLOSED)
+	await _frames(2)
+	_check(not select.visible and menu.visible and menu._view == OnlineMenu.View.HOME and menu._notice.text == OnlineSession.REASON_CLOSED, "but hear when it closes")
+	await _press(&"ui_cancel")
+	_check(not menu.visible and _match._menu.is_open(), "and back leads to the main menu")
+	_match._menu.close()
+	NetConfig.test_broker = broker
+	_match.open_select()
 
 	# A round begins while this player is somewhere else.
 	select._go_on()
@@ -1013,13 +1081,23 @@ func _test_online_choices() -> void:
 	_match.rematch()
 	_check(_match.online.wants_round and _match._results.visible, "a rematch waits for the other player")
 	_match.change_choice(SelectScreen.Page.FIGHTERS)
-	_check(not _match.online.wants_round and select.visible and not _match._results.visible, "another fighter first")
+	await _frames(2)
+	_check(not online.wants_round and menu._view == OnlineMenu.View.ROOM, "or they go back to the room")
+	_match.open_online_select(SelectScreen.Page.FIGHTERS)
 	select._pick(0, 3)
 	select._go_on()
-	_check(_match.online.wants_round and _match.online._character == 3 and _match._results.visible and not select.visible, "then it waits again")
-	_match.online.leave()
 	await _frames(2)
-	_check(not _match.is_online() and select.visible and not _match._results.visible, "leaving ends at the select screen")
+	_check(online._character == 3 and menu._view == OnlineMenu.View.ROOM and not select.visible, "for another fighter")
+	menu._toggle_ready()
+	_check(online.wants_round, "and get ready there")
+	online._begin_round(2)
+	await _frames(2)
+	_check(not menu.visible and not _match._results.visible and not get_tree().paused, "the next round closes the room")
+	await _press(&"pause")
+	_check(menu._view == OnlineMenu.View.FIGHT and not get_tree().paused, "during a fight, it offers leaving")
+	online.leave()
+	await _frames(2)
+	_check(not _match.is_online() and _match._menu.is_open() and menu._view == OnlineMenu.View.HOME, "which leads to both ways in")
 
 
 func _test_settings() -> void:
@@ -1109,6 +1187,17 @@ func _press(action: StringName) -> void:
 		event.action = action
 		event.pressed = pressed
 		event.strength = 1.0 if pressed else 0.0
+		Input.parse_input_event(event)
+		await _frames(2)
+
+
+## A key of a keyboard.
+func _type(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
 		Input.parse_input_event(event)
 		await _frames(2)
 

@@ -54,8 +54,8 @@ func open(simulation: FightSimulation, tags: Array[String], place: String) -> vo
 	_fill_table(simulation, tags)
 	var online := _match.is_online()
 	_leave.visible = online
-	_stage.visible = not online or _match.online.is_host
-	_fighters.text = "New fighter" if online else "New fighters"
+	_stage.visible = not online
+	_fighters.text = "Back to room" if online else "New fighters"
 	_rematch.text = "Rematch"
 	_stage.text = "New stage"
 	_fighters.visible = true

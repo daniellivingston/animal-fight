@@ -77,9 +77,9 @@ In portrait the meters sit above the fight and the controls stay near the bottom
 
 ## Online play
 
-Main menu → **Fight** → **Online PvP**. One player opens a room and shares its link or 8-character code, and the other joins. Each picks their own fighter; the host picks the stage and the rules. Another round starts when both want one. The devices then connect directly over WebRTC, without a game server. The netcode is rollback, built for slow and lossy mobile connections.
+Main menu → **Fight** → **Online PvP**. One player hosts a room and sends its six-letter code (`ABC-XYZ`) to the other, who enters it to join. In the room each picks their own fighter, the host also the stage and the rules, and the fight starts when both are ready. The devices connect directly over WebRTC, without a game server. The netcode is rollback, built for slow and lossy mobile connections.
 
-- The code only finds the other device, through free public MQTT brokers that see nothing but encrypted messages. If none answers, **invite codes** work without them: each player sends the other one long code through any chat.
+- The code only finds the other device, through free public MQTT brokers that see nothing but encrypted messages. One of the three has to answer.
 - A dropped connection comes back by itself, in the same round, for up to a minute. Pausing isn't possible online.
 - Some pairs of networks, mostly strict mobile carriers, don't allow direct connections. Wi-Fi on one side usually helps. The complete fix is a TURN relay, which this project doesn't have (see `NetConfig.ICE_SERVERS`).
 - The Web version works as it is. **Other builds, and the editor, need the WebRTC extension once:** run `tools/get_webrtc_native.sh`, then restart the editor.
@@ -138,7 +138,7 @@ match/           Match: owns the simulation loop, fighters, camera and UI, and g
   effects/       FightEffects: impacts, dust, crates and knockouts, painted sprites in one draw call;
                  FightSounds: what a fight sounds like
 net/             OnlineSession (rooms, rounds, reconnecting), RollbackSession, RtcLink (WebRTC),
-                 room and invite codes, NetConfig (brokers, STUN servers, protocol version)
+                 room codes, NetConfig (brokers, STUN servers, protocol version)
 stages/          Stage base, SoftPlatform, StageLedge, StagePiece (ground that moves), StageHazard,
                  TimedHazard, StageData (the stage list)
   amazon/ ...    One folder per stage: scene, hazard, art/. All but Amazon are written by tools/game_art

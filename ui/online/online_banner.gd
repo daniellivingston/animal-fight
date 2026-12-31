@@ -1,7 +1,6 @@
 class_name OnlineBanner
 extends CanvasLayer
-## One line about the online match: the open room while
-## training goes on, the ping, and why the fight stands still.
+## One line about the online fight: the ping, and why it stands still.
 
 ## Shorter pauses than this (ticks) aren't worth a message.
 const _STALL_TICKS := 20
@@ -39,10 +38,10 @@ func setup(online: OnlineSession) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	visible = _online != null and _online.status != OnlineSession.Status.OFFLINE
+	visible = _online != null and _online.rollback != null
 	if not visible:
 		return
-	_stalled_ticks = _stalled_ticks + 1 if _online.rollback and _online.rollback.stalled else 0
+	_stalled_ticks = _stalled_ticks + 1 if _online.rollback.stalled else 0
 	var alert := _online.is_troubled() or _stalled_ticks > _STALL_TICKS
 	_label.text = _text(alert)
 	_label.add_theme_font_size_override(&"font_size", 26 if alert else 18)
@@ -50,24 +49,13 @@ func _physics_process(_delta: float) -> void:
 
 
 func _text(alert: bool) -> String:
-	match _online.status:
-		OnlineSession.Status.WAITING:
-			return "Room %s: waiting for the other player" % RoomCode.format(_online.room_code)
-		OnlineSession.Status.SEARCHING:
-			return "Looking for room %s…" % RoomCode.format(_online.room_code)
-		OnlineSession.Status.EXCHANGING:
-			return "Waiting for the other player's code"
-		OnlineSession.Status.CONNECTING:
-			return "Connecting…"
-		OnlineSession.Status.RECONNECTING:
-			return "Connection lost. Reconnecting… %d" % _online.seconds_left()
+	if _online.status == OnlineSession.Status.RECONNECTING:
+		return "Connection lost. Reconnecting… %d" % _online.seconds_left()
 	if alert:
 		return "Waiting for the other player…"
 	return "%d ms" % roundi(_online.rollback.rtt) if _online.rollback.rtt > 0.0 else ""
 
 
 func _ping_color() -> Color:
-	if not _online.rollback:
-		return Color.WHITE
 	var badness := clampf(inverse_lerp(_GOOD_PING, _BAD_PING, _online.rollback.rtt), 0.0, 1.0)
 	return Color(0.6, 1.0, 0.65).lerp(_ALERT, badness)
