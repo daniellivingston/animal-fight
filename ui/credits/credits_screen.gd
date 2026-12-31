@@ -168,6 +168,7 @@ func _build_roll() -> Control:
 	_small(roll, "Juan Montoreano. SIL Open Font License.")
 	roll.add_child(_space(70.0))
 	_line(roll, "© 2027 Daniel Livingston,\nDario Amodei & Sam Altman", 24)
+	roll.add_child(_space(4.0))
 	_line(roll, "All rights reserved", 24)
 	_line(roll, "(by Claude)", 24)
 	roll.add_child(_space(150.0))
