@@ -132,20 +132,22 @@ class Rig:
         for i, b in enumerate(s.names): ibm[i, 3, :3] = -s.J[b]*s.k
         nodes = [dict(name=b, translation=((s.J[b]-(s.J[s.parent[b]] if s.parent[b] else 0))*s.k).tolist(), children=[j for j, c in enumerate(s.names) if s.parent[c] == b]) for b in s.names]; [d.pop('children') for d in nodes if not d['children']]
         nodes.append(dict(name=s.n, mesh=0, skin=0)); gl = dict(asset=dict(version='2.0', generator='animal-fight tools/fighters'), scene=0, scenes=[dict(nodes=[0, len(nodes)-1])], nodes=nodes, meshes=[dict(name=s.n, primitives=[dict(attributes=at, indices=ix, material=0)])], materials=[dict(name=s.n, pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.85))], skins=[dict(joints=list(range(len(s.names))), skeleton=0, inverseBindMatrices=add(ibm, 'MAT4', 5126))], animations=[])
-        for name, sol in s.anims.items():
-            chs, sam = [], []; n = len(sol); t = np.arange(n)/fps
-            def track(node, path_, v, tol):
-                keep = reduce(v, tol); chs.append(dict(sampler=len(sam), target=dict(node=node, path=path_))); sam.append(dict(input=add(f4(t[keep]), 'SCALAR', 5126, None, True), output=add(f4(v[keep]), 'VEC4' if v.shape[1] == 4 else 'VEC3', 5126), interpolation='LINEAR'))
-            for i, b in enumerate(s.names):
-                p = s.parent[b]; L = np.stack([(R[p].T if p else np.eye(3)) @ R[b] for R, X in sol]); q = Ro.from_matrix(L).as_quat()
-                for j in range(1, n): q[j] *= 1 if q[j] @ q[j-1] >= 0 else -1
-                track(i, 'rotation', q, .0012)
-                pos = np.stack([(R[p].T @ (X[b]-X[p]) if p else X[b]) for R, X in sol])*s.k
-                if b in ('root', 'hips') or np.abs(pos-(s.J[b]-(s.J[p] if p else 0))*s.k).max() > 2e-3: track(i, 'translation', pos, .0012)
-            gl['animations'].append(dict(name=name, channels=chs, samplers=sam))
+        gl['animations'] += [s.clip(name, sol, add, fps) for name, sol in s.anims.items()]
         while len(buf) % 4: buf.append(0)
         gl.update(buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=acc); js = json.dumps(gl, separators=(',', ':')).encode(); js += b' '*(-len(js) % 4)
         open(path, 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 28+len(js)+len(buf), len(js), 0x4E4F534A)[:20]+js+struct.pack('<II', len(buf), 0x004E4942)+bytes(buf)); print(path, len(s.anims), 'animations', (28+len(js)+len(buf))//1024, 'KB')
+    def clip(s, name, sol, add, fps=60):
+        """A solved clip as a glTF animation. add stores an array and says which accessor it is."""
+        f4 = lambda a: np.ascontiguousarray(a, np.float32); chs, sam = [], []; n = len(sol); t = np.arange(n)/fps
+        def track(node, path_, v, tol):
+            keep = reduce(v, tol); chs.append(dict(sampler=len(sam), target=dict(node=node, path=path_))); sam.append(dict(input=add(f4(t[keep]), 'SCALAR', 5126, None, True), output=add(f4(v[keep]), 'VEC4' if v.shape[1] == 4 else 'VEC3', 5126), interpolation='LINEAR'))
+        for i, b in enumerate(s.names):
+            p = s.parent[b]; L = np.stack([(R[p].T if p else np.eye(3)) @ R[b] for R, X in sol]); q = Ro.from_matrix(L).as_quat()
+            for j in range(1, n): q[j] *= 1 if q[j] @ q[j-1] >= 0 else -1
+            track(i, 'rotation', q, .0012)
+            pos = np.stack([(R[p].T @ (X[b]-X[p]) if p else X[b]) for R, X in sol])*s.k
+            if b in ('root', 'hips') or np.abs(pos-(s.J[b]-(s.J[p] if p else 0))*s.k).max() > 2e-3: track(i, 'translation', pos, .0012)
+        return dict(name=name, channels=chs, samplers=sam)
 def slerp(A, B, w): r = Ro.from_matrix(A.T @ B).as_rotvec(); return A @ Ro.from_rotvec(r*w).as_matrix()
 def reduce(v, tol):
     """Drops samples a straight line between their neighbours reproduces."""
