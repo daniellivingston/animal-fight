@@ -12,7 +12,7 @@ signal chosen(entry: Entry)
 ## Back to the title.
 signal left
 
-enum Entry { FIGHT, TRAINING, ONLINE, GUIDE, OPTIONS, CREDITS }
+enum Entry { FIGHT, JOURNEY, TRAINING, ONLINE, GUIDE, OPTIONS, CREDITS }
 
 ## How long a slice takes to fill the screen, and to make room again.
 const OPENING := 0.34
@@ -64,6 +64,7 @@ static func entries() -> Array[MainMenuEntry]:
 	return [
 		MainMenuEntry.new("Fight", Color("ff8a2a"), "Serengeti", 0.5, 0.3) \
 				.with_front("Tiger", place.call(-92.0, 536.0, 216.0)).with_back("Rhino", place.call(66.0, 480.0, 206.0)),
+		MainMenuEntry.new("Journey", Color("ffca42"), "Fenway Bark", 0.5, 0.3).with_front("HussHussHuss", place.call(0.0, 522.0, 330.0)),
 		MainMenuEntry.new("Training", Color("e0562c"), "Outback", 0.3, 0.3) \
 				.with_front("Kangaroo", place.call(0.0, 522.0, 366.0)),
 		MainMenuEntry.new("Online", Color("4aa3e8"), "Himalaya", 0.62, 0.16) \
@@ -341,8 +342,8 @@ func _slant() -> float:
 func _narrow(i: int) -> float:
 	if _portrait():
 		var bottom := _root.size.y - _safe.position.y - _safe.size.y
-		return _length() * 0.12 + (bottom + _slant() * 0.5 + _BLEED if i == Entry.CREDITS else 0.0)
-	var width := clampf(_root.size.x * 0.117, 140.0, 215.0)
+		return _length() * 0.1 + (bottom + _slant() * 0.5 + _BLEED if i == Entry.CREDITS else 0.0)
+	var width := clampf(_root.size.x * 0.098, 116.0, 180.0)
 	if i == 0:
 		return width + _slant() * 0.8
 	return width + _slant() * 0.45 if i == _slices.size() - 1 else width

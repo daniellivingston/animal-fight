@@ -56,6 +56,20 @@ func open(simulation: FightSimulation, tags: Array[String], place: String) -> vo
 	_leave.visible = online
 	_stage.visible = not online or _match.online.is_host
 	_fighters.text = "New fighter" if online else "New fighters"
+	_rematch.text = "Rematch"
+	_stage.text = "New stage"
+	_fighters.visible = true
+	if _match.setup and _match.setup.stop:
+		_fighters.visible = simulation.winner != 0
+		_fighters.text = "Change animal"
+		_stage.text = "Map"
+		_rematch.text = "Try again"
+		if _match.first_win:
+			_quip.text = "%s joined your team!\nNow playable everywhere." % loser.data.display_name
+			_rematch.text = "Continue"
+		elif simulation.winner == 0:
+			_rematch.text = "Map"
+			_stage.text = "Fight again"
 	_refresh_status()
 	_configure()
 	_awake = false

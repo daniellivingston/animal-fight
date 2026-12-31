@@ -26,6 +26,7 @@ var _stage := Look.title("", 24, Look.SAND, 6)
 var _pictures: Array[TextureRect] = []
 var _tags: Array[Label] = []
 var _names: Array[Label] = []
+var _quit: Button
 var _resume_button: Button
 var _stats_button: Button
 var _stats: Stats
@@ -57,9 +58,10 @@ func setup(match_node: Match) -> void:
 func open() -> void:
 	if visible:
 		return
-	_stage.text = _match.stages[_match.stage_index].display_name
+	_quit.text = "Back to map" if _match.setup.stop else "Quit"
+	_stage.text = _match.stages[_match.setup.stage_index].display_name
 	for i in 2:
-		var fighter := _match.roster[_match.slots[i].character]
+		var fighter := _match.roster[_match.setup.slots[i].character]
 		_pictures[i].texture = fighter.hero
 		_pictures[i].flip_h = i == 1 and fighter.hero_mirrors
 		_names[i].text = fighter.display_name
@@ -95,7 +97,7 @@ func close() -> void:
 
 
 func _show_stats() -> void:
-	_stats = Stats.new(_match.roster[_match.slots[0].character], _match.roster[_match.slots[1].character], _hide_stats)
+	_stats = Stats.new(_match.roster[_match.setup.slots[0].character], _match.roster[_match.setup.slots[1].character], _hide_stats)
 	_home.hide()
 	_safe.add_child(_stats)
 	_stats.minimum_size_changed.connect(_fit)
@@ -163,7 +165,12 @@ func _build_actions() -> void:
 		_match.open_page(OptionsScreen.new())))
 	_stats_button = Action.new("Fighter stats", Action.Icon.STATS, _show_stats)
 	_actions.add_child(_stats_button)
-	_actions.add_child(Action.new("Quit", Action.Icon.QUIT, func() -> void: _match.open_select()))
+	_quit = Action.new("Quit", Action.Icon.QUIT, func() -> void:
+		if _match.setup.stop:
+			_match.open_journey()
+		else:
+			_match.open_select())
+	_actions.add_child(_quit)
 
 
 func _build_matchup() -> void:
@@ -218,15 +225,15 @@ func _build_matchup() -> void:
 	_control_select.stepped.connect(_step_player)
 	_level.add_step_buttons()
 	_level.stepped.connect(func(by: int) -> void:
-		_match.slots[1].step_level(by)
+		_match.setup.slots[1].step_level(by)
 		_apply_slots())
 	_di_select.stepped.connect(func(by: int) -> void:
-		_match.slots[1].dummy_di = posmod(_match.slots[1].dummy_di + by, _DI_OPTIONS.size()) as AiDi.Mode
+		_match.setup.slots[1].dummy_di = posmod(_match.setup.slots[1].dummy_di + by, _DI_OPTIONS.size()) as AiDi.Mode
 		_apply_slots())
 
 
 func _player_index() -> int:
-	var player := _match.slots[1]
+	var player := _match.setup.slots[1]
 	for i in _CONTROL_OPTIONS.size():
 		if _CONTROL_OPTIONS[i][1] == player.kind and (not player.is_cpu() or _CONTROL_OPTIONS[i][2] == player.cpu_mode):
 			return i
@@ -235,8 +242,8 @@ func _player_index() -> int:
 
 func _step_player(by: int) -> void:
 	var option: Array = _CONTROL_OPTIONS[posmod(_player_index() + by, _CONTROL_OPTIONS.size())]
-	_match.slots[1].kind = option[1]
-	_match.slots[1].cpu_mode = option[2]
+	_match.setup.slots[1].kind = option[1]
+	_match.setup.slots[1].cpu_mode = option[2]
 	_apply_slots()
 
 
@@ -247,16 +254,16 @@ func _apply_slots() -> void:
 
 
 func _refresh() -> void:
-	var player := _match.slots[1]
+	var player := _match.setup.slots[1]
 	var dummy := player.is_cpu() and player.cpu_mode in [CpuController.Mode.STAND, CpuController.Mode.SHIELD, CpuController.Mode.JUMP]
-	_control_select.visible = _match.training
-	_level.visible = _match.training and player.is_cpu() and not dummy
-	_di_select.visible = _match.training and dummy
+	_control_select.visible = _match.setup.training
+	_level.visible = _match.setup.training and player.is_cpu() and not dummy
+	_di_select.visible = _match.setup.training and dummy
 	_control_select.show_value(_CONTROL_OPTIONS[_player_index()][0])
 	_level.show_value("Level %d" % player.cpu_level)
 	_di_select.show_value(_DI_OPTIONS[player.dummy_di])
 	for i in 2:
-		var tag := _match.slots[i].label(_match.training)
+		var tag := _match.setup.slots[i].label(_match.setup.training)
 		_tags[i].text = tag if tag else "P%d" % (i + 1)
 
 
@@ -271,7 +278,7 @@ func _process(delta: float) -> void:
 		_resume_button.grab_focus()
 	elif direction.x and focused is OptionRow:
 		focused.stepped.emit(direction.x)
-	elif direction.x > 0 and not _home.vertical and _match.training:
+	elif direction.x > 0 and not _home.vertical and _match.setup.training:
 		_control_select.grab_focus()
 	elif direction.y:
 		# Both columns form a single loop, leaving left/right for changing values.
