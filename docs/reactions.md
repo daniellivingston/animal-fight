@@ -63,7 +63,7 @@ and the colours of the fur around them are measured from the sculpt by `export.p
 small domes in those colours and lit like the body. The eyes themselves are the painted ones, always.
 
 The select screen uses the same model and the same two clips (`LivingAnimal`): it hops in, breathes, blinks, fidgets, shows
-off when it's chosen, and notices being poked.
+off when it's chosen, and notices being poked. In the field guide, a tap makes the animal show off (`GuideStage.show_off()`).
 
 ## Limits
 

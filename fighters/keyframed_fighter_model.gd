@@ -29,6 +29,8 @@ const _RUN_AWAY := 0.62
 ## Standing still for this long gets boring, and then again after as many frames.
 const FIDGET_AFTER := 420
 const _FIDGET_EVERY := 640
+## Frames from a victory until the winner shows off.
+const CHEER_AFTER := 12
 ## Clips every model has, besides one per move slot.
 const STATE_CLIPS: Array[StringName] = [
 	&"idle", &"walk", &"run", &"brake", &"jumpsquat", &"jump", &"air_jump", &"fall", &"helpless", &"land",
@@ -462,7 +464,7 @@ func _show_off(fighter: Fighter) -> bool:
 	var clip := &"flourish"
 	var at := -1.0
 	if fighter.cheering >= 0:
-		at = fmod(maxf(fighter.cheering - 12.0, 0.0), _frames(clip) + 26.0)
+		at = fmod(maxf(fighter.cheering - CHEER_AFTER, 0.0), _frames(clip) + 26.0)
 	elif fighter.arriving >= 0 or fighter.state is RespawnState:
 		at = Delivery.out_for(fighter) - 6.0
 	elif fighter.state is IdleState and fighter.state.frame >= FIDGET_AFTER:

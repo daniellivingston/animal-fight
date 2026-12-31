@@ -139,11 +139,11 @@ func _show_tab(tab: int) -> void:
 func _on_device_changed(device: GameInput.Device) -> void:
 	match device:
 		GameInput.Device.TOUCH:
-			_hint.text = "Drag to turn"
+			_hint.text = "Tap to rile it up, drag to turn"
 		GameInput.Device.GAMEPAD:
 			_hint.text = "LB and RB to turn"
 		_:
-			_hint.text = "Drag to turn, or %s and %s" % [ControlNames.keys([_actions.shield]), ControlNames.keys([_actions.grab])]
+			_hint.text = "Click to rile it up, drag to turn (or %s and %s)" % [ControlNames.keys([_actions.shield]), ControlNames.keys([_actions.grab])]
 
 
 #region Building
