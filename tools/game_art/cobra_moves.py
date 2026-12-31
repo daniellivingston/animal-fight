@@ -1,4 +1,4 @@
-"""Hoodwink: frame data and performance. Every angle is absolute: a snake is one long line, drawn again for each pose."""
+"""King Cobra: frame data and performance. Every angle is absolute: a snake is one long line, drawn again for each pose."""
 from rig import Rig
 from common import *
 BODY = ('hips','spine','chest','neck','neck2','head'); REST = (53.,97.,108.,86.,68.,0.); TAIL = [f'tail{i+1}' for i in range(9)]

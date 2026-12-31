@@ -48,7 +48,7 @@ air_dodge_speed = 2.3
 
 [resource]
 script = ExtResource("data")
-display_name = "Overbear"
+display_name = "Grizzly Bear"
 species = "Grizzly"
 description = "Grizzly bear. Bruiser: walks on four legs, fights on two. Huge swings, a hug worth avoiding, and plenty of him to hit."
 latin_name = "Ursus arctos horribilis"

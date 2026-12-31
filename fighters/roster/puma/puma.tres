@@ -36,7 +36,7 @@ air_dodge_frames = 50
 
 [resource]
 script = ExtResource("data")
-display_name = "Hush"
+display_name = "Puma"
 species = "Puma"
 description = "Puma. Hit and run: the fastest runner and the longest leaps, and moves that carry her past you. Light, and nothing she does hurts much unless it lands clean."
 latin_name = "Puma concolor"

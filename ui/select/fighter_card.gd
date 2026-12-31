@@ -51,7 +51,9 @@ func _init(p_side: int) -> void:
 
 ## Shows [param data], who hops in if it's somebody else, and its [param rating] (see [FighterRating]).
 func show_fighter(data: FighterData, rating: PackedFloat32Array, recruit_at := "") -> void:
-	_write(_animal, data.kind() if recruit_at.is_empty() else "Beat it in Journey: " + recruit_at, _KIND_SIZE)
+	var note := "Beat it in Journey: " + recruit_at if recruit_at else data.kind() if data.is_guest() else ""
+	_write(_animal, note, _KIND_SIZE)
+	_animal.visible = not note.is_empty()
 	if data == _shown:
 		return
 	_shown = data

@@ -541,6 +541,12 @@ func _test_roster() -> void:
 		_check(data.species != "" and data.description != "", "%s says what animal it is and how it plays" % data.display_name)
 		_test_grab_data(data)
 	_check(roster.size() >= 2, "found %d roster characters" % roster.size())
+	var guests: Array[String] = []
+	for data in roster:
+		if data.is_guest():
+			guests.append(data.display_name)
+	guests.sort()
+	_check(guests == (["Gnocci", "HussHussHuss", "Sammy", "Toast"] as Array[String]), "only the guests have names of their own (%s)" % ", ".join(guests))
 	_test_ratings(roster)
 	for data in roster:
 		_test_model(data)

@@ -49,24 +49,24 @@ Ultimate stats with no ultimateframedata figure (walk/run acceleration, jump mom
 
 `tools/game_art/cast.py` holds every fighter's stats and `<fighter>_moves.py` their moves. `export.py` writes the `.tres` files, so change balance there and export again.
 
-| Fighter | Name | Style | Weight | Height × radius | Run | Gravity / fall | Jumps (full hop) | Power |
-|---|---|---|---|---|---|---|---|---|
-| Gorilla | Silver Lining | Grappler | 118 | 19.5 × 7.5 | 1.75 | 0.1 / 1.65 | 2 (34) | 0.98 |
-| Tiger | Symmetry | Rushdown | 100 | 14 × 6.5, 23 long | 2.35 | 0.11 / 1.75 | 2 (35) | 1 |
-| Puma | Hush | Hit and run | 87 | 12.4 × 5.5, 20 long | 2.6 | 0.105 / 1.7 | 2 (40) | 1.18 |
-| Black rhino | Moot Point | Super-heavy | 127 | 17.6 × 8.5, 27 long | 2.05 | 0.112 / 1.85 | 2 (30) | 0.81 |
-| Saltwater crocodile | Snap Judgment | Trapper | 110 | 10.6 × 6.5, 25 long | 1.85 | 0.1 / 1.65 | 2 (30.5) | 1.03 |
-| Wolverine | Short Fuse | Berserker | 79 | 10.6 × 5, 17 long | 2.2 | 0.115 / 1.8 | 2 (34) | 1.04 |
-| Grizzly bear | Overbear | Bruiser | 122 | 17.4 × 8, 23 long | 1.85 | 0.103 / 1.72 | 2 (32) | 0.9 |
-| Chimpanzee | Shenanigan | Trickster | 82 | 14.2 × 5.2 | 2.05 | 0.1 / 1.62 | 2 (37) | 1.07 |
-| Red kangaroo | Jab Hopkins | Boxer | 96 | 20.5 × 6 | 2.15 | 0.105 / 1.68 | 2 (42) | 1.08 |
-| Cassowary | Kick Drum | Kicker | 92 | 18.4 × 5.6 | 2.42 | 0.108 / 1.72 | 2 (36) | 1.04 |
-| Golden eagle | Talon Show | Flyer | 74 | 13.6 × 5, 13 long | 1.95 | 0.072 / 1.28 | 6 (33) | 1.1 |
-| King cobra | Hoodwink | Zoner | 80 | 14.4 × 4.6 | 1.65 | 0.088 / 1.48 | 2 (34) | 1.14 |
-| Aussiedoodle | Sammy | Keep-away | 92 | 13.4 × 6.2, 19 long | 2.15 | 0.1 / 1.62 | 2 (36) | 1.15 |
-| Cat on buttered toast | Toast | Reluctant zoner | 88 | 14 × 5.8 | 1.75 | 0.088 / 1.5 | 2 (33) | 1.2 |
-| Cat with a monocle | Gnocci | Counterpuncher | 86 | 15.4 × 5.4 | 2.05 | 0.095 / 1.58 | 2 (36) | 1.18 |
-| Rat with two numbers | HussHussHuss | Rushdown | 80 | 11.8 × 5.2 | 2.1 | 0.1 / 1.62 | 2 (35) | 1.06 |
+| Fighter | Style | Weight | Height × radius | Run | Gravity / fall | Jumps (full hop) | Power |
+|---|---|---|---|---|---|---|---|
+| Silverback gorilla | Grappler | 118 | 19.5 × 7.5 | 1.75 | 0.1 / 1.65 | 2 (34) | 0.98 |
+| Tiger | Rushdown | 100 | 14 × 6.5, 23 long | 2.35 | 0.11 / 1.75 | 2 (35) | 1 |
+| Puma | Hit and run | 87 | 12.4 × 5.5, 20 long | 2.6 | 0.105 / 1.7 | 2 (40) | 1.18 |
+| Black rhino | Super-heavy | 127 | 17.6 × 8.5, 27 long | 2.05 | 0.112 / 1.85 | 2 (30) | 0.81 |
+| Saltwater crocodile | Trapper | 110 | 10.6 × 6.5, 25 long | 1.85 | 0.1 / 1.65 | 2 (30.5) | 1.03 |
+| Wolverine | Berserker | 79 | 10.6 × 5, 17 long | 2.2 | 0.115 / 1.8 | 2 (34) | 1.04 |
+| Grizzly bear | Bruiser | 122 | 17.4 × 8, 23 long | 1.85 | 0.103 / 1.72 | 2 (32) | 0.9 |
+| Chimpanzee | Trickster | 82 | 14.2 × 5.2 | 2.05 | 0.1 / 1.62 | 2 (37) | 1.07 |
+| Red kangaroo | Boxer | 96 | 20.5 × 6 | 2.15 | 0.105 / 1.68 | 2 (42) | 1.08 |
+| Cassowary | Kicker | 92 | 18.4 × 5.6 | 2.42 | 0.108 / 1.72 | 2 (36) | 1.04 |
+| Golden eagle | Flyer | 74 | 13.6 × 5, 13 long | 1.95 | 0.072 / 1.28 | 6 (33) | 1.1 |
+| King cobra | Zoner | 80 | 14.4 × 4.6 | 1.65 | 0.088 / 1.48 | 2 (34) | 1.14 |
+| Sammy (Aussiedoodle) | Keep-away | 92 | 13.4 × 6.2, 19 long | 2.15 | 0.1 / 1.62 | 2 (36) | 1.15 |
+| Toast (cat on buttered toast) | Reluctant zoner | 88 | 14 × 5.8 | 1.75 | 0.088 / 1.5 | 2 (33) | 1.2 |
+| Gnocci (cat with a monocle) | Counterpuncher | 86 | 15.4 × 5.4 | 2.05 | 0.095 / 1.58 | 2 (36) | 1.18 |
+| HussHussHuss (rat with two numbers) | Rushdown | 80 | 11.8 × 5.2 | 2.1 | 0.1 / 1.62 | 2 (35) | 1.06 |
 
 **Long bodies lie down.** With a `body_length`, `height` is measured at the back, so a tiger ducks under some attacks but is a big target from the side.
 **Power** multiplies the damage of every move, and with it the knockback. It's the first dial to turn when a fighter wins too much.

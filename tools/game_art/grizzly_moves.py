@@ -1,4 +1,4 @@
-"""Overbear: frame data and performance. On four legs a rug with opinions; on two, a landslide."""
+"""Grizzly Bear: frame data and performance. On four legs a rug with opinions; on two, a landslide."""
 from kin import *
 import tiger_moves as T
 from tiger_moves import R, L, H, FR, FL, F2, AIR

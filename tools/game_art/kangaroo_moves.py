@@ -1,4 +1,4 @@
-"""Jab Hopkins: frame data and performance. A boxer who does his best work with both feet off the floor."""
+"""Red Kangaroo: frame data and performance. A boxer who does his best work with both feet off the floor."""
 from rig import Rig
 from common import *
 LIMBS = dict(hR=dict(chain=['armR','foreR','handR'], pole=(-.8,-1,.5)), hL=dict(chain=['armL','foreL','handL'], pole=(-.8,-1,.5)), fR=dict(chain=['thighR','shinR','footR'], pole=(1,.5,.15)), fL=dict(chain=['thighL','shinL','footL'], pole=(1,.5,.15)))

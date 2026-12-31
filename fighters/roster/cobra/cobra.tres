@@ -35,7 +35,7 @@ air_dodge_frames = 50
 
 [resource]
 script = ExtResource("data")
-display_name = "Hoodwink"
+display_name = "King Cobra"
 species = "Cobra"
 description = "King cobra. Zoner: strikes from further away than looks fair, and tips hurt most. Slow to turn a corner, and at a loss once you are past the fangs."
 latin_name = "Ophiophagus hannah"
