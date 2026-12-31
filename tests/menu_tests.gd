@@ -1343,7 +1343,7 @@ func _test_journey() -> void:
 	await _enter()
 	var page := _match._page as JourneyScreen
 	_check(page != null and page._story, "Campaign tells its story")
-	_check(page._unlock_count.text == "7/16", "unlock badge starts with the seven starters")
+	_check(page._unlock_badge.count.text == "7/16", "unlock badge starts with the seven starters")
 	await _press(&"p1_down")
 	_check(_focused() == page._target, "down on a single row stays on the current fight")
 	await _press(&"p1_right")
@@ -1437,7 +1437,7 @@ func _test_journey() -> void:
 		await _test_recruit(i)
 	page = _match._page as JourneyScreen
 	_check(page._heading.text == "World Champions" and page._grid.get_child_count() == 16, "ending")
-	_check(page._unlock_count.text == "16/16", "unlock badge counts the full roster after the final win")
+	_check(page._unlock_badge.count.text == "16/16", "unlock badge counts the full roster after the final win")
 	await _tap(page._back)
 	_match.progress = JourneyProgress.new()
 	_match.online.is_host = true
@@ -1453,14 +1453,14 @@ func _test_recruit(index: int) -> void:
 	var screen := _match._recruit
 	var last := index == JourneyProgress.DATA.fights.size() - 1
 	_check(screen and screen.is_playing() and not _match._results.visible and get_tree().paused, "a teammate gets a screen of its own")
-	_check(screen._name.text == JourneyProgress.DATA.fights[index].rival.display_name and screen._team.text == "Team %d/16" % (8 + index), "with its name (%s)" % screen._team.text)
+	_check(screen._name.text == JourneyProgress.DATA.fights[index].rival.display_name and screen._badge.count.text == "%d/16" % (8 + index), "with its name (%s)" % screen._badge.count.text)
 	_check(not screen._animal._model.visible and not screen._buttons.visible, "it's still in the crate")
 	await _frames(2)
 	_check(Sounds._instance._track == Sounds.Track.NONE, "in silence")
 	if index == 1:
 		_check(RecruitScreen.LENGTH < 5.0, "it doesn't take long")
 		await _until(func() -> bool: return not screen.is_playing(), 5.0)
-		_check(not screen.is_playing() and screen._name.visible and screen._joined.visible and screen._team.visible, "it ends by itself")
+		_check(not screen.is_playing() and screen._name.visible and screen._joined.visible and screen._badge.visible, "it ends by itself")
 		_check(screen._animal._dancing and screen._animal._model.visible and not screen._crate.visible, "with the animal out of its crate")
 		await _frames(2)
 		_check(_focused() == screen._next, "the next fight is one press away")
@@ -1470,12 +1470,12 @@ func _test_recruit(index: int) -> void:
 		get_window().size = Vector2i(390, 844)
 		await _frames(12)
 		var view := get_viewport().get_visible_rect()
-		for part: Control in [screen._name, screen._joined, screen._team, screen._buttons]:
+		for part: Control in [screen._name, screen._joined, screen._badge, screen._buttons]:
 			_check(view.encloses(part.get_global_rect()), "%s fits in portrait" % part.get_class())
-		_check(screen._team.get_global_rect().end.y <= screen._buttons.get_global_rect().position.y, "clear of the buttons")
+		_check(screen._badge.get_global_rect().end.y <= screen._buttons.get_global_rect().position.y, "clear of the buttons")
 		get_window().size = original
 		await _frames(12)
-		_check(screen._team.get_global_rect().end.y <= screen._buttons.get_global_rect().position.y, "in landscape too")
+		_check(screen._badge.get_global_rect().end.y <= screen._buttons.get_global_rect().position.y, "in landscape too")
 		await _tap(screen._map)
 		_check(_match._recruit == null and (_match._page as JourneyScreen)._on_map, "the map opens")
 		await _frames(24)

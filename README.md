@@ -157,7 +157,7 @@ ui/              Training overlay, pause and online menus
   guide/         GuideScreen (the field guide), GuideStage (one real fighter in a world of its own)
   hud/           Damage meters with stocks, clock, Announcer (3, 2, 1, go wild)
   journey/       The campaign: JourneyScreen (route and team selection), JourneyPoster (animated matchups and trophy),
-                 RecruitScreen (a new teammate comes out of its RecruitCrate)
+                 RecruitScreen (a new teammate comes out of its RecruitCrate), UnlockBadge
   menu/          MainMenu, MenuSlice (one entry: scenery, animals and words, cut at the logo's angle), MainMenuEntry
   options/       OptionsScreen, ControlNames (what the keys of an action are called)
   results/       ResultsScreen

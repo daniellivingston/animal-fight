@@ -34,7 +34,7 @@ var _crate := RecruitCrate.new()
 var _flash := ColorRect.new()
 var _name := SlamWord.new(112)
 var _joined := SlamWord.new(42, Look.AMBER)
-var _team := Look.title("", 26, Look.CREAM, 9)
+var _badge := UnlockBadge.new()
 var _buttons := HBoxContainer.new()
 var _next: Button
 var _map: Button
@@ -75,11 +75,10 @@ func _ready() -> void:
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(Look.fill(_flash))
 	_root.move_child(_flash, _sheet.get_index())
-	_team.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for words: SlamWord in [_joined, _name]:
 		words.centered = true
 		_area.add_child(words)
-	_area.add_child(_team)
+	_area.add_child(_badge)
 	_next = Look.button("Next fight", func() -> void: next_pressed.emit(), true, 34)
 	_map = Look.button("Map", func() -> void: map_pressed.emit())
 	_buttons.add_theme_constant_override(&"separation", 12)
@@ -93,7 +92,7 @@ func _ready() -> void:
 	_animal.landed.connect(_on_animal_landed)
 	_name.hit.connect(_on_hit.bind(12.0))
 	_joined.hit.connect(func() -> void:
-		_team.visible = true
+		_badge.visible = true
 		_on_hit(4.0))
 
 
@@ -107,10 +106,10 @@ func open(match_node: Match, data: FighterData, team: int, all: int, last: bool)
 	_animal.hide_away()
 	_name.text = data.display_name
 	_joined.text = "joined your team!"
-	_team.text = "Team %d/%d" % [team, all]
+	_badge.show_count(team, all)
 	_next.text = "Continue" if last else "Next fight"
 	_map.visible = not last
-	for part: Control in [_name, _joined, _team, _buttons]:
+	for part: Control in [_name, _joined, _badge, _buttons]:
 		part.visible = false
 	_cues = [
 		[0.06, _crate.drop.bind(3.2)],
@@ -142,7 +141,7 @@ func finish() -> void:
 	_cues = [[_time + 0.2, _finish]]
 	_name.settle()
 	_joined.settle()
-	_team.visible = true
+	_badge.visible = true
 
 
 func _finish() -> void:
@@ -337,16 +336,16 @@ func _lay_out() -> void:
 		_buttons.size = Vector2(screen.x - 40.0, 90.0)
 		_buttons.position = Vector2(20.0, screen.y - 110.0)
 	else:
-		place = Rect2(screen.x * 0.24, screen.y * 0.12, screen.x * 0.52, screen.y * 0.475)
+		place = Rect2(screen.x * 0.24, screen.y * 0.10, screen.x * 0.52, screen.y * 0.46)
 		_name.points = 112
 		_name.size = Vector2(screen.x * 0.8, 122.0)
-		_name.position = Vector2(screen.x * 0.1, screen.y - 288.0)
+		_name.position = Vector2(screen.x * 0.1, screen.y - 318.0)
 		_buttons.size = Vector2(560.0, 72.0)
 		_buttons.position = Vector2((screen.x - 560.0) * 0.5, screen.y - 90.0)
 	_joined.size = Vector2(_name.size.x, _joined.points * 1.14)
 	_joined.position = Vector2(_name.position.x, _name.position.y + _name.size.y - 6.0)
-	_team.size = Vector2(screen.x, 30.0)
-	_team.position = Vector2(0.0, _joined.position.y + _joined.size.y - 4.0)
+	_badge.size = _badge.get_combined_minimum_size()
+	_badge.position = Vector2((screen.x - _badge.size.x) * 0.5, _joined.position.y + _joined.size.y + (6.0 if portrait else 0.0))
 	var wide := minf(place.size.x * 0.85, place.size.y * 0.8 * RecruitCrate.SHAPE.aspect())
 	_crate.size = Vector2(wide, wide / RecruitCrate.SHAPE.aspect())
 	_crate.position = Vector2(place.get_center().x - wide * 0.5, place.end.y - _crate.size.y + place.size.y * 0.03)
