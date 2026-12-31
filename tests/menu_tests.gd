@@ -184,7 +184,8 @@ func _test_guide() -> void:
 	for i in _match.roster.size():
 		var data := _match.roster[i]
 		guide._show(i)
-		_check(not data.latin_name.is_empty() and not data.home.is_empty() and not data.wild_note.is_empty(), "%s has something written about it" % data.display_name)
+		_check(not data.latin_name.is_empty() and not data.wild_note.is_empty(), "%s has something written about it" % data.display_name)
+		_check(data.home.is_empty() == data.is_guest() and guide._wild.visible != data.is_guest() and guide._home.visible != data.is_guest(), "%s: only animals of the wild have a place there" % data.display_name)
 		await _frames(1)
 		_check(guide._pages[0].get_combined_minimum_size().y <= guide._pages[0].size.y + 0.5 and guide._body.size.y + guide._body.global_position.y <= get_viewport().get_visible_rect().end.y, "%s fits on the page" % data.display_name)
 	guide._show(0)

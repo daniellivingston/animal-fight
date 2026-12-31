@@ -28,7 +28,7 @@ The game opens on its title screen; any button goes on to the main menu, where f
 - **Fight** opens three more slices: **Quick Match**, **Training** and **Online PvP**. Back leads to the main menu again.
 - **Quick Match** and **Training** lead to the select screen: pick both animals, then the stage, its hazard and the rules. The bars compare the animals with each other: power, speed, weight, reach and air, worked out from their stats and moves. **Back**, Escape or B leads to the previous screen. Everything chosen is remembered.
 - **Online PvP** opens a room, or joins one (see [Online play](#online-play)).
-- **Field guide:** every animal up close, to turn around and to rile up with a tap; what's true about it, how it fights, and all of its moves to watch, done by a real fighter in a small world of its own.
+- **Field guide:** every animal up close, to turn around and to rile up with a tap; what's true about it, how it compares, and all of its moves to watch, done by a real fighter in a small world of its own.
 - **Options:** screen shake, tap jump, fullscreen, the size and places of the touch buttons, and a page with every control. The pause menu has them too.
 - **Credits**, with the licences of what the game is built with.
 

@@ -34,7 +34,7 @@ FIGHTERS = dict(
     huss=dict(win="Six. Seven. Done.", mirrors=False, power=1.06, cpu='rushdown', species='Huss', name='Huss', color=(.96,.60,.64), model=dict(camera_tilt=.8, bones_facing_camera='Array[StringName]([&"six", &"seven"])'), about="Rat with two numbers and one joke. The 6 deals six, the 7 deals seven, and finishing the special on somebody at exactly 67% is the best thing that will ever happen to you.",
         stats=dict(weight=80., height=11.8, radius=5.2, crouch_height_ratio=.78, walk_speed=1.2, walk_acceleration=.15, initial_dash_speed=2.05, dash_frames=10, run_speed=2.1, run_acceleration=.12, run_turn_frames=13, traction=.12, full_hop_height=35., short_hop_height=17., air_jump_height=36., air_speed=1.2, air_acceleration_additional=.075, gravity=.1, fall_speed=1.62, shield_radius=11., roll_distance=30., air_dodge_frames=48)))
 
-# For the field guide: Latin name, where it lives, and something true about it. The guests are pets, so theirs may be about the kind of animal they are, or just a joke.
+# For the field guide: Latin name, where it lives (empty for the guests), and something true about it. The guests are pets, so theirs may be about the kind of animal they are, or just a joke.
 WILD = dict(
     gorilla=("Gorilla gorilla", "Rainforests of Central Africa", "Silverbacks intimidate rivals by sending up great splashes of water in the Congo Basin's swampy clearings."),
     tiger=("Panthera tigris", "Forests and grasslands of Asia", "Deer have trouble telling orange from green, so a tiger's bright coat fades into the forest as they see it. Mammals have no green pigment for their fur, but orange serves this ambush hunter well."),
@@ -48,10 +48,10 @@ WILD = dict(
     cassowary=("Casuarius casuarius", "Rainforests of New Guinea and northeastern Australia", "Southern cassowaries call to one another in booming notes as low as 32 hertz, near the limit of human hearing. Such deep sound probably helps solitary birds keep in touch through dense rainforest."),
     eagle=("Aquila chrysaetos", "Mountains across the northern half of the world", "Golden eagles perform a sky dance over their territory. The bird dives steeply, swoops back up and beats its wings a few times at the top, repeating the sequence as many as 20 times."),
     cobra=("Ophiophagus hannah", "Forests from northern India to Thailand", "The female heaps dead leaves into a mound and lays her eggs inside. In the Himalayan foothills, these nests stay about 3°C warmer than the air outside, and the warmest have the best hatching success."),
-    sammy=("Canis familiaris", "The good end of the sofa", "Half Australian Shepherd, half poodle. One half was bred to herd, the other to fetch birds out of the water, so whatever moves is either a sheep or a duck."),
-    toast=("Felis catus", "Just above the breakfast table", "Cats land on their feet, and toast lands on its buttered side. Tie one to the other and neither can land. This is known as the buttered cat paradox."),
-    gnocci=("Felis catus", "Any café that opens late", "Scientists have reported that Gnocci brutally mogged an ASU cat leader."),
-    huss=("Rattus norvegicus", "Between six and seven", "What the sigma?"))
+    sammy=("Canis familiaris", "", "Half Australian Shepherd, half poodle. One half was bred to herd, the other to fetch birds out of the water, so whatever moves is either a sheep or a duck."),
+    toast=("Felis catus", "", "Cats land on their feet, and toast lands on its buttered side. Tie one to the other and neither can land. This is known as the buttered cat paradox."),
+    gnocci=("Felis catus", "", "Scientists have reported that Gnocci brutally mogged an ASU cat leader."),
+    huss=("Rattus norvegicus", "", "What the sigma?"))
 for name, (latin, home, wild) in WILD.items(): FIGHTERS[name].update(latin=latin, home=home, wild=wild)
 # What goes round its head when it's dizzy: its picture from tools/concept_art/effects.py.
 for name in FIGHTERS: FIGHTERS[name]["trinket"] = name

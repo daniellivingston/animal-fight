@@ -25,7 +25,8 @@ var _tiles: Array[ChoiceTile] = []
 var _name: Label
 var _kind: Label
 var _latin: Label
-var _style: Label
+## The heading over where it lives, only for animals that live in the wild.
+var _wild: Label
 var _home: Label
 var _note: Label
 var _bars: Array[StatBar] = []
@@ -76,8 +77,7 @@ func _layout_page(portrait: bool) -> void:
 	for tab in _tabs:
 		tab.custom_minimum_size.y = 70.0 if portrait else 54.0
 	_home.add_theme_font_size_override(&"font_size", 20 if portrait else 16)
-	for label: Label in [_style, _note]:
-		label.add_theme_font_size_override(&"font_size", 22 if portrait else 17)
+	_note.add_theme_font_size_override(&"font_size", 22 if portrait else 17)
 	for button: Button in _move_buttons.values():
 		button.custom_minimum_size.y = 76.0 if portrait else 62.0
 
@@ -120,8 +120,9 @@ func _show(index: int) -> void:
 	var font_size := floori(18.0 * minf(1.0, (_PANEL - 2.0 * _PADDING - 4.0) / maxf(width, 1.0)))
 	for label: Label in [_kind, _latin]:
 		label.add_theme_font_size_override(&"font_size", font_size)
-	_style.text = ("" if _match.progress.is_unlocked(data) else "Recruit in Campaign\n") + data.style()
 	_home.text = data.home
+	_wild.visible = not data.home.is_empty()
+	_home.visible = _wild.visible
 	_note.text = data.wild_note
 	for i in _bars.size():
 		_bars[i].show_value(_ratings[index][i], data.color)
@@ -214,18 +215,14 @@ func _build_animal() -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 5)
 	column.add_child(Look.gap(0.3))
-	column.add_child(Look.title("In the wild", 24, Look.AMBER))
+	_wild = Look.title("In the wild", 24, Look.AMBER)
+	column.add_child(_wild)
 	_home = Look.body("", 16, Look.SAND)
 	column.add_child(_home)
 	_note = Look.body("", 17)
 	column.add_child(_note)
+	_note.add_theme_constant_override(&"line_spacing", 0)
 	column.add_child(Look.gap())
-	column.add_child(Look.title("In the ring", 24, Look.AMBER))
-	_style = Look.body("", 17)
-	column.add_child(_style)
-	for text: Label in [_note, _style]:
-		text.add_theme_constant_override(&"line_spacing", 0)
-	column.add_child(Look.gap(0.4))
 	for title in FighterRating.TITLES:
 		var bar := StatBar.new(title)
 		column.add_child(bar)

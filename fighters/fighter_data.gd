@@ -9,7 +9,8 @@ extends Resource
 @export var species := ""
 ## One line describing how the character plays, shown in menus.
 @export_multiline var description := ""
-## For the field guide: its scientific name, where it lives, and something true about it.
+## For the field guide: its scientific name, where it lives (empty for guests),
+## and something true about it.
 @export var latin_name := ""
 @export var home := ""
 @export_multiline var wild_note := ""
