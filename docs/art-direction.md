@@ -47,7 +47,7 @@ Friends of the house, drawn from life and cuter than the rest: rounder, bigger h
 | Sammy | Aussiedoodle, blue merle | Keeps you at bark's length | 92 | 13.4 | The tip of the tongue |
 | Toast | Black cat on a hovering slice of buttered toast | Fights from afar, unwillingly | 88 | 14 | That face. It never changes, not even in a toaster. |
 | Gnocci | Tuxedo cat with a moustache and a monocle | Waits, sips, punishes | 86 | 15.4 | Black coffee. The mug stays level through every somersault. |
-| HussHussHuss | Cream-white rat | Two numbers, one joke | 80 | 11.8 | A 6 in the right hand and a 7 in the left |
+| Huss | Cream-white rat | Two numbers, one joke | 80 | 11.8 | A 6 in the right hand and a 7 in the left |
 
 - **6 stays 6.** A fighter who turns around is rotated, not mirrored, and the numerals always face the camera, so they read from both sides.
 - **Black fur on dark stages.** Toast and Gnocci have a stronger rim light than the others.

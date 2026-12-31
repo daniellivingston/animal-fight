@@ -35,8 +35,8 @@ air_dodge_frames = 48
 
 [resource]
 script = ExtResource("data")
-display_name = "HussHussHuss"
-species = "HussHussHuss"
+display_name = "Huss"
+species = "Huss"
 description = "Rat with two numbers and one joke. The 6 deals six, the 7 deals seven, and finishing the special on somebody at exactly 67% is the best thing that will ever happen to you."
 latin_name = "Rattus norvegicus"
 home = "Between six and seven"

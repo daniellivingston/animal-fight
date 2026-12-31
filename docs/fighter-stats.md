@@ -66,7 +66,7 @@ Ultimate stats with no ultimateframedata figure (walk/run acceleration, jump mom
 | Sammy (Aussiedoodle) | Keep-away | 92 | 13.4 × 6.2, 19 long | 2.15 | 0.1 / 1.62 | 2 (36) | 1.15 |
 | Toast (cat on buttered toast) | Reluctant zoner | 88 | 14 × 5.8 | 1.75 | 0.088 / 1.5 | 2 (33) | 1.2 |
 | Gnocci (cat with a monocle) | Counterpuncher | 86 | 15.4 × 5.4 | 2.05 | 0.095 / 1.58 | 2 (36) | 1.18 |
-| HussHussHuss (rat with two numbers) | Rushdown | 80 | 11.8 × 5.2 | 2.1 | 0.1 / 1.62 | 2 (35) | 1.06 |
+| Huss (rat with two numbers) | Rushdown | 80 | 11.8 × 5.2 | 2.1 | 0.1 / 1.62 | 2 (35) | 1.06 |
 
 **Long bodies lie down.** With a `body_length`, `height` is measured at the back, so a tiger ducks under some attacks but is a big target from the side.
 **Power** multiplies the damage of every move, and with it the knockback. It's the first dial to turn when a fighter wins too much.
@@ -74,13 +74,13 @@ Ultimate stats with no ultimateframedata figure (walk/run acceleration, jump mom
 
 ### Balance
 
-`ai_ladder.gd -- --balance` plays every fighter against every other one, level 9 CPUs on both sides, on all eight stages with hazards on. The last run (240 matches, 30 per fighter) put everyone between 30% and 63% wins, with 5 self-destructs in 1,141 falls. One fighter's figure is uncertain by about ±9 points. That's also how far luck alone would spread sixteen equal fighters. A Bradley-Terry fit over the last 708 fights, which allows for the power each fighter had at the time, puts everyone between 44% (HussHussHuss) and 54% (gorilla), ±6. One percent more power is worth about two points.
+`ai_ladder.gd -- --balance` plays every fighter against every other one, level 9 CPUs on both sides, on all eight stages with hazards on. The last run (240 matches, 30 per fighter) put everyone between 30% and 63% wins, with 5 self-destructs in 1,141 falls. One fighter's figure is uncertain by about ±9 points. That's also how far luck alone would spread sixteen equal fighters. A Bradley-Terry fit over the last 708 fights, which allows for the power each fighter had at the time, puts everyone between 44% (Huss) and 54% (gorilla), ±6. One percent more power is worth about two points.
 
 | Kangaroo | Gorilla | Gnocci | Cassowary | Toast | Croc | Rhino | Puma |
 |---|---|---|---|---|---|---|---|
 | 63% | 63% | 60% | 57% | 57% | 53% | 53% | 53% |
 
-| Grizzly | Cobra | Eagle | Tiger | Wolverine | Sammy | Chimp | HussHussHuss |
+| Grizzly | Cobra | Eagle | Tiger | Wolverine | Sammy | Chimp | Huss |
 |---|---|---|---|---|---|---|---|
 | 47% | 47% | 47% | 43% | 43% | 43% | 40% | 30% |
 

@@ -1,4 +1,4 @@
-"""The four guests: Sammy, Toast, Gnocci (and his mog) and HussHussHuss. Same clay as the cast, rounder and bigger-headed."""
+"""The four guests: Sammy, Toast, Gnocci (and his mog) and Huss. Same clay as the cast, rounder and bigger-headed."""
 import json, sys
 from sculpt import *
 from cats import mixc
@@ -221,7 +221,7 @@ def mog(h=.0095):
         C = mixc(C, W_, smooth(.20,.13,y+.03*n2)*w['leg']); C = mixc(C, W_, smooth(1.48,1.54,y+.03*n2)*w['arm']); k = np.clip(1-C.mean(1)*3.2, 0, 1); return mixc(C, hexc('#66657c'), smooth(.35,1.0,N[:,1]+.25*n)*k*.55)
     return s.build(h).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.35, contrast=1.05, clump=.050, clump_h=.004, chisel=.55, tip_v=.08, dab_h=.02, furry=('fur','white','cheek','bridge','chin'))
 #endregion
-#region HussHussHuss
+#region Huss
 def huss(h=.0085, hands=((.10,.70,.50),(.46,.98,-.40))):
     s = Guest(dict(fur='#f6efe6', pink='#eda3a0', ear='#f0a9a4', dark='#1c1416', nose='#e58a8a', mouth='#b5545c', digit='#ffffff', claw='#f3d6d0', shade='#e7d6c8'))
     with s.frame((0,0,0),(0,-22,0)):

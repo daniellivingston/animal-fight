@@ -36,7 +36,7 @@ SOUNDS = {
     "voice_sammy": ("Sammy", "", [(O+"dog-1", 1, 0, 1)]),
     "voice_toast": ("Toast", "", [(O+"cat-2", .9, 0, 1.4)]),
     "voice_gnocci": ("Gnocci", "", [(O+"cat-1", 1, 0, 1)]),
-    "voice_huss": ("HussHussHuss", "a pig's squeal, pitched far up", [(F+"pig-4", 2.2, 0, .9)]),
+    "voice_huss": ("Huss", "a pig's squeal, pitched far up", [(F+"pig-4", 2.2, 0, .9)]),
     "hazard_warning": ("Hazard warning rumble (1.75 s, like the warning)", "", [(S+"spaceEngineLow_000", .8, 0, 1.4)]),
     "hazard_strike": ("Hazard strike", "", [(S+"explosionCrunch_001", .9, 0, 1.3), (O+"ground_slam-1", .8, 0, 1)]),
     "menu_move": ("Menu: move", "", [(I+"select_002", 1, 0, 1)]),

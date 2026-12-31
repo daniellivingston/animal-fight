@@ -39,7 +39,7 @@ They are by [Kenney](https://kenney.nl), by authors on OpenGameArt and Freesound
 | `voice_gnocci` | Gnocci | `opengameart/cat-1` (OpenGameArt) |  |
 | `voice_gorilla` | Gorilla: beats its chest | made by the script |  |
 | `voice_grizzly` | Grizzly | `opengameart/roar-3` (OpenGameArt) | a roar, pitched down |
-| `voice_huss` | HussHussHuss | `freesound/pig-4` (Freesound (FSD50K)) | a pig's squeal, pitched far up |
+| `voice_huss` | Huss | `freesound/pig-4` (Freesound (FSD50K)) | a pig's squeal, pitched far up |
 | `voice_kangaroo` | Kangaroo (the source doesn't say which animal it is) | `file:some animal noise` (OpenGameArt) |  |
 | `voice_puma` | Puma | `opengameart/cat-3` (OpenGameArt) | a cat, pitched down |
 | `voice_rhino` | Rhino | `freesound/pig-2` (Freesound (FSD50K)) | a pig, pitched down |
