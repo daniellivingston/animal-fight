@@ -6,7 +6,7 @@ class_name NetConfig
 ## Raise this when packets, room messages or simulation code change in a way
 ## that keeps two versions of the game from playing together. (Changed stats and
 ## moves are noticed without it, see [GameFingerprint].)
-const PROTOCOL := 7
+const PROTOCOL := 8
 
 ## Public MQTT brokers that pass on the few encrypted messages of a room code.
 ## They're free, need no account and make no promises, so every message goes

@@ -28,7 +28,7 @@ func _place() -> void:
 		var fit := minf(1.0, (screen.x - 24.0) / maxf(_panel.size.x, 1.0))
 		fit = minf(fit, screen.y * 0.18 / maxf(_panel.size.y, 1.0))
 		_panel.scale = Vector2.ONE * fit
-		var top := 264.0 if _match.online.status != OnlineSession.Status.OFFLINE else 228.0
+		var top := 264.0 if _match.is_online() else 228.0
 		_panel.position = Vector2((screen.x - _panel.size.x * fit) * 0.5, top)
 
 

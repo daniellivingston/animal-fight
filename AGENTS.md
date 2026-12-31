@@ -49,7 +49,7 @@ CPU players in docs/ai.md; online play in docs/netcode.md; how hits, shields and
 - Player 1's keys can change while the game runs (`KeyboardLayout`), and the arrow keys are only theirs while one person plays. After changing who plays, call `Match.refresh_keyboard()`. Name keys through `ControlNames`, never by hand.
 - The page about the controls (`ui/options/controls/`) draws a keyboard, a gamepad and a phone from the Input Map and `TouchControls`, so they're never out of date. A new action needs a name, a colour and a tip in `ControlGuide`; an action has the same colour on every device.
 - Menus are driven by the fighting controls (`MenuInput`) and by touch. Colours, font and buttons come from `Look` and the theme.
-- Online, the host's stage and rules count, and a new round needs both players (`OnlineSession.request_round()` is a vote).
+- Online, players meet in a room by a six-letter code (`RoomCode`), and that's the only way in. What `OnlineMenu` shows follows from `OnlineSession.status`. The host's stage and rules count, and every round needs both players (`OnlineSession.request_round()` is a vote). When the guest leaves, the host's room stays open (`interrupted`); `ended` means there's no room any more.
 - y is up in all gameplay math. `Vector2.UP` is `(0, -1)` in Godot, so write `Vector2(0, 1)`.
 - New combat constants and formulas go in `SmashFormulas` with a source comment; record what's
   ported (or approximated) in docs/physics.md.

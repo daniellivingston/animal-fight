@@ -2,14 +2,11 @@ class_name ConnectionInfo
 extends RefCounted
 ## What one side has to tell the other to open a WebRTC connection: a session
 ## description (SDP) with its ICE candidates, cut down to what differs between
-## connections. About 100 bytes instead of 1000, so that it fits in an invite
-## code people can paste into a chat.
+## connections: about 100 bytes instead of 1000.
 
 const _FORMAT := 1
 const _MAX_CANDIDATES := 10
 const _KINDS: Array[String] = ["host", "srflx", "prflx", "relay"]
-## The [member Candidate.kind] of an address that a STUN server saw.
-const PUBLIC := 1
 ## ICE type preferences (RFC 8445), in the order of [constant _KINDS].
 const _PREFERENCES: Array[int] = [126, 100, 110, 0]
 const _SETUPS: Array[String] = ["actpass", "active", "passive"]
@@ -104,12 +101,11 @@ func add_candidate(line: String) -> bool:
 	return true
 
 
-## Candidate [param index] as WebRTC wants it. [param foundation] tells
-## repetitions of a candidate apart.
-func candidate_line(index: int, foundation: int = index + 1) -> String:
+## Candidate [param index] as WebRTC wants it.
+func candidate_line(index: int) -> String:
 	var candidate := candidates[index]
 	var priority := _PREFERENCES[candidate.kind] << 24 | (65535 - index) << 8 | 255
-	var line := "candidate:%d 1 udp %d %s %d typ %s" % [foundation, priority, _address_text(candidate), candidate.port, _KINDS[candidate.kind]]
+	var line := "candidate:%d 1 udp %d %s %d typ %s" % [index + 1, priority, _address_text(candidate), candidate.port, _KINDS[candidate.kind]]
 	if candidate.kind > 0:
 		# Firefox insists on a related address for these; nothing uses it.
 		line += " raddr %s rport 0" % ("::" if candidate.address_type == Address.IPV6 else "0.0.0.0")
@@ -118,7 +114,7 @@ func candidate_line(index: int, foundation: int = index + 1) -> String:
 
 func to_bytes() -> PackedByteArray:
 	var bytes := PackedByteArray([_FORMAT << 4 | setup << 1 | int(is_offer), ufrag.length(), password.length()])
-	bytes.append_array(TextCode.decode(ufrag + password, TextCode.ICE, true))
+	bytes.append_array(TextCode.decode(ufrag + password))
 	bytes.append_array(fingerprint)
 	for candidate in candidates:
 		bytes.append(candidate.kind << 4 | candidate.address_type)
@@ -137,7 +133,7 @@ static func from_bytes(bytes: PackedByteArray) -> ConnectionInfo:
 	info.setup = mini((bytes[0] >> 1) & 3, _SETUPS.size() - 1)
 	var letters := bytes[1] + bytes[2]
 	var at := 3 + ceili(letters * 6 / 8.0)
-	var credentials := TextCode.encode(bytes.slice(3, at), TextCode.ICE)
+	var credentials := TextCode.encode(bytes.slice(3, at))
 	info.ufrag = credentials.substr(0, bytes[1])
 	info.password = credentials.substr(bytes[1], bytes[2])
 	info.fingerprint = bytes.slice(at, at + _FINGERPRINT_SIZE)
@@ -156,29 +152,8 @@ static func from_bytes(bytes: PackedByteArray) -> ConnectionInfo:
 	return info if info._is_complete() else null
 
 
-## An invite or reply code to paste: letters and digits, with a checksum.
-func to_text() -> String:
-	var bytes := to_bytes()
-	return TextCode.encode(PackedByteArray([_check_byte(bytes)]) + bytes)
-
-
-## Reads a pasted code. Null if it's incomplete or something else.
-static func from_text(text: String) -> ConnectionInfo:
-	var bytes := TextCode.decode(TextCode.clean(text))
-	if bytes.size() < 2 or bytes[0] != _check_byte(bytes.slice(1)):
-		return null
-	return from_bytes(bytes.slice(1))
-
-
 func _is_complete() -> bool:
 	return ufrag.length() >= 4 and password.length() >= 22 and fingerprint.size() == _FINGERPRINT_SIZE
-
-
-static func _check_byte(bytes: PackedByteArray) -> int:
-	var sum := 0
-	for byte in bytes:
-		sum = (sum * 31 + byte + 7) % 251
-	return sum
 
 
 static func _address_size(type: Address) -> int:

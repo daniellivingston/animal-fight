@@ -1,6 +1,6 @@
 # Online play
 
-Two players, two devices, no game server. The fight runs over a direct WebRTC data channel. Only the first handshake needs help from outside, and there are two ways to do that.
+Two players, two devices, no game server. The fight runs over a direct WebRTC data channel. Only the first handshake needs help from outside.
 
 ## The parts
 
@@ -23,13 +23,13 @@ flowchart LR
 
 | Class (`net/`) | Job |
 |---|---|
-| `OnlineSession` | The match from finding each other to leaving: rooms, invite codes, rounds, reconnecting |
+| `OnlineSession` | The match from finding each other to leaving: the room, rounds, reconnecting |
 | `RollbackSession` | Keeps two `FightSimulation`s in step. Knows nothing about WebRTC |
 | `RtcLink` (a `NetLink`) | One WebRTC data channel: unordered, never retransmitted |
 | `ConnectionInfo` | A session description (SDP) with its addresses, cut from about 1000 to 60-100 bytes |
 | `RoomCode`, `Rendezvous`, `MqttClient` | Meeting by a short code through public brokers |
 | `NetConfig` | Brokers, STUN servers and the protocol version |
-| `WebPage` | Room links, share sheet and text dialogs in the browser |
+| `WebPage` | The browser page's address (remembers the room), clipboard and text dialogs |
 
 `FightSimulation` (in `match/`) is the one place with the rules of a fight. Training, online play and the tests all run it.
 
@@ -37,8 +37,8 @@ flowchart LR
 
 WebRTC can't start from nothing: both sides must first swap a description (keys and addresses). It doesn't fit in a code short enough to read out, so a short code can only name a *place to meet*.
 
-**Room code** (8 characters, 40 random bits). Both devices derive three things from it, slowly on purpose (SHA-256 over 4 MiB): a topic name, an encryption key and a signing key. They swap sealed descriptions on that topic, on three public MQTT brokers at once. One working broker is enough.
-The brokers see a random topic and encrypted bytes. The code never leaves the devices, except in the link the host shares.
+**Room code** (six letters without I and O, 190 million codes). Both devices derive three things from it, slowly on purpose (SHA-256 over 4 MiB): a topic name, an encryption key and a signing key. They swap sealed descriptions on that topic, on three public MQTT brokers at once. One working broker is enough.
+The brokers see a random topic and encrypted bytes. The code never leaves the devices. It's short, so somebody determined who records the brokers could work it out, and see both network addresses. That's accepted for a game among friends.
 
 ```mermaid
 sequenceDiagram
@@ -53,16 +53,18 @@ sequenceDiagram
     H->>G: OFFER (again whenever it finds another address)
     G->>H: ANSWER (likewise)
     H-->>G: direct connection (ICE, DTLS, SCTP)
-    loop every 0.2 s until answered
-        G->>H: HELLO: versions, character
+    loop every 0.2 s in the room
+        G->>H: HELLO: versions, character, ready?
+        H->>G: HELLO: the same, stage, rules
     end
+    Note over H,G: both are ready
     H->>G: START: round, both characters, stage, rules
     Note over H,G: brokers disconnected, inputs flow
 ```
 
-**The next round** is a vote. After the results, the guest's wish is a HELLO with a new request number, the host's a READY, both repeated every 0.2 s and forgotten after 1.2 s of silence. When the host wants a round and hears that the guest does too, it sends START. Whoever goes off to pick another fighter or stage takes the wish back until they return. Only somebody who had to restart the game gets a round without asking.
+**In the room**, both sides repeat a HELLO every 0.2 s: who they are, their fighter, whether they're ready for the round after number *n*, and (the host's counts) the stage and the rules. A round is a vote, the first one too. When the host is ready and hears that the guest is, it sends START. A wish is forgotten after 1.2 s of silence, and doesn't count if it's about an earlier round. Whoever goes off to pick another fighter or stage takes it back.
 
-**Invite codes** need no broker at all. The host sends a 100-200 character code through any chat, and the guest sends one back. Each code is the whole description. The guest's side keeps knocking for some minutes, because people take a while to paste.
+**Leaving.** The room belongs to the host. When the guest leaves, or is gone for a minute, it stays open under the same code (`OnlineSession.interrupted`). When the host leaves, it closes (`ended`).
 
 **What can't work:** two devices behind strict ("symmetric") NATs, which some mobile carriers use, can't reach each other directly. That needs a TURN relay, and those cost money to run. If you have one, add it to `NetConfig.ICE_SERVERS`. Without one, the menu suggests Wi-Fi after two failed attempts.
 
@@ -97,7 +99,7 @@ So the host is the referee. Both send a checksum every 16 frames, and if they di
 ## Dropped connections
 
 After 1 s of silence the banner says so. After 3 s the fight counts as interrupted, and both sides return to the room and connect again, while the old connection may still recover. The round continues where it stopped. After 60 s it's over.
-A reloaded browser page returns to its room through the address (`#room=CODE`) and starts a new round. That includes the host's page. With invite codes there's no room to return to, so only the old connection can recover.
+A reloaded browser page returns to its room through the address (`#room=CODE`), also the host's. Its fight is lost: the other side notices the new id in HELLO, and both are back in the room.
 
 ## Measurements
 
