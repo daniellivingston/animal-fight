@@ -36,7 +36,7 @@ air_dodge_frames = 50
 
 [resource]
 script = ExtResource("data")
-display_name = "Symmetry"
+display_name = "Tiger"
 species = "Tiger"
 description = "Tiger. Rushdown: quick feet and quick, low-commitment swipes. Lives in your face. Long and low, so a big target from the side; recovers mostly upward."
 latin_name = "Panthera tigris"

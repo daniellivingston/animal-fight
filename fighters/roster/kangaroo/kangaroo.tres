@@ -37,7 +37,7 @@ air_dodge_frames = 50
 
 [resource]
 script = ExtResource("data")
-display_name = "Jab Hopkins"
+display_name = "Red Kangaroo"
 species = "Kangaroo"
 description = "Red kangaroo. Boxer: good hands, better feet. Keeps you at arm's length, then sits back on her tail and lets go with both barrels. Jumps like she means it."
 latin_name = "Osphranter rufus"

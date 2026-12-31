@@ -111,7 +111,7 @@ def mog():
     return s.build(.0092).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.35, contrast=1.05, clump=.050, clump_h=.004, chisel=.55, tip_v=.08, dab_h=.02, furry=('fur','white','cheek','bridge','chin')).merge()
 
 def joey():
-    """Junior: what looks out of Jab Hopkins' pouch. Legs folded, since they stay in there."""
+    """Junior: what looks out of the kangaroo's pouch. Legs folded, since they stay in there."""
     s = Pal(dict(fur='#c9733f', cream='#f4dcb8', dark='#2a1a16', pad='#4b2c22', nose='#1c1413', gum='#3d1417', pink='#e2a596', tongue='#c4605c')); b = s.both
     J = dict(hips=(-.02,.26,0), chest=(.0,.52,0), neck=(.03,.76,0), head=(.06,.90,0))
     s.tag = 'body'; s.at('hips').ell((-.02,.24,0),(.23,.25,.21), k=.10); s.at('chest').cone((-.02,.36,0),(.02,.64,0),.200,.170, k=.10); s.ell((.11,.50,0),(.10,.22,.12), k=.05, col='cream'); s.at('neck').cone((.02,.66,0),(.05,.86,0),.135,.115, k=.07)

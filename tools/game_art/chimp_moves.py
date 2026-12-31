@@ -1,4 +1,4 @@
-"""Shenanigan: frame data and performance. The gorilla's playbook, read upside down and at speed."""
+"""Chimpanzee: frame data and performance. The gorilla's playbook, read upside down and at speed."""
 from kin import *
 import gorilla_moves as G
 from gorilla_moves import R, L, H, FR, FL, F2, AIR

@@ -55,7 +55,8 @@ func show_fighter(data: FighterData, rating: PackedFloat32Array) -> void:
 		return
 	_shown = data
 	_write(_name, data.display_name, 42 if _portrait else _NAME_SIZE)
-	_write(_animal, data.kind(), _KIND_SIZE)
+	_write(_animal, data.kind() if data.is_guest() else "", _KIND_SIZE)
+	_animal.visible = data.is_guest()
 	for i in _bars.size():
 		_bars[i].show_value(rating[i], data.color.lightened(0.12), i * _BAR_AFTER)
 	_animal_view.show_animal(data)

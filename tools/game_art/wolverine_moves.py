@@ -1,4 +1,4 @@
-"""Short Fuse: frame data and performance. The smallest one here, and nobody has told him."""
+"""Wolverine: frame data and performance. The smallest one here, and nobody has told him."""
 from kin import *
 import tiger_moves as T
 from tiger_moves import R, L, H, FR, FL, F2, AIR

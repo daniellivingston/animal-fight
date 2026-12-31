@@ -39,7 +39,7 @@ air_dodge_speed = 2.35
 
 [resource]
 script = ExtResource("data")
-display_name = "Snap Judgment"
+display_name = "Saltwater Crocodile"
 species = "Crocodile"
 description = "Saltwater crocodile. Trapper: low to the ground, with jaws that stay open longer than any other grab and a tail that covers its back. Patient on foot, sudden from standing."
 latin_name = "Crocodylus porosus"

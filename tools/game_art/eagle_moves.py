@@ -1,4 +1,4 @@
-"""Talon Show: frame data and performance. Struts on the ground, headlines in the air."""
+"""Golden Eagle: frame data and performance. Struts on the ground, headlines in the air."""
 from rig import Rig
 from common import *
 LIMBS = {f'f{q}': dict(chain=[f'thigh{q}',f'shin{q}',f'hock{q}',f'foot{q}'], pole=(1,.3,.1), hock=True) for q in 'RL'}

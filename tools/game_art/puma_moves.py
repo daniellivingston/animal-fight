@@ -1,4 +1,4 @@
-"""Hush: frame data and performance. Borrows the tiger's gait, then never quite lands where you look."""
+"""Puma: frame data and performance. Borrows the tiger's gait, then never quite lands where you look."""
 from kin import *
 import tiger_moves as T
 from tiger_moves import R, L, H, FR, FL, F2, AIR, LIMBS, REAR

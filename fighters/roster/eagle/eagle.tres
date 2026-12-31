@@ -39,7 +39,7 @@ air_dodge_speed = 2.7
 
 [resource]
 script = ExtResource("data")
-display_name = "Talon Show"
+display_name = "Golden Eagle"
 species = "Eagle"
 description = "Golden eagle. Flyer: five jumps in mid-air, a long glide and a dive worth waiting for. Owns the sky, rents the ground. The lightest here by a feather or two."
 latin_name = "Aquila chrysaetos"

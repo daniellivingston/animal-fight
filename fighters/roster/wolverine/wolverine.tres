@@ -36,7 +36,7 @@ air_dodge_frames = 48
 
 [resource]
 script = ExtResource("data")
-display_name = "Short Fuse"
+display_name = "Wolverine"
 species = "Wolverine"
 description = "Wolverine. Berserker: tiny, tireless and hits far above its weight. Has to be nose to nose to do it, and flies off when hit."
 latin_name = "Gulo gulo"

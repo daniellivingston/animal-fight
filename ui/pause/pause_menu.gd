@@ -13,6 +13,8 @@ const _CONTROL_OPTIONS: Array[Array] = [
 	["CPU: run away", PlayerSlot.Kind.CPU, CpuController.Mode.EVADE],
 ]
 const _DI_OPTIONS: Array[String] = ["None", "Survival DI", "Combo DI"]
+## Longer names are written smaller, so that they stay clear of the animals.
+const _NAME_WIDTH := 250.0
 
 const Action := preload("res://ui/pause/pause_action.gd")
 const Stats := preload("res://ui/pause/pause_stats.gd")
@@ -63,7 +65,7 @@ func open() -> void:
 		_pictures[i].texture = fighter.hero
 		_pictures[i].flip_h = i == 1 and fighter.hero_mirrors
 		_names[i].text = fighter.display_name
-		_names[i].add_theme_font_size_override(&"font_size", 34 if fighter.display_name.length() > 12 else 40)
+		_names[i].add_theme_font_size_override(&"font_size", mini(40, floori(40.0 * _NAME_WIDTH / Look.FONT.get_string_size(fighter.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x)))
 	visible = true
 	_match.refresh_menus()
 	wake()
