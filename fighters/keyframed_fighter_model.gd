@@ -123,6 +123,11 @@ func head_position() -> Vector3:
 	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(_head) * _eye_level)
 
 
+## Where [param offset] from the joint of [param bone] is in the world, in the current pose.
+func bone_point(bone: StringName, offset := Vector3.ZERO) -> Vector3:
+	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(_skeleton.find_bone(bone)) * offset)
+
+
 ## Acts without a fight: shows [param frame] of [param clip], turned by [param yaw]
 ## from facing right. Once per picture. A new clip fades in over [param blend] seconds.
 func perform(clip: StringName, frame: float, lids_closed := 0.0, yaw := 0.0, blend := 0.0) -> void:

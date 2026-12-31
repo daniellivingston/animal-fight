@@ -658,6 +658,13 @@ func _test_move_visuals(data: FighterData) -> void:
 						var due := visual.slot == slot and frame >= visual.first_frame and frame <= visual.last_frame
 						wrong += int(visual.visible != due or not visual.global_transform.is_finite())
 						replaced = replaced or (due and visual.replaces_body)
+					var vine := child as VineVisual
+					if vine and vine.visible and fighter.current_attack().frame <= vine.let_go_frame:
+						# In the hand, or between the two while they pass each other.
+						var model := fighter.model as KeyframedFighterModel
+						var grip := Geometry3D.get_closest_point_to_segment(vine.global_position,
+								model.bone_point(vine.hands[0], vine.palm), model.bone_point(vine.hands[-1], vine.palm))
+						wrong += int(vine.global_position.distance_to(grip) > 0.01)
 				wrong += int((fighter.model.get_node("Pivot") as Node3D).visible == replaced)
 				await _frames(1)
 			fighter.sync_visuals()

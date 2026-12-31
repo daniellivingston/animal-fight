@@ -4,8 +4,11 @@
 [ext_resource type="PackedScene" path="res://fighters/roster/chimp/chimp.glb" id="model"]
 [ext_resource type="Material" path="res://fighters/roster/chimp/chimp_material.tres" id="material"]
 [ext_resource type="Script" path="res://fighters/move_visual.gd" id="visual"]
+[ext_resource type="Script" path="res://fighters/vine_visual.gd" id="vine_visual"]
 [ext_resource type="PackedScene" path="res://fighters/roster/chimp/nut.glb" id="nut"]
 [ext_resource type="Material" path="res://fighters/effects/painted_prop.tres" id="paint"]
+[ext_resource type="PackedScene" path="res://fighters/roster/chimp/vine.glb" id="vine"]
+[ext_resource type="Material" path="res://fighters/effects/vine.tres" id="vine_paint"]
 
 [node name="ChimpModel" type="Node3D"]
 script = ExtResource("script")
@@ -28,3 +31,36 @@ on_body = true
 material = ExtResource("paint")
 
 [node name="nut" parent="InHand" instance=ExtResource("nut")]
+
+[node name="Swing" type="Node3D" parent="."]
+script = ExtResource("vine_visual")
+slot = &"side_special"
+first_frame = 1
+last_frame = 44
+path = PackedFloat32Array(25.0, 92.0, 0, 0, 0, 0, 1)
+stays = true
+material = ExtResource("vine_paint")
+hands = Array[StringName]([&"handR"])
+palm = Vector3(0.05, -0.03, 0)
+grab_frame = 7
+let_go_frame = 28
+length = 88.0
+clearance = 4.0
+
+[node name="vine" parent="Swing" instance=ExtResource("vine")]
+
+[node name="Climb" type="Node3D" parent="."]
+script = ExtResource("vine_visual")
+slot = &"up_special"
+first_frame = 1
+last_frame = 46
+path = PackedFloat32Array(5, 118.0, 0, 0, 0, 0, 1)
+stays = true
+material = ExtResource("vine_paint")
+hands = Array[StringName]([&"handR", &"handL"])
+palm = Vector3(0.05, -0.03, 0)
+grab_frame = 6
+let_go_frame = 31
+length = 114.0
+
+[node name="vine" parent="Climb" instance=ExtResource("vine")]

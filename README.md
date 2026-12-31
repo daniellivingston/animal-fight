@@ -120,7 +120,7 @@ docs/            physics.md (what's ported and how), fighter-stats.md (every sta
                  reactions.md (how hits, shields and knockouts look)
 fighters/        Fighter (CharacterBody3D), FighterStats, Moveset, FighterData,
                  FighterModel (poses simple meshes), KeyframedFighterModel (one clip per move,
-                 frame-exact: the whole roster), MoveVisual (props and effects of one move),
+                 frame-exact: the whole roster), MoveVisual (props and effects of one move), VineVisual (a vine to swing on),
                  BodySquash, FighterEyes and ShieldBubble (how it takes a hit)
   effects/       The effects' shaders and the props' paint
   states/        One FighterState per Smash action (idle, dash, jumpsquat, hitstun, ledge, ...)

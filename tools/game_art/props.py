@@ -60,6 +60,21 @@ def shed(n, clip='idle', cell=.030, up=.7, light='#f3e8c4', dark='#b09a68'):
     _, i, inv = np.unique(np.round(P/cell).astype(int), axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); c = np.bincount(inv); av = lambda v: np.stack([np.bincount(inv, v[:, j])/c for j in range(v.shape[1])], 1)          # one vertex per cell
     F = inv[m['F']]; F = F[(F[:,0] != F[:,1]) & (F[:,1] != F[:,2]) & (F[:,0] != F[:,2])]; F = np.unique(F, axis=0); C = mixc(np.tile(hexc(dark), (len(c), 1)), hexc(light), av(q[:, None])[:, 0]); return av(P)-(0,up,0), nz(av(N)), F, np.c_[C, np.ones(len(C))]
 skin = lambda: shed('cobra')
+def vine(l=12., step=.10):
+    """Two stems twisted around each other, straight down from the origin, with heart-shaped leaves. The vine shader bends it. Alpha: 1 stem, 0 leaf."""
+    g = np.random.default_rng(4); P, N, F, K = [], [], [], []
+    def add(p, n, f, c, a): F.append(np.asarray(f)+sum(map(len, P))); P.append(p); N.append(n); K.append(np.c_[c, np.full(len(p), a)])
+    y = np.arange(0, l+1e-6, step); a = np.arange(7)*2*np.pi/7; stems = ((0, .056, .054, '#6b4a26', 6.), (np.pi, .056, .046, '#5f7d30', 6.), (1.2, .112, .015, '#8fb04a', -4.3))       # two stems and a tendril the other way round
+    for h, out, r, col, turn in stems:
+        w = h+turn*y; end = np.clip((l-y)/.5, .12, 1)[:, None]; m = np.c_[np.cos(w)*out, -y, np.sin(w)*out]*np.c_[end, np.ones_like(end), end]; n = np.stack([np.cos(a), 0*a, np.sin(a)], 1); n = np.broadcast_to(n, (len(y), 7, 3)); p = m[:, None]+n*r*end[:, None]
+        shade = .80+.22*np.sin(w*1.0+1)[:, None]*np.ones(7)+g.uniform(-.10, .10, (len(y), 7)); c = mixc(np.tile(hexc(col), (len(y)*7, 1)), hexc('#9db04c'), np.repeat(smooth(.3, .9, np.sin(y*2.3+h)*.5+.5), 7)*.35)*shade.reshape(-1, 1)
+        i, j = np.meshgrid(np.arange(len(y)-1), np.arange(7), indexing='ij'); k = (j+1) % 7; q = np.stack([i*7+j, i*7+k, i*7+7+k, i*7+7+j], -1).reshape(-1, 4); add(p.reshape(-1, 3), n.reshape(-1, 3), np.r_[q[:, [0,1,2]], q[:, [0,2,3]]], c, 1.)
+    rib = np.array([0, .16, .42, .72, 1.]); wide = np.array([.10, .36, .42, .24, 0.])                                                              # half width along the midrib
+    for i, t in enumerate(np.arange(.25, l-.05, .27)):
+        z = i*2.4+g.uniform(-.5, .5); L = g.uniform(.24, .36); d = np.array([np.cos(z), 0, np.sin(z)]); down = np.array([0, -1., 0]); s = np.cross(d, down); drop = .35+.55*rib
+        m = np.array([0, -t, 0])+d*.08+L*(d*(rib*(1-.30*rib))[:, None]+down*(rib*drop)[:, None]); lift = np.cross(s, d*.8+down*.6); p = np.vstack([m, m+s*(wide*L)[:, None]+lift*(wide*L*.35)[:, None], m-s*(wide*L)[:, None]+lift*(wide*L*.35)[:, None]]); n = np.vstack([np.tile(lift, (5, 1)), np.tile(lift-s*.4, (5, 1)), np.tile(lift+s*.4, (5, 1))])
+        f = [q for e in range(4) for q in ((e, e+1, e+6), (e, e+6, e+5), (e, e+11, e+1), (e, e+10, e+11))]; col = mixc(np.tile(hexc(('#3f8a34','#56a03a','#2f7436')[i % 3]), (15, 1)), hexc('#a4cc50'), np.r_[np.full(5, .30), np.zeros(10)]+np.tile(rib, 3)*.15); add(p, nz(n), f, col, 0.)
+    return np.vstack(P), np.vstack(N), np.vstack(F), np.vstack(K)
 def mesh(n, s, tris):
     s.save(f'mesh/p_{n}.npz'); m = low(f'mesh/p_{n}.npz', f'mesh/p_{n}_low.npz', tris); P, I = m['P0'], m['I0']; d, i = cKDTree(s.V).query(P, k=6); w = 1/(d+1e-3); C = (s.C[i]*w[..., None]).sum(1)/w.sum(1)[:, None]
     fn = np.cross(P[I[:,1]]-P[I[:,0]], P[I[:,2]]-P[I[:,0]]); N = np.zeros_like(P); [np.add.at(N, I[:, j], fn) for j in range(3)]; return P, nz(N), I, np.c_[C, np.ones(len(C))]
