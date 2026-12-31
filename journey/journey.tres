@@ -36,7 +36,6 @@ rival = ExtResource("rhino")
 level = 1
 stocks = 2
 minutes = 5
-line = "Let me get straight to the point."
 
 [sub_resource type="Resource" id="stop1"]
 script = ExtResource("fight")
@@ -45,7 +44,6 @@ rival = ExtResource("gnocci")
 level = 2
 stocks = 2
 minutes = 5
-line = "One moment. I'm finishing my espresso."
 
 [sub_resource type="Resource" id="stop2"]
 script = ExtResource("fight")
@@ -54,7 +52,6 @@ rival = ExtResource("croc")
 level = 3
 stocks = 2
 minutes = 5
-line = "Court is now in session."
 
 [sub_resource type="Resource" id="stop3"]
 script = ExtResource("fight")
@@ -63,7 +60,6 @@ rival = ExtResource("eagle")
 level = 3
 stocks = 2
 minutes = 5
-line = "You're standing on my stage."
 
 [sub_resource type="Resource" id="stop4"]
 script = ExtResource("fight")
@@ -72,7 +68,6 @@ rival = ExtResource("cobra")
 level = 4
 stocks = 3
 minutes = 7
-line = "Closer. I don't bite. Much."
 
 [sub_resource type="Resource" id="stop5"]
 script = ExtResource("fight")
@@ -81,7 +76,6 @@ rival = ExtResource("wolverine")
 level = 5
 stocks = 3
 minutes = 7
-line = "WHAT are you looking at?"
 
 [sub_resource type="Resource" id="stop6"]
 script = ExtResource("fight")
@@ -90,7 +84,6 @@ rival = ExtResource("grizzly")
 level = 5
 stocks = 3
 minutes = 7
-line = "You woke me up for this?"
 
 [sub_resource type="Resource" id="stop7"]
 script = ExtResource("fight")
@@ -99,7 +92,6 @@ rival = ExtResource("puma")
 level = 6
 stocks = 3
 minutes = 7
-line = "You didn't hear me arrive, did you?"
 
 [sub_resource type="Resource" id="stop8"]
 script = ExtResource("fight")
@@ -108,7 +100,6 @@ rival = ExtResource("huss")
 level = 7
 stocks = 3
 minutes = 7
-line = "Guess how many of you I've beaten."
 
 [resource]
 script = ExtResource("data")
