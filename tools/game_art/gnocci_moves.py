@@ -15,7 +15,7 @@ def raw():
         forward_tilt=dict(display_name='A Slap in the Face', total_frames=28, hitboxes=[hb(7,9,('handL',1.5,0),5.,8.5,361,14.,94.,near=.5)]),
         up_tilt=dict(display_name='Cheers', total_frames=28, hitboxes=[hb(6,10,('cup',0,1),6.4,7.,90,34.,97.), hb(6,8,(7,9),5.2,7.,90,34.,97.)]),
         down_tilt=dict(display_name='Footnote', total_frames=22, hitboxes=[hb(6,8,('footR',1.8,0),4.8,6.5,74,38.,54.,near=.45)]),
-        dash_attack=dict(display_name='Morning Rush', total_frames=38, motion_start=1, motion_end=15, motion_velocity=(2.2,0.), hitboxes=[hb(7,14,('footR',1.5,1),5.4,9.,56,56.,68.,near=.4)]),
+        dash_attack=dict(display_name='Drive-By Mogging', total_frames=42, motion_start=1, motion_end=20, motion_velocity=(1.8,0.), grown=1.25, grown_from=4, grown_to=31, hitboxes=[hb(7,15,(5,4),5.8,9.,56,56.,68.), hb(7,15,(3,12),5.8,9.,56,56.,68.)]),
         forward_smash=dict(display_name='French Press', total_frames=47, charge_frame=10, motion_start=14, motion_end=18, motion_velocity=(1.5,0.), hitboxes=[hb(17,20,('handL',2,0),6.2,16.5,361,30.,97.,near=.5)]),
         up_smash=dict(display_name='Rise and Grind', total_frames=45, charge_frame=6, hitboxes=[hb(11,15,('handL',0,1),6.8,15.,88,32.,97.), hb(11,13,(6,9),6.,15.,88,32.,97.)]),
         down_smash=dict(display_name='Ground Coffee', total_frames=44, charge_frame=4, hitboxes=both(7,14,9.5,3.5,6.,12.,30,30.,93.)),
@@ -69,8 +69,8 @@ def animate():
     A('up_tilt', [(0,'l',{}), (4,'o',D(R(.26,.56,.30), PL, root=(-.02,-.14,0), hips=-6., chest=-6., head=8.)), (6,'x',D(R(.22,1.40,.12,p=(.3,-1,.8)), PL, hips=6., chest=(8,10,0), neck=4., head=(14,-8,0), root=(.03,.04,0))), (10,'l',D(R(.16,1.42,.12,p=(.3,-1,.8)), PL, hips=7., chest=(9,10,0), neck=4., head=(14,-8,0), root=(.03,.04,0))), (19,'s',D(R(.32,.96,.22), hips=2.)), (28,'s',{})])
     low = D(SQ, FR(.40,.12,.10,r=6), L(-.24,.56,.36), root=(-.02,-.18,0), hips=16., chest=-4., neck=-4., head=-6.)
     A('down_tilt', [(0,'l',{}), (4,'o',D(SQ, FR(-.06,.26,.18,r=-10), root=(-.06,-.16,0))), (6,'x',D(low, root=(.10,-.18,0))), (9,'l',D(low, root=(.10,-.19,0))), (15,'s',D(SQ, FR(.12,.12,.18))), (22,'s',{})])
-    slide = D(FR(.52,.20,.10,r=14), FL(-.12,.16,.16,r=-50), R(.10,.96,.36), L(-.36,.60,.34), hips=34., chest=-10., neck=-14., head=-12., root=(-.02,-.16,0), **TAIL(-30,10,6,4,0))
-    A('dash_attack', [(0,'l',D(FR(.06,.20,.17), root=(0,-.04,0), hips=-8.)), (7,'x',slide), (14,'l',slide), (24,'s',D(SQ, root=(0,-.12,0))), (38,'s',{})])
+    chin = D(PL, F2(-.01,.085,.24), R(.40,.98,.12), L(-.10,.66,.50), turn=-68., chest=4., head=(-4,0,0))
+    A('dash_attack', [(0,'l',D(FR(.06,.20,.17), root=(0,-.04,0), hips=-8.)), (4,'o',chin), (31,'l',chin), (36,'s',D(PL, turn=-20., root=(0,-.05,0))), (42,'s',{})])
     wind = D(L(-.34,.86,.44), HIGH, FR(.06,.085,.18), FL(-.18,.085,.19), hips=(6,14,0), chest=(6,34,0), head=(0,-40,0), root=(-.16,-.08,0)); press = D(L(.78,.90,.02,p=(-.4,-1,.6)), R(-.14,1.00,.46), LUNGE, FR(.34,.085,.18), hips=(-8,-12,0), chest=(-8,-34,0), neck=2., head=(6,40,0), root=(.34,-.10,0), **TAIL(16,6,0,0,0))
     A('forward_smash', [(0,'l',{}), (10,'o',wind), (11,'l',D(wind, root=(-.17,-.09,0))), (14,'o',D(wind, FR(.20,.20,.17), root=(-.10,-.03,0))), (17,'I',press), (21,'l',D(press, root=(.35,-.12,0))), (34,'s',D(L(.40,.72,.16), LUNGE, root=(.16,-.07,0), chest=(-2,-12,0), head=(2,12,0))), (50,'s',{})])
     up = D(L(.24,1.66,-.02,p=(.3,-1,.8)), R(-.20,.96,.46), FR(.06,.02,.14,r=-60), FL(-.08,.18,.16,r=-30), hips=(6,0,0), chest=(10,-20,0), neck=4., head=(16,14,0), root=(.02,.08,0))

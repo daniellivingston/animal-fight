@@ -92,23 +92,43 @@ def gnocci():
     finish(s, J, 5, False, 15.4, 1.53, '-.02,1.06,1.5', .048); s.parent['cup'] = 'handR'; s.J.pop('jaw', 0); s.parent.pop('jaw')
     return s.build(.0085).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.40, contrast=.80, clump=.060, clump_h=.010, chisel=.32, tip_v=.14, dab_h=.02, furry=('fur','white','cheek','bridge','chin')).merge()
 
-def mog():
+def mog(chin=False):
+    """Gnocci after the zoom, flexing both arms. chin: one paw frames his chin instead, thumb on one side and a finger along the jaw."""
     s = Pal(dict(PAL_G, shade='#8d8a94')); b = s.both; J = dict(hips=(-.02,.46,0), chest=(-.01,.76,0), neck=(-.02,1.26,0), head=(.0,1.46,0), tail1=(-.16,.40,0), tail2=(-.40,.30,-.50))
     s.tag = 'body'; s.at('hips').chain([(-.02,.46,0,.175),(-.01,.66,0,.170)], k=.10); s.at('chest').cone((-.01,.66,0),(-.02,.96,0),.170,.215, k=.10); s.ell((-.03,1.00,0),(.200,.260,.315), k=.08); b(lambda z: s.ell((-.04,.90,z*.265),(.120,.250,.105),(z*14,0,0), k=.05))
     b(lambda z: s.ell((.150,1.080,z*.150),(.095,.108,.165),(z*-8,0,0), k=.012, col='white')); b(lambda z: [s.ell((.148-.006*i,.880-.105*i,z*.056),(.046,.049,.053), k=.008, col='white') for i in range(4)]); b(lambda z: s.ell((.06,.72,z*.150),(.08,.16,.05),(z*8,0,0), k=.03))
     b(lambda z: s.cone((-.02,1.30,z*.06),(-.03,1.215,z*.300),.120,.085, k=.05)); s.at('neck').cone((-.02,1.18,0),(.02,1.44,0),.215,.195, k=.05)
     for z in (1,-1):
-        q = Q(z); J['arm'+q], J['fore'+q] = (-.02,1.19,z*.36), (.03,1.21,z*.82); s.tag = 'arm'; s.at('arm'+q); s.ell((-.01,1.195,z*.450),(.175,.165,.170), k=.022); s.cone((.0,1.17,z*.48),(.03,1.20,z*.80),.105,.095, k=.025); s.ell((.055,1.325,z*.665),(.108,.120,.140),(z*8,0,0), k=.014); s.ell((-.01,1.085,z*.65),(.090,.095,.150), k=.022)
-        s.at('fore'+q).chain([(.03,1.21,z*.820,.100),(.06,1.38,z*.815,.120),(.09,1.62,z*.720,.066)], k=.020); s.ell((.11,1.705,z*.700),(.092,.088,.095), k=.025, col='white'); [s.ell((.175,1.685+.012*i,z*.700+(i-1.5)*.043),(.042,.048,.026), k=.010, col='white') for i in range(4)]
+        q = Q(z)
+        if chin: s.tag = 'arm'; (chin_arm if z > 0 else low_arm)(s, J)
+        else:
+            J['arm'+q], J['fore'+q] = (-.02,1.19,z*.36), (.03,1.21,z*.82); s.tag = 'arm'; s.at('arm'+q); s.ell((-.01,1.195,z*.450),(.175,.165,.170), k=.022); s.cone((.0,1.17,z*.48),(.03,1.20,z*.80),.105,.095, k=.025); s.ell((.055,1.325,z*.665),(.108,.120,.140),(z*8,0,0), k=.014); s.ell((-.01,1.085,z*.65),(.090,.095,.150), k=.022)
+            s.at('fore'+q).chain([(.03,1.21,z*.820,.100),(.06,1.38,z*.815,.120),(.09,1.62,z*.720,.066)], k=.020); s.ell((.11,1.705,z*.700),(.092,.088,.095), k=.025, col='white'); [s.ell((.175,1.685+.012*i,z*.700+(i-1.5)*.043),(.042,.048,.026), k=.010, col='white') for i in range(4)]
         s.tag = 'leg'; s.at('hips').chain([(-.01,.46,z*.13,.165),(.05,.27,z*.215,.125),(.0,.08,z*.235,.080)], k=.05); s.ell((.09,.38,z*.17),(.09,.15,.10),(0,0,10), k=.03); s.ell((.09,.058,z*.245),(.165,.060,.100), k=.03, col='white'); [s.ell((.225,.048,z*.245+(i-1)*.052),(.044,.042,.032), k=.012, col='white') for i in range(3)]
     s.tag = 'tail'; s.at('tail1').chain([(-.16,.40,0,.080),(-.34,.26,-.20,.074),(-.40,.30,-.50,.070)], k=.05); s.at('tail2').chain([(-.40,.30,-.50,.070),(-.38,.52,-.70,.068),(-.36,.76,-.66,.066),(-.36,.94,-.74,.046)], k=.05); s.tag = 'head'; s.at('head')
-    with s.frame((.055,1.665,0),(0,0,4),1.36): s.mark('head'); chad(s); s.whiskers(); E = s._w(monocle(s, 1, .084)+np.array([-.004,0,-.008]))
+    with s.frame((.055,1.665,0),(0,0,4),1.36): s.mark('head'); chad(s, chin); s.whiskers(); E = s._w(monocle(s, 1, .084)+np.array([-.004,0,-.008]))
     s.bone = ('head','chest'); s.wire([E*(1-t)+np.array((.23,1.16,.05))*t+np.array([.06*np.sin(np.pi*t),-.12*np.sin(np.pi*t),.04*np.sin(np.pi*t)]) for t in np.linspace(0,1,16)],.010,'#e8b93e', sides=4); s.bone = 'head'
     def pat(s, V, N, C):
         w = weights(s); n = noise3(V, 2.6, 7); n2 = noise3(V, 7, 8); x, y, z = V.T; W_ = s.pal['white']; C = tux(s, V, C, w, n, n2); C = mixc(C, W_, smooth(.0,.06,x-.02)*smooth(.250,.215,np.abs(z)+.02*n2+.35*np.clip(.98-y,0,.3))*smooth(1.30,1.22,y)*w['body'])
-        C = mixc(C, W_, smooth(.20,.13,y+.03*n2)*w['leg']); C = mixc(C, W_, smooth(1.48,1.54,y+.03*n2)*w['arm']); k = np.clip(1-C.mean(1)*3.2, 0, 1); return mixc(C, hexc('#66657c'), smooth(.35,1.0,N[:,1]+.25*n)*k*.55)
+        C = mixc(C, W_, smooth(.20,.13,y+.03*n2)*w['leg']); C = mixc(C, hexc('#a07878'), np.clip(s.reg['pad'], 0, 1)*w['head']) if chin else mixc(C, W_, smooth(1.48,1.54,y+.03*n2)*w['arm']); k = np.clip(1-C.mean(1)*3.2, 0, 1); return mixc(C, hexc('#66657c'), smooth(.35,1.0,N[:,1]+.25*n)*k*.55)
     s.J = J; s.parent = dict(hips=None, chest='hips', neck='chest', head='neck', armR='chest', armL='chest', foreR='armR', foreL='armL', tail1='hips', tail2='tail1'); s.height, s.top, s.head, s.sig = 19.5, 1.94, '-.10,1.44,1.7', .04
     return s.build(.0092).paint(pattern=pat, dab=.060, dab_v=.045, dab_n=.35, contrast=1.05, clump=.050, clump_h=.004, chisel=.55, tip_v=.08, dab_h=.02, furry=('fur','white','cheek','bridge','chin')).merge()
+
+def chin_arm(s, J):
+    """His right one: elbow down in front of the ribs, the paw up at the chin."""
+    J['armR'], J['foreR'] = (-.02,1.19,.36), (.27,.83,.62); a, b, c = J['armR'], np.array(J['foreR']), np.array((.47,1.17,.17)); s.at('armR')
+    s.ell((-.01,1.195,.450),(.175,.165,.170), k=.022); s.cone((.01,1.15,.47), b, .115,.095, k=.025); s.ell((.185,1.035,.545),(.120,.150,.115),(0,0,38), k=.014); s.ell((.07,.93,.60),(.085,.140,.085),(0,0,38), k=.022)
+    s.at('foreR').chain([(*b,.098),(*(b*.68+c*.32),.122),(*c,.068)], k=.020); s.ring(b*.13+c*.87, c-b, .083,.014,'#cfd3dc')
+    h = c+[.015,.065,-.035]; s.ell(h,(.082,.080,.098), k=.022, col='white')
+    [s.chain([(h[0]+.045,h[1]+.028-.052*i,h[2]-.045,.034),(h[0]+.060,h[1]+.022-.052*i,h[2]-.115,.033),(h[0]+.018,h[1]+.012-.052*i,h[2]-.140,.028)], k=.007, col='white') for i in range(3)]
+    s.chain([(h[0]+.01,h[1]+.045,h[2]+.045,.040),(h[0]+.005,h[1]+.125,h[2]+.075,.035),(h[0]-.030,h[1]+.200,h[2]+.080,.028)], k=.010, col='white')
+    s.chain([(h[0]+.03,h[1]+.055,h[2]-.045,.036),(h[0]+.020,h[1]+.125,h[2]-.145,.033),(h[0]-.035,h[1]+.215,h[2]-.235,.026)], k=.008, col='white')
+def low_arm(s, J):
+    """His left one: held away from the body, because it no longer fits beside it."""
+    J['armL'], J['foreL'] = (-.02,1.19,-.36), (.02,.80,-.70); a, b, c = J['armL'], J['foreL'], (.19,.46,-.66); s.at('armL')
+    s.ell((-.01,1.195,-.450),(.175,.165,.170), k=.022); s.cone((.0,1.15,-.48), b, .115,.095, k=.025); s.ell((.075,.99,-.585),(.110,.155,.115),(-28,0,0), k=.014); s.ell((-.07,.96,-.63),(.080,.150,.090),(-28,0,0), k=.022)
+    s.at('foreL').chain([(*b,.098),(.08,.70,-.70,.120),(*c,.066)], k=.020); s.ell((.21,.385,-.655),(.092,.095,.085), k=.025, col='white'); [s.ell((.275,.375,-.655+(i-1.5)*.041),(.040,.050,.025), k=.010, col='white') for i in range(4)]
+def driveby(): return mog(True)
 
 def joey():
     """Junior: what looks out of the kangaroo's pouch. Legs folded, since they stay in there."""

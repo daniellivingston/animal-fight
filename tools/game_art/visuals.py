@@ -35,6 +35,8 @@ def gnocci():
     return [dict(name='Pot', slot='refill', frames=(2, 42), at=pot, glb='pot', on_body=True), dict(name='Stream', slot='refill', frames=(13, 31), at=pour, glb='stream', on_body=True),
             dict(name='Mog', slot='neutral_special', frames=(27, 63), at=lambda f: (0, 0, 6, 0, -90, 0, 1.12*pop(f, 25, 6)*beat(f)*(1-.65*ease(f, 58, 63))), model='mog', turns=False, replaces_body=True),
             dict(name='Rays', slot='neutral_special', frames=(27, 63), at=lambda f: (0, 13, -9, 0, 0, 0, .55+.45*ease(f, 34, 38)), shader='rays', quad=(8.4, 8.4), turns=False, set=dict(color=(1,1,1,1), color_two=(.58,.58,.58,1), rays=16., opening=.18, closing=.15)),
+            dict(name='DriveBy', slot='dash_attack', frames=(4, 32), at=lambda f: (0, 0, 6, 0, -90, 0, pop(f, 2, 6)*(1-.65*ease(f, 28, 32))), model='driveby', turns=False, replaces_body=True),
+            dict(name='Passing', slot='dash_attack', frames=(4, 24), at=lambda f: (-17, 9.5, -3, 0, 0, 0, 1), shader='dash', quad=(3.8, 1.9), set=dict(color=(1,1,1,1), color_two=(.35,.52,.86,1))),
             dict(name='Drain', slot='neutral_special', frames=(21, 66), at=lambda f: (0,0,0,0,0,0,1), screen='drain', turns=False),
             dict(name='Rush', slot='up_special', frames=(13, 27), at=lambda f: (-17, 7.7, 3, 0, 0, 0, 1), shader='dash', quad=(3.4, 1.5), aims=True)], \
            [dict(name='drop', glb='drop', follows_path=True, drop_color=(.36,.19,.08), drop_size=.10)]
