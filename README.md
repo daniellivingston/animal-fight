@@ -22,7 +22,7 @@ A Smash Bros-style platform fighter with animals, built with **Godot 4.7** (GDSc
 
 ## Playing
 
-The game opens on its title screen; any button goes on to the main menu, six slices of the game's places with an animal and a few lines of a poem in each. Swipe up and down on a phone in portrait, or left and right in landscape, to look around. Tap a slice or press attack to go in. Special goes back.
+The game opens on its title screen; any button goes on to the main menu, where six slices show the game's places and animals. Swipe up and down on a phone in portrait, or left and right in landscape, to look around. Tap a slice or press attack to go in. Special goes back.
 
 - **Fight** and **Training** lead to the select screen: pick both animals, then the stage, its hazard and the rules. The bars compare the animals with each other: power, speed, weight, reach and air, worked out from their stats and moves. **Back**, Escape or B leads to the previous screen. Everything chosen is remembered.
 - **Online** opens a room, or joins one (see [Online play](#online-play)).

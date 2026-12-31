@@ -10,15 +10,6 @@ const _START_AFTER := 1.6
 ## A step of the stick.
 const _STEP := 90.0
 const _LOGO := preload("res://ui/common/logo.webp")
-## Poem, poet, year.
-const _POEMS: Array[Array] = [
-	["The Tyger", "William Blake", "1794"],
-	["Kangaroo", "D. H. Lawrence", "1923"],
-	["The Eagle", "Alfred, Lord Tennyson", "1851"],
-	["Jubilate Agno", "Christopher Smart", "about 1760"],
-	["Road-Song of the Bandar-Log", "Rudyard Kipling", "1894"],
-	["To Flush, My Dog", "Elizabeth Barrett Browning", "1844"],
-]
 const _FONT_LICENSE := "res://ui/theme/fonts/lilita_one_LICENSE.txt"
 
 var _sheet := _panel(24.0)
@@ -170,10 +161,6 @@ func _build_roll() -> Control:
 	_part(roll, "On location")
 	for stage in _match.stages:
 		_line(roll, stage.display_name, 22)
-	_part(roll, "Poems")
-	for poem in _POEMS:
-		_line(roll, poem[0], 24)
-		_small(roll, "%s, %s" % [poem[1], poem[2]])
 	_part(roll, "Made with")
 	_line(roll, "Godot Engine", 24)
 	_small(roll, "The Godot Engine contributors, Juan Linietsky and Ariel Manzur. MIT licence.")

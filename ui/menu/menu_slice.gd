@@ -1,12 +1,11 @@
 class_name MenuSlice
 extends Control
-## One entry of the [MainMenu]: a slanted cut of a stage with an animal or two, its
-## name and, once it's chosen, a poem. The menu says how wide it is.
+## One entry of the [MainMenu]: a slanted cut of a stage with an animal or two and
+## the entry's name. The menu says how wide it is.
 
 const _SHADER := preload("res://ui/menu/menu_slice.gdshader")
 const _TITLE_SIZE := 92
 const _NAME_SIZE := 29
-const _POEM_SIZE := 20
 ## The whole menu is drawn for a screen of this height, and grows with it.
 const _HEIGHT := 720.0
 const _TEXT_LEFT := 30.0
@@ -28,9 +27,6 @@ var _scenery: Texture2D
 var _words := Node2D.new()
 var _title: Label
 var _name: Label
-var _poem := VBoxContainer.new()
-var _lines: Label
-var _poet: Label
 var _title_width := 0.0
 
 
@@ -53,17 +49,8 @@ func _init(p_entry: MainMenuEntry, scenery: Texture2D, front: Texture2D, back: T
 	_name = Look.title(entry.title, _NAME_SIZE, Look.SAND, 10)
 	_title = Look.title(entry.title, _TITLE_SIZE, Look.CREAM, 26)
 	_title_width = Look.FONT.get_string_size(entry.title, HORIZONTAL_ALIGNMENT_LEFT, -1, _TITLE_SIZE).x
-	_poem.add_theme_constant_override(&"separation", 1)
-	_poem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# With word joiners, so that no line ends within "plumb-weighted".
-	_lines = Look.body(entry.poem.replace("-", "-\u2060"), _POEM_SIZE, Look.CREAM)
-	_poet = Look.body(entry.poet, 15, Look.AMBER)
-	for label: Label in [_lines, _poet]:
-		label.add_theme_color_override(&"font_outline_color", Color(Look.INK, 0.9))
-		label.add_theme_constant_override(&"outline_size", 7)
-		_poem.add_child(label)
-	for part: Control in [_name, _title, _poem]:
-		_words.add_child(part)
+	_words.add_child(_name)
+	_words.add_child(_title)
 
 
 ## Cuts the slice from [param from] to [param to] (at half height), on a screen of
@@ -126,13 +113,9 @@ func _place_row(slant: float, opened: float, grown: float, time: float) -> void:
 		_paint.set_shader_parameter(&"back_at", back)
 
 	var room := size.x * 0.54
-	_poem.custom_minimum_size.x = room
-	_poem.size = Vector2(room, 0.0)
-	var height := _poem.get_combined_minimum_size().y
-	var full := smoothstep(0.5, 1.0, lit) * smoothstep(height + 92.0, height + 150.0, size.y - slant)
 	var fit := minf(lerpf(0.44, 0.78, lit), room / maxf(_title_width, 1.0))
 	var title_height := 104.0 * fit
-	_words.position = Vector2(_TEXT_LEFT, (size.y - title_height - height * full) * 0.5 + slant * 0.25)
+	_words.position = Vector2(_TEXT_LEFT, (size.y - title_height) * 0.5 + slant * 0.25)
 	_words.scale = Vector2.ONE
 	_words.skew = 0.0
 	_words.modulate.a = clampf(1.0 - opened * 3.0, 0.0, 1.0) * smoothstep(36.0, 72.0, size.y - slant)
@@ -141,9 +124,6 @@ func _place_row(slant: float, opened: float, grown: float, time: float) -> void:
 	_title.modulate.a = 1.0
 	_title.scale = Vector2.ONE * fit
 	_title.position = Vector2.ZERO
-	_poem.visible = full > 0.0
-	_poem.modulate.a = full
-	_poem.position = Vector2(0.0, title_height)
 
 
 ## How large the name can be in a slice of [param width] on a screen of [param height], at most 1.
@@ -172,14 +152,8 @@ func _place_words(slant: float, opened: float, chosen_width: float, unit: float)
 	_name.scale = Vector2.ONE * name_scale
 	_name.position = Vector2(_NAME_LEFT - _TEXT_LEFT - 4.0, -56.0 - 18.0 * name_scale)
 	var full := clampf(lit * 1.8 - 0.8, 0.0, 1.0)
-	_poem.visible = full > 0.0
-	_poem.modulate.a = full
-	_poem.custom_minimum_size.x = room
-	_poem.size = Vector2(room, 0.0)
-	var poem_tall := _poem.get_combined_minimum_size().y
-	_poem.position = Vector2(0.0, -26.0 - poem_tall)
 	var fit := minf(1.0, room / maxf(_title_width, 1.0)) * lerpf(0.8, 1.0, full)
 	_title.visible = full > 0.0
 	_title.modulate.a = full
 	_title.scale = Vector2.ONE * fit
-	_title.position = Vector2(-4.0, _poem.position.y - 104.0 * fit)
+	_title.position = Vector2(-4.0, -40.0 - 104.0 * fit)

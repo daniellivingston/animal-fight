@@ -63,23 +63,17 @@ static func entries() -> Array[MainMenuEntry]:
 		return MainMenuEntry.Place.new(aside, foot, height, mirrored)
 	return [
 		MainMenuEntry.new("Fight", Color("ff8a2a"), "Serengeti", 0.5, 0.3) \
-				.with_front("Tiger", place.call(-92.0, 536.0, 216.0)).with_back("Rhino", place.call(66.0, 480.0, 206.0)) \
-				.with_poem("Tyger Tyger, burning bright,\nIn the forests of the night;", "William Blake"),
+				.with_front("Tiger", place.call(-92.0, 536.0, 216.0)).with_back("Rhino", place.call(66.0, 480.0, 206.0)),
 		MainMenuEntry.new("Training", Color("e0562c"), "Outback", 0.3, 0.3) \
-				.with_front("Kangaroo", place.call(0.0, 522.0, 366.0)) \
-				.with_poem("Delicate mother Kangaroo\nSitting up there rabbit-wise, but huge, plumb-weighted,", "D. H. Lawrence"),
+				.with_front("Kangaroo", place.call(0.0, 522.0, 366.0)),
 		MainMenuEntry.new("Online", Color("4aa3e8"), "Himalaya", 0.62, 0.16) \
-				.with_front("Eagle", place.call(0.0, 520.0, 380.0, true)) \
-				.with_poem("Close to the sun in lonely lands,\nRing'd with the azure world, he stands.", "Alfred, Lord Tennyson"),
+				.with_front("Eagle", place.call(0.0, 520.0, 380.0, true)),
 		MainMenuEntry.new("Field guide", Color("a45ce8"), "Tokyo", 0.78, -1.0) \
-				.with_front("Gnocci", place.call(0.0, 528.0, 350.0)) \
-				.with_poem("For he is a mixture of gravity and waggery.", "Christopher Smart"),
+				.with_front("Gnocci", place.call(0.0, 528.0, 350.0)),
 		MainMenuEntry.new("Options", Color("6cc04a"), "Amazon", 0.36, 0.17) \
-				.with_front("Chimpanzee", place.call(0.0, 530.0, 380.0)) \
-				.with_poem("Here we go in a flung festoon,\nHalf-way up to the jealous moon!", "Rudyard Kipling"),
+				.with_front("Chimpanzee", place.call(0.0, 530.0, 380.0)),
 		MainMenuEntry.new("Credits", Color("2fc4b2"), "Angkor", 0.3, 0.17) \
-				.with_front("Sammy", place.call(0.0, 528.0, 320.0)) \
-				.with_poem("Loving friend, the gift of one,\nWho, her own true faith, hath run,", "Elizabeth Barrett Browning"),
+				.with_front("Sammy", place.call(0.0, 528.0, 320.0)),
 	]
 
 
